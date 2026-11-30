@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { EMAIL_RE, bareAddress, displayName, suggestContacts } from '../data/contacts'
+import { EMAIL_RE, bareAddress, cleanRecipient, displayName, splitRecipients, suggestContacts } from '../data/contacts'
 import { Icon } from './Icon'
 import { filesFromPaste } from '../pasteFiles'
 
@@ -40,9 +40,11 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot }:
     setRecents(false)
     setActive(0)
     if (SEP.test(text)) {
-      const tokens = text.split(SEP)
+      // Commas inside a quoted name ("Majeed, Anshid" <a@b.c>) are part of the name, not a new person.
+      const tokens = splitRecipients(text)
       const rest = tokens.pop() ?? ''
-      onChange(join([...chips, ...tokens.map((t) => t.trim()).filter(Boolean)], rest))
+      if (tokens.length === 0) onChange(join(chips, rest))
+      else onChange(join([...chips, ...tokens.map(cleanRecipient).filter(Boolean)], rest))
     } else onChange(join(chips, text))
   }
 
@@ -98,7 +100,7 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot }:
               const text = e.clipboardData.getData('text/plain')
               if (SEP.test(text)) {
                 e.preventDefault()
-                setPending(pending + text)
+                setPending(pending + text + ',')
               }
             }}
             onKeyDown={(e) => {

@@ -130,3 +130,38 @@ export function bareAddress(token: string): string {
 export function displayName(address: string): string {
   return poolNow().find((c) => norm(c.email) === norm(address))?.name ?? address
 }
+
+/**
+ * "Name <address>" for a recipient box. A comma or semicolon inside a name ("Majeed, Anshid") would split the person in two
+ * (the boxes separate people with them), so inside a name they become a space.
+ */
+export const addressToken = (p: { name: string; email: string }): string => {
+  const name = p.name.replace(/["]/g, '').replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return name && name.toLowerCase() !== p.email.toLowerCase() ? `${name} <${p.email}>` : p.email
+}
+
+/** Splits a pasted list of addresses at commas and semicolons, but not inside quotes or <...> ("Majeed, Anshid" <a@b.c>). */
+export function splitRecipients(text: string): string[] {
+  const out: string[] = []
+  let cur = ''
+  let quoted = false
+  let angle = false
+  for (const ch of text) {
+    if (ch === '"') quoted = !quoted
+    else if (!quoted && ch === '<') angle = true
+    else if (!quoted && ch === '>') angle = false
+    if (!quoted && !angle && (ch === ',' || ch === ';' || ch === '\n')) {
+      out.push(cur)
+      cur = ''
+    } else cur += ch
+  }
+  out.push(cur)
+  return out
+}
+
+/** One pasted recipient, made safe for the box: "Majeed, Anshid" <a@b.c> → Majeed Anshid <a@b.c>. */
+export function cleanRecipient(token: string): string {
+  const t = token.trim()
+  const m = t.match(/^(.*?)<([^>]+)>\s*$/)
+  return m ? addressToken({ name: m[1] ?? '', email: (m[2] ?? '').trim() }) : t
+}

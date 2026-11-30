@@ -52,7 +52,8 @@ import type { HistoryItem } from './components/Toolbar'
 import type { Notice, NoticeKind } from './components/Notices'
 import { sanitizeEmailHtml } from './mailhtml'
 import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from './richtext'
-import { bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
+import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
+import { isWhole, usableFile } from './whole'
 import type { Contact } from './data/contacts'
 import { WhenDialog } from './components/WhenDialog'
 import { fmtWhen } from './when'
@@ -616,11 +617,11 @@ export default function App() {
   const loadThread = useCallback(
     async (m: Message, force = false) => {
       const have = messagesRef.current.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId)
-      if (!force && have.length > 0 && have.every((x) => x.loaded)) return have
+      if (!force && have.length > 0 && have.every(isWhole)) return have
       // Windows app: the conversation is usually stored complete on this computer; open it from there at once.
       if (!force) {
         const local = await (platform.cache.thread(m.accountId, m.threadId) ?? Promise.resolve([]))
-        if (local.length > 0 && local.length >= have.length && local.every((x) => x.loaded) && have.every((h) => local.some((x) => x.id === h.id))) {
+        if (local.length > 0 && local.length >= have.length && local.every(isWhole) && have.every((h) => local.some((x) => x.id === h.id))) {
           addStored(local)
           return local
         }
@@ -1890,8 +1891,8 @@ export default function App() {
     }
     openCompose({
       accountId: m.accountId,
-      to: full.to.map((p) => `${p.name} <${p.email}>`).join(', '),
-      cc: (full.cc ?? []).map((p) => `${p.name} <${p.email}>`).join(', '),
+      to: full.to.map(addressToken).join(', '),
+      cc: (full.cc ?? []).map(addressToken).join(', '),
       subject: full.subject === '(no subject)' ? '' : full.subject,
       body: full.html ?? textToHtml(full.body),
       attachments: full.attachments,
@@ -1902,8 +1903,8 @@ export default function App() {
   const openDraft = (m: Message) =>
     realMode ? void openDraftReal(m) : openCompose({
       accountId: m.accountId,
-      to: m.to.map((p) => `${p.name} <${p.email}>`).join(', '),
-      cc: (m.cc ?? []).map((p) => `${p.name} <${p.email}>`).join(', '),
+      to: m.to.map(addressToken).join(', '),
+      cc: (m.cc ?? []).map(addressToken).join(', '),
       subject: m.subject === '(no subject)' ? '' : m.subject,
       body: m.html ?? textToHtml(m.body),
       attachments: m.attachments,
@@ -2126,8 +2127,12 @@ export default function App() {
     })
   }
   const forward = async (target?: Message) => {
-    const t = target ?? last
-    if (!t) return
+    const first = target ?? last
+    if (!first) return
+    // The files go along: forward from the whole mail as Gmail has it, never from a list line or a copy whose files are
+    // not on this computer (Minhaj 2026-11-30: a sent mail forwarded later arrived without its attachments).
+    const t = realMode && !isWhole(first) ? ((await loadThread(first)).find((x) => x.id === first.id) ?? first) : first
+    if (realMode && t.attachments.some((a) => !usableFile(a))) showToast('Some attachments could not be fetched. Attach them again.')
     const body = await quoteFull(t)
     openCompose({ accountId: t.accountId, subject: /^fwd?:/i.test(t.subject) ? t.subject : `Fwd: ${t.subject}`, body, attachments: t.attachments })
   }
