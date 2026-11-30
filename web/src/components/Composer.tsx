@@ -5,7 +5,7 @@ import { applyTemplate } from '../data/templates'
 import { useSettings } from '../settings'
 import type { Template } from '../data/templates'
 import { platform } from '../platform'
-import { bodyText, escapeHtml, safeUrl, sanitizeHtml, signatureHtml, signatureText, textToHtml } from '../richtext'
+import { bodyText, dropDefaultInk, escapeHtml, safeUrl, sanitizeHtml, signatureHtml, signatureText, textToHtml } from '../richtext'
 import { formatSize } from '../util'
 import { EMAIL_RE, bareAddress, suggestContacts } from '../data/contacts'
 import type { Contact } from '../data/contacts'
@@ -809,7 +809,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
             let fixed = 0
             if (mine) document.execCommand('insertHTML', false, sanitizeHtml(mine, { rich: true }))
             else if (html.trim()) {
-              const r = fixMojibakeHtml(cleanPastedHtml(html))
+              const r = fixMojibakeHtml(dropDefaultInk(cleanPastedHtml(html)))
               fixed = r.fixed
               document.execCommand('insertHTML', false, r.html)
             } else {

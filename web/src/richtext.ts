@@ -184,3 +184,69 @@ export function htmlToPlain(html: string, keepAll = false): string {
   if (!keepAll) doc.querySelectorAll('[data-quote],[data-sig]').forEach((n) => n.remove())
   return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim()
 }
+
+/**
+ * Plain black (or white) text colours that only repeat the default ink are removed from what the person wrote.
+ *
+ * Why (Minhaj 2026-11-30, a quote request seen in dark mode with its text "dark on dark"): text pasted from Word, Outlook or
+ * a web page arrives with its colour written into it ("color: black", "windowtext", "#1f1f1f"). Mail apps in dark mode turn
+ * ordinary text light, but leave text whose colour was written out as it is, so it stays black on a black page. Without the
+ * written colour the text simply follows the reader's theme: black on white, light on dark.
+ *
+ * Only near-black and near-white greys are removed, and only where nothing behind the text has its own background (black
+ * text on a yellow cell stays). Real colours (red, navy, the brand gold), the signature and the quoted earlier mail are
+ * never touched.
+ */
+const NAMED_INK: Record<string, [number, number, number]> = { black: [0, 0, 0], white: [255, 255, 255], windowtext: [0, 0, 0] }
+function inkRgb(v: string): [number, number, number] | null {
+  const s = v.trim().toLowerCase().replace(/\s*!important$/, '')
+  if (NAMED_INK[s]) return NAMED_INK[s]
+  let m = /^#([0-9a-f]{3,4})$/.exec(s)
+  if (m) return [0, 1, 2].map((i) => parseInt(m![1]![i]! + m![1]![i]!, 16)) as [number, number, number]
+  m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(s)
+  if (m) return [0, 2, 4].map((i) => parseInt(m![1]!.slice(i, i + 2), 16)) as [number, number, number]
+  m = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s)
+  if (m) {
+    if (m[4] !== undefined && parseFloat(m[4]) === 0) return null
+    return [Number(m[1]), Number(m[2]), Number(m[3])]
+  }
+  return null
+}
+export function isDefaultInk(v: string): boolean {
+  const c = inkRgb(v)
+  if (!c) return false
+  const [r, g, b] = c
+  if (Math.max(r, g, b) - Math.min(r, g, b) > 24) return false // a real colour
+  const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+  return l <= 0.25 || l >= 0.85
+}
+const hasBackground = (el: HTMLElement): boolean =>
+  !!(el.getAttribute('bgcolor') || /(^|;)\s*background(-color|-image)?\s*:/i.test(el.getAttribute('style') ?? '')) ||
+  el.tagName === 'MARK'
+
+export function dropDefaultInk(html: string): string {
+  if (!/color/i.test(html)) return html
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html')
+  let changed = false
+  const walk = (node: Element, onBackground: boolean): void => {
+    for (const el of Array.from(node.children) as HTMLElement[]) {
+      if (el.hasAttribute('data-sig') || el.hasAttribute('data-quote')) continue
+      const bg = onBackground || hasBackground(el)
+      if (!bg) {
+        const c = el.style?.color
+        if (c && isDefaultInk(c)) {
+          el.style.removeProperty('color')
+          if (!el.getAttribute('style')?.trim()) el.removeAttribute('style')
+          changed = true
+        }
+        if (el.tagName === 'FONT' && el.hasAttribute('color') && isDefaultInk(el.getAttribute('color') ?? '')) {
+          el.removeAttribute('color')
+          changed = true
+        }
+      }
+      walk(el, bg)
+    }
+  }
+  walk(doc.body, false)
+  return changed ? doc.body.innerHTML : html
+}

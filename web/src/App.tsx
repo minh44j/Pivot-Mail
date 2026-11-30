@@ -51,7 +51,7 @@ import { Notices } from './components/Notices'
 import type { HistoryItem } from './components/Toolbar'
 import type { Notice, NoticeKind } from './components/Notices'
 import { sanitizeEmailHtml } from './mailhtml'
-import { SIG_HTML, escapeHtml, htmlToPlain, textToHtml } from './richtext'
+import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from './richtext'
 import { bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import type { Contact } from './data/contacts'
 import { WhenDialog } from './components/WhenDialog'
@@ -1755,8 +1755,11 @@ export default function App() {
     {
       const b = fixMojibakeHtml(d.body)
       const sj = fixMojibake(d.subject)
+      // Written-out black text (from a paste in an older draft or a template) follows the reader's theme instead.
+      const inked = dropDefaultInk(b.html)
+      if (inked !== d.body) d = { ...d, body: inked }
       if (b.fixed + sj.fixed > 0) {
-        d = { ...d, body: b.html, subject: sj.text }
+        d = { ...d, body: inked, subject: sj.text }
         showToast(`Fixed ${b.fixed + sj.fixed} garbled character${b.fixed + sj.fixed === 1 ? '' : 's'} before sending.`)
       }
     }
