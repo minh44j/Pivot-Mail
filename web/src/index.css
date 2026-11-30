@@ -5755,7 +5755,7 @@ button.ref-chip:hover { background: #cdeee1; }
   --hover-bg: #303030;
   --selection: #2c3f57;
   --sel-bg: #2c3f57;
-  --ob: var(--content);
+  --ob: var(--toolbar); /* top bar: the folder pane's grey, as in Outlook */
 }
 /* A mail under its conversation has no hover buttons, so its time stays in view. */
 .row.kid:hover .time, .row.kid:focus-within .time { visibility: visible; }
