@@ -202,6 +202,8 @@ export default function App() {
   const [sel, setSel] = useState<FolderSel>({ accountId: 'me', kind: 'folder', id: 'inbox' })
   const accountId = sel.accountId
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** A single mail opened from under its conversation row (the reading pane then shows only it) */
+  const [single, setSingle] = useState<string | null>(null)
   /** Conversations selected together (Ctrl/Shift click, checkboxes, Ctrl+A). Empty when only one is open. */
   const [picked, setPicked] = useState<string[]>([])
   const anchorId = useRef<string | null>(null)
@@ -1395,8 +1397,22 @@ export default function App() {
         row.unread = row.unread || msg.unread
       }
     }
-    return Array.from(byThread.values())
-  }, [scope, listQuery, smart, now, threaded, liveOn])
+    // The whole conversation (Outlook: the arrow on a row lists each mail of it, sent replies too, newest first).
+    const convo = new Map<string, Message[]>()
+    for (const m of messages) {
+      if (m.folder === 'deleted') continue
+      const k = `${m.accountId}/${m.threadId}`
+      const list = convo.get(k)
+      if (list) list.push(m)
+      else convo.set(k, [m])
+    }
+    const out = Array.from(byThread.values())
+    for (const row of out) {
+      const all = convo.get(`${row.msg.accountId}/${row.msg.threadId}`)
+      if (all && all.length > 1) row.kids = [...all].sort((a, b) => b.date.localeCompare(a.date))
+    }
+    return out
+  }, [scope, listQuery, smart, now, threaded, liveOn, messages])
 
   // The row's newest message changes when a reply arrives; the conversation stays selected.
   const selectedRow = useMemo(() => {
@@ -1410,10 +1426,15 @@ export default function App() {
   const thread = useMemo<Message[]>(() => {
     if (!selectedRow) return []
     if (!threaded) return [selectedRow.msg]
+    // One mail picked from under its conversation's row: the reading pane shows that mail alone.
+    if (single && single === selectedId) {
+      const one = messages.find((m) => m.id === single)
+      if (one) return [one]
+    }
     return messages
       .filter((m) => m.threadId === selectedRow.msg.threadId && m.accountId === selectedRow.msg.accountId)
       .sort((a, b) => a.date.localeCompare(b.date))
-  }, [selectedRow, threaded, messages])
+  }, [selectedRow, threaded, messages, single, selectedId])
 
   const totalUnread = useMemo(() => (realMode ? Object.values(inboxUnread).reduce((s, n) => s + n, 0) : messages.filter((m) => m.unread && m.folder === 'inbox').length), [messages, realMode, inboxUnread])
   // Only a real inbox (or the #demo sample) counts: on the sign-in screen the sample mail must not put a number on the tab or taskbar.
@@ -1423,6 +1444,7 @@ export default function App() {
   const select = useCallback(
     (id: string) => {
       setSelectedId(id)
+      setSingle(null)
       setPicked([])
       anchorId.current = id
       setView('read')
@@ -1446,6 +1468,28 @@ export default function App() {
       }
     },
     [rows, messages, threaded, patch, realMode, loadThread, touch],
+  )
+
+  /** One mail from the list under a conversation row: shown alone, and read (only that mail). */
+  const openOne = useCallback(
+    (id: string) => {
+      const m = messages.find((x) => x.id === id)
+      if (!m) return
+      setSelectedId(id)
+      setSingle(id)
+      setPicked([])
+      anchorId.current = id
+      setView('read')
+      if (realMode) void loadThread(m)
+      if (m.unread) {
+        if (realMode) {
+          touch([id])
+          setMessages((prev) => prev.map((x) => (x.id === id ? { ...x, unread: false } : x)))
+          void modifyMessages(m.accountId, [gid(m)], [], ['UNREAD']).catch(() => setMessages((prev) => prev.map((x) => (x.id === id ? { ...x, unread: true } : x))))
+        } else patch([id], { unread: false }, false)
+      }
+    },
+    [messages, realMode, loadThread, touch, patch],
   )
 
   // A clicked alert waits until its Inbox is on screen, then opens the message like a click on its row (loads it, marks it read).
@@ -2953,6 +2997,8 @@ export default function App() {
           accountNames={sel.kind === 'all' ? Object.fromEntries(accountList.map((x) => [x.id, x.name])) : undefined}
           picked={pickedRows}
           onRowClick={rowClick}
+          onKid={openOne}
+          kidSelected={single && single === selectedId ? single : null}
           onToggle={toggleRow}
           onBack={() => setView('folders')}
           onContext={(id, x, y) => {

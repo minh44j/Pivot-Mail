@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Density, Row } from '../types'
+import type { Density, Message, Row } from '../types'
 import { formatListTime, groupLabel } from '../util'
 import { useSettings } from '../settings'
 import { SMART } from '../smart'
@@ -26,6 +26,10 @@ interface Props {
   subtitle: string
   picked: string[]
   onRowClick: (id: string, mods: { ctrl: boolean; shift: boolean }) => void
+  /** Open one mail listed under its conversation row */
+  onKid?: (id: string) => void
+  /** That mail, while it is the one shown */
+  kidSelected?: string | null
   onToggle: (id: string) => void
   onBack: () => void
   onContext: (id: string, x: number, y: number) => void
@@ -56,17 +60,29 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
   )
 }
 
-type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string }
+type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync }: Props) {
+export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [height, setHeight] = useState(600)
   const [nowMs] = useState(() => new Date().getTime())
   const rowH = density === 'compact' ? 52 : 72
+  const kidH = density === 'compact' ? 34 : 52
   const headH = 28
+  // Conversations opened in the list (Outlook: the arrow on a row lists each of its mails under it).
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const convoKey = (m: Message) => `${m.accountId}/${m.threadId}`
+  const toggleOpen = (m: Message) =>
+    setOpen((cur) => {
+      const next = new Set(cur)
+      const k = convoKey(m)
+      if (next.has(k)) next.delete(k)
+      else next.add(k)
+      return next
+    })
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = []
@@ -78,19 +94,20 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
         last = label
       }
       out.push({ type: 'row', row, key: row.msg.id })
+      if (row.kids && open.has(convoKey(row.msg))) row.kids.forEach((k, i) => out.push({ type: 'kid', msg: k, last: i === row.kids!.length - 1, key: `k-${k.id}` }))
     }
     return out
-  }, [rows])
+  }, [rows, open])
 
   const offsets = useMemo(() => {
     const o: number[] = []
     let y = 0
     for (const it of items) {
       o.push(y)
-      y += it.type === 'head' ? headH : rowH
+      y += it.type === 'head' ? headH : it.type === 'kid' ? kidH : rowH
     }
     return { o, total: y }
-  }, [items, rowH])
+  }, [items, rowH, kidH])
 
   useEffect(() => {
     const el = scroller.current
@@ -185,7 +202,42 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                   </div>
                 )
               }
+              if (it.type === 'kid') {
+                const k = it.msg
+                const mine = k.folder === 'sent' || k.folder === 'drafts'
+                const on = k.id === kidSelected
+                return (
+                  <div
+                    key={it.key}
+                    role="listitem"
+                    aria-current={on ? 'true' : undefined}
+                    className={`row kid${on ? ' sel' : ''}${k.unread ? ' unread' : ''}${it.last ? ' last' : ''}`}
+                    style={{ position: 'absolute', top: y, height: kidH }}
+                    onClick={() => onKid?.(k.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      onContext(k.id, e.clientX, e.clientY)
+                    }}
+                  >
+                    <span className={`udot${k.unread ? ' on' : ''}`} aria-hidden="true" />
+                    <div className="row-main">
+                      <div className="row-top">
+                        <span className="from">{mine ? (k.folder === 'drafts' ? 'Draft' : 'You') : k.from.name}</span>
+                        {(k.attachments.length > 0 || k.hasAttachments) && (
+                          <span className="icon-inline" role="img" aria-label="Has attachments">
+                            <Icon name="clip" size={13} />
+                          </span>
+                        )}
+                        <span className="time">{formatListTime(k.date)}</span>
+                      </div>
+                      {density === 'comfortable' && <div className="preview">{k.body.replace(/\s+/g, ' ')}</div>}
+                    </div>
+                  </div>
+                )
+              }
               const { msg, count, unread } = it.row
+              const kids = it.row.kids
+              const isOpen = Boolean(kids && open.has(convoKey(msg)))
               const sel = msg.id === selectedId
               const isPicked = picked.includes(msg.id)
               return (
@@ -225,8 +277,25 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                   <span className={`udot${unread ? ' on' : ''}`} role="img" aria-label={unread ? 'Unread' : ''} aria-hidden={!unread} />
                   <div className="row-main">
                     <div className="row-top">
+                      {kids && (
+                        <button
+                          type="button"
+                          className={`thread-open${isOpen ? ' on' : ''}`}
+                          aria-expanded={isOpen}
+                          aria-label={`${isOpen ? 'Hide' : 'Show'} the ${kids.length} mails of this conversation`}
+                          title={`${kids.length} mails in this conversation`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            toggleOpen(msg)
+                          }}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        >
+                          <Icon name="chevron" size={12} />
+                          <span>{kids.length}</span>
+                        </button>
+                      )}
                       <span className="from">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
-                      {count > 1 && <span className="thread-count">{count}</span>}
+                      {!kids && count > 1 && <span className="thread-count">{count}</span>}
                       <span className="time">{formatListTime(msg.date)}</span>
                     </div>
                     <div className="row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>

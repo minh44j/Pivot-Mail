@@ -5699,3 +5699,61 @@ button.ref-chip:hover { background: #cdeee1; }
 }
 :root[data-theme='dark'] .composer .editor::selection,
 :root[data-theme='dark'] .composer .editor ::selection { background: #b3d7ff; color: inherit; }
+
+/* Conversations open in the list (Minhaj 2026-11-30, as in Outlook): the count on a row is a button; each mail of the
+   conversation is listed under it, indented, newest first. */
+.thread-open {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  margin-left: -2px;
+  padding: 0 5px 0 3px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--label-2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.thread-open:hover { background: var(--fill-2); color: var(--label); }
+.thread-open svg { transform: rotate(-90deg); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.thread-open.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); }
+.thread-open.on svg { transform: none; }
+.thread-open::after { content: ''; position: absolute; inset: -8px -4px; }
+.thread-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.row.kid { padding-left: 34px; animation: kid-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.row.kid::before { content: ''; position: absolute; left: 22px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--separator); }
+.row.kid.sel::before { background: var(--accent); }
+.row.kid::after { left: 34px; }
+.row.kid .from { font-size: 12.5px; }
+.row.kid .preview { font-size: 12px; }
+@keyframes kid-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .row.kid { animation: none; }
+  .thread-open svg, .thread-open { transition: none; }
+}
+
+/* Dark theme in soft greys, as in Outlook (Minhaj 2026-11-30: "grey is better than dark black"); text a touch softer than
+   pure white. */
+:root[data-theme='dark'] {
+  --content: #262626;
+  --surface: #2f2f2f;
+  --sidebar: #1f1f1f;
+  --toolbar: #1f1f1f;
+  --fill: rgba(255, 255, 255, 0.07);
+  --fill-2: rgba(255, 255, 255, 0.13);
+  --separator: #3b3b3b;
+  --label: #e6e6e6;
+  --label-2: #a3a3a3;
+  --hover-bg: #303030;
+  --selection: #2c3f57;
+  --sel-bg: #2c3f57;
+  --ob: var(--content);
+}
+/* A mail under its conversation has no hover buttons, so its time stays in view. */
+.row.kid:hover .time, .row.kid:focus-within .time { visibility: visible; }

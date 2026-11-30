@@ -86,6 +86,8 @@ export interface Row {
   msg: Message
   count: number
   unread: boolean
+  /** Every message of the conversation (any folder, sent replies too), newest first: shown under the row when it is opened */
+  kids?: Message[]
 }
 
 export type PaneLayout = 'right' | 'bottom' | 'off'
