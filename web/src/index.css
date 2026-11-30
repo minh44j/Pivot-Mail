@@ -5741,10 +5741,12 @@ button.ref-chip:hover { background: #cdeee1; }
 /* Dark theme in soft greys, as in Outlook (Minhaj 2026-11-30: "grey is better than dark black"); text a touch softer than
    pure white. */
 :root[data-theme='dark'] {
-  --content: #262626;
-  --surface: #2f2f2f;
-  --sidebar: #1f1f1f;
-  --toolbar: #1f1f1f;
+  /* Measured from Outlook for Mac (Minhaj's screenshot): folder pane and top bar a lighter grey, mail list and reading
+     pane a deeper grey. */
+  --content: #212121;
+  --surface: #2a2a2a;
+  --sidebar: #2e2e2e;
+  --toolbar: #2e2e2e;
   --fill: rgba(255, 255, 255, 0.07);
   --fill-2: rgba(255, 255, 255, 0.13);
   --separator: #3b3b3b;
