@@ -95,10 +95,15 @@ ok('a customs-only job sends the clearance port and no route', r.status === 201 
 ok('a customs-only job without a port is refused here', (await call(POST, H, 'POST', ann, { client: 'Clear Co', details: { scope: 'clearance', mode: 'sea' } })).status === 400)
 
 // ---- travel
+// Inverted on purpose (2026-12-01): this used to expect a PT number minted through /travel/mint. Pivot OS's Travel
+// section and its Travel Reference Generator were removed that day (Minhaj: "remove it too"), so Pivot Mail opens no
+// Travel case and never calls Pivot OS for one.
+const nT = osCalls.length
+const casesT = T.cases!.length
 r = await call(POST, TMC, 'POST', maya, { client: 'Horizon Corporate Travel', details: { category: 'extra' }, notes: 'VIP', os: { clientId: 'c7' } })
-j = await r.json()
-const m3 = osCalls.at(-1)!
-ok('travel: number from Pivot OS, company PIVT, category sent as the service (extra → OTHER)', r.status === 201 && j.case.ref === 'PT2600017' && m3.company === 'PIVT' && m3.path === '/api/integrations/pivot-mail/travel/mint' && m3.body.service === 'OTHER' && m3.body.clientId === 'c7' && m3.body.note === 'VIP')
+ok('travel: no number is issued and Pivot OS is not asked (Travel generator removed)', r.status === 410 && (await r.json()).error === 'travel_off' && osCalls.length === nT && T.cases!.length === casesT)
+r = await call(POST, TMC, 'POST', maya, { client: 'Horizon Corporate Travel', ref: 'PT2600017', details: { category: 'flight' } })
+ok('travel: an old PT number cannot be registered either', r.status === 410)
 
 // ---- failures are explained, nothing is saved
 const saved = T.cases!.length
@@ -124,9 +129,9 @@ r = await call(GET, H, 'GET', ann, undefined, '?directory=port&q=jed&mode=air')
 ok('port pick-list passes the job mode, so an air job is never offered a seaport (Pivot OS rule, 2026-11-20)', osCalls.at(-1)!.path === '/api/integrations/pivot-mail/shipping/search?kind=port&q=jed&mode=AIR' && osCalls.at(-1)!.valid)
 r = await call(GET, H, 'GET', ann, undefined, '?directory=port&q=jed&mode=junk')
 ok('an unknown mode is not passed on', osCalls.at(-1)!.path === '/api/integrations/pivot-mail/shipping/search?kind=port&q=jed')
-ok('ports are a shipping-only list', (await call(GET, TMC, 'GET', maya, undefined, '?directory=port&q=jed')).status === 400)
-r = await call(GET, TMC, 'GET', maya, undefined, '?directory=sales&clientId=c7')
-ok('travel pick-lists go to the travel endpoint', osCalls.at(-1)!.path === '/api/integrations/pivot-mail/travel/search?kind=sales&q=&clientId=c7' && osCalls.at(-1)!.valid)
+// Inverted on purpose (2026-12-01): Travel pick-lists used to go to /travel/search, which Pivot OS no longer has.
+const nP = osCalls.length
+ok('travel pick-lists are refused here, without calling Pivot OS', (await call(GET, TMC, 'GET', maya, undefined, '?directory=port&q=jed')).status === 410 && (await call(GET, TMC, 'GET', maya, undefined, '?directory=sales&clientId=c7')).status === 410 && osCalls.length === nP)
 r = await call(GET, H, 'GET', ann, undefined, '?lookup=PS2600892,PT2600001,junk')
 // Inverted on purpose: this used to expect PT2600001 to be sent along in a Shipping person's lookup. A Travel number
 // asked of Shipping's side of Pivot OS can never be found there, and a person without a Travel mailbox must not reach
@@ -153,13 +158,15 @@ process.env.PIVOT_OS_LINK_SECRET = LINK
 osReply = null
 osCalls.length = 0
 r = await call(GET, H, 'GET', ann, undefined, '?directory=client&q=gul&company=tmc')
-ok('Ann asks Travel\'s client list: Pivot OS is asked as Travel (PIVT), as Ann', osCalls.length === 1 && osCalls[0]!.company.toUpperCase() === 'PIVT' && osCalls[0]!.path.includes('/travel/search') && osCalls[0]!.actor === 'ann@pivotscl.com' && osCalls[0]!.valid)
+// Inverted on purpose (2026-12-01): Travel's list used to be asked of PIVT. There is none any more.
+ok('Ann asks Travel\'s client list: refused, Pivot OS is not asked (Travel generator removed)', r.status === 410 && osCalls.length === 0)
 osCalls.length = 0
 r = await call(GET, H, 'GET', who('bob@pivotscl.com', 'scl'), undefined, '?directory=client&q=gul&company=tmc')
 ok('Bob (no Travel mailbox) asking for Travel\'s list is answered as Shipping instead', osCalls.length === 1 && osCalls[0]!.company.toUpperCase() === 'PIVS' && osCalls[0]!.path.includes('/shipping/search'))
 osCalls.length = 0
 r = await call(GET, H, 'GET', ann, undefined, '?lookup=PS2600892,PT2600017')
-ok('a lookup of one Shipping and one Travel number asks each company about its own number', osCalls.length === 2 && osCalls.some((c) => c.company.toUpperCase() === 'PIVS' && JSON.stringify(c.body.refs) === '["PS2600892"]') && osCalls.some((c) => c.company.toUpperCase() === 'PIVT' && JSON.stringify(c.body.refs) === '["PT2600017"]'))
+// Inverted on purpose (2026-12-01): the PT number used to be asked of PIVT. Pivot OS keeps no Travel numbers now.
+ok('a lookup of one Shipping and one Travel number asks only Shipping, about the Shipping number', osCalls.length === 1 && osCalls[0]!.company.toUpperCase() === 'PIVS' && JSON.stringify(osCalls[0]!.body.refs) === '["PS2600892"]')
 osCalls.length = 0
 r = await call(GET, H, 'GET', who('bob@pivotscl.com', 'scl'), undefined, '?lookup=PS2600892,PT2600017')
 ok('Bob\'s lookup asks only Shipping, and only about the Shipping number', osCalls.length === 1 && osCalls[0]!.company.toUpperCase() === 'PIVS' && JSON.stringify(osCalls[0]!.body.refs) === '["PS2600892"]')

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { CLIENTS, MODES, PLACES, SALESPEOPLE, SCOPES, TRAVEL_CATEGORIES, TRAVEL_CLIENTS } from '../data/refdata'
-import type { Mode, Scope, TravelCategory } from '../data/refdata'
+import { CLIENTS, MODES, PLACES, SALESPEOPLE, SCOPES } from '../data/refdata'
+import type { Mode, Scope } from '../data/refdata'
 import { platform } from '../platform'
 import type { NewCase, OsPick } from '../cases'
 import { initials } from '../util'
@@ -54,15 +54,15 @@ const SEQ_KEY = 'pm.ref.seq'
 const LAST_KEY = 'pm.ref.last'
 const SEQ_START = 90000
 
-type Company = 'shipping' | 'travel'
-
-/** Shipping numbers are PSyyNNNNN, Travel numbers are PTyyNNNNN. Each has its own preview counter. */
-function nextRef(company: Company): string {
-  const key = company === 'travel' ? `${SEQ_KEY}.pt` : SEQ_KEY
-  const seq = Number(platform.storage.get(key) ?? SEQ_START) + 1
-  platform.storage.set(key, String(seq))
+/**
+ * Shipping numbers are PSyyNNNNN. The Travel generator (PT numbers) was removed with Pivot OS's
+ * Travel section (Minhaj, 2026-12-01): only Pivot Shipping numbers are issued here now.
+ */
+function nextRef(): string {
+  const seq = Number(platform.storage.get(SEQ_KEY) ?? SEQ_START) + 1
+  platform.storage.set(SEQ_KEY, String(seq))
   const yy = String(new Date().getFullYear()).slice(-2)
-  return `${company === 'travel' ? 'PT' : 'PS'}${yy}${String(seq).padStart(5, '0')}`
+  return `PS${yy}${String(seq).padStart(5, '0')}`
 }
 
 function readLast(): { ref: string; by: string } | null {
@@ -77,12 +77,11 @@ function readLast(): { ref: string; by: string } | null {
 export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Props) {
   const panel = Boolean(anchor) && window.innerWidth >= 900
   const PANEL_W = Math.min(420, window.innerWidth - 16)
-  const [company, setCompany] = useState<Company>(real ? (real.company === 'tmc' ? 'travel' : 'shipping') : 'shipping')
-  const coCode: 'scl' | 'tmc' = company === 'travel' ? 'tmc' : 'scl'
+  // Always Pivot Shipping: the Travel generator was removed (2026-12-01).
+  const coCode = 'scl' as const
   const [existing, setExisting] = useState('')
   const [showExisting, setShowExisting] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [category, setCategory] = useState<TravelCategory>('flight')
   const [client, setClient] = useState('')
   const [scope, setScope] = useState<Scope>('freight-clearance')
   const [mode, setMode] = useState<Mode>('sea')
@@ -187,49 +186,43 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
 
   const places = PLACES[mode]
   const canon = (v: string) => places.find((p) => p.toLowerCase() === v.trim().toLowerCase()) ?? v.trim()
-  const travel = company === 'travel'
   const ready = client.trim().length >= 2
 
   const portLabel = (p: OsPick): string => `${p.city ?? p.name} (${p.locode ?? ''})`
   const people: { id: string; name: string; suggested?: boolean }[] = linked ? osPeople : SALESPEOPLE
-  const clearanceOnly = !travel && scope === 'clearance'
+  const clearanceOnly = scope === 'clearance'
 
   /** Only the client is required (and the customs port for a customs-only job). A route is optional, but its two ends must differ. */
   const generate = async () => {
     const e: Record<string, string> = {}
     if (!ready) e.client = 'Enter the client'
     if (clearanceOnly && !clrPort.trim()) e.port = 'Enter the customs port'
-    if (!travel && !clearanceOnly && from.trim() && to.trim() && from.trim().toLowerCase() === to.trim().toLowerCase()) e.to = 'Origin and destination must differ'
+    if (!clearanceOnly && from.trim() && to.trim() && from.trim().toLowerCase() === to.trim().toLowerCase()) e.to = 'Origin and destination must differ'
     setErrors(e)
     if (Object.keys(e).length > 0 || busy) return
     const salesName = people.find((s) => s.id === sales)?.name ?? ''
-    const catLabel = TRAVEL_CATEGORIES.find((c) => c.id === category)?.label ?? ''
     const route = !clearanceOnly && from.trim() && to.trim() ? ` – ${canon(from)} → ${canon(to)}` : ''
-    const subjectFor = (ref: string, name: string) => (travel ? `[${ref}] ${name} – ${catLabel}` : `[${ref}] ${name}${route}`)
+    const subjectFor = (ref: string, name: string) => `[${ref}] ${name}${route}`
     const show = (ref: string, subject: string, clientName: string) =>
       setResult({
         ref,
         subject,
         client: clientName,
-        entity: travel ? 'Pivot Travel Management · Reference' : 'Pivot Shipping · Job',
-        badge: travel ? 'Issued' : 'Open',
+        entity: 'Pivot Shipping · Job',
+        badge: 'Open',
         subtitle: !real
           ? 'Preview only. This is not a Pivot OS number.'
           : !linked
             ? 'Provisional. Pivot OS does not know this number yet.'
-            : travel
-              ? 'Use it in the email subject or quote, and save the booking later.'
-              : 'Open as an enquiry. Move it on from the case when it progresses.',
-        left: travel ? `${catLabel}${notes.trim() ? ` · ${notes.trim().slice(0, 60)}` : ''}` : clearanceOnly ? `${clrPort.trim()} port` : from.trim() && to.trim() ? `${canon(from)} → ${canon(to)}` : 'route TBC',
-        right: travel ? salesName || null : clearanceOnly ? 'Customs-only job' : scope === 'freight' ? 'Freight only' : 'Full scope',
+            : 'Open as an enquiry. Move it on from the case when it progresses.',
+        left: clearanceOnly ? `${clrPort.trim()} port` : from.trim() && to.trim() ? `${canon(from)} → ${canon(to)}` : 'route TBC',
+        right: clearanceOnly ? 'Customs-only job' : scope === 'freight' ? 'Freight only' : 'Full scope',
       })
     if (real) {
       setBusy(true)
-      const details: Record<string, string> = travel
-        ? { category, salesperson: salesName }
-        : clearanceOnly
-          ? { scope, mode: 'sea', port: clrPort.trim(), salesperson: salesName }
-          : { scope, mode, origin: canon(from), destination: canon(to), salesperson: salesName }
+      const details: Record<string, string> = clearanceOnly
+        ? { scope, mode: 'sea', port: clrPort.trim(), salesperson: salesName }
+        : { scope, mode, origin: canon(from), destination: canon(to), salesperson: salesName }
       const res = await real.onCreate({
         company: coCode,
         client: client.trim(),
@@ -246,10 +239,9 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
       show(res.ref, linked && res.subject ? res.subject : subjectFor(res.ref, client.trim()), client.trim())
       return
     }
-    const clientList = travel ? TRAVEL_CLIENTS : CLIENTS
-    const clientName = clientList.find((c) => c.toLowerCase() === client.trim().toLowerCase()) ?? client.trim()
-    const ref = nextRef(company)
-    const by = travel ? catLabel : salesName
+    const clientName = CLIENTS.find((c) => c.toLowerCase() === client.trim().toLowerCase()) ?? client.trim()
+    const ref = nextRef()
+    const by = salesName
     platform.storage.set(LAST_KEY, JSON.stringify({ ref, by }))
     setLast({ ref, by })
     show(ref, subjectFor(ref, clientName), clientName)
@@ -296,7 +288,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
           value={notes}
           maxLength={500}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder={travel ? 'e.g. RUH–DXB, 3 pax, 12 Dec' : 'e.g. 2×40HQ machinery, urgent, anything ops should know'}
+          placeholder="e.g. 2×40HQ machinery, urgent, anything ops should know"
           aria-label="Additional details"
           rows={2}
         />
@@ -312,7 +304,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
           {showExisting ? (
             <label className="fld">
               <span>Existing number</span>
-              <input value={existing} onChange={(e) => setExisting(e.target.value)} placeholder={`Already have one from Pivot OS? Type it here, like ${travel ? 'PTF260123' : 'PS2600123'}`} autoComplete="off" />
+              <input value={existing} onChange={(e) => setExisting(e.target.value)} placeholder={`Already have one from Pivot OS? Type it here, like PS2600123`} autoComplete="off" />
             </label>
           ) : (
             <button type="button" className="link" onClick={() => setShowExisting(true)}>
@@ -328,7 +320,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
       )}
       <button type="submit" className="rg-go" disabled={busy || !ready}>
         <Icon name="sparkle" size={16} />
-        {busy ? 'Saving…' : existing.trim() ? 'Register case' : travel ? 'Generate number' : 'Open job & generate number'}
+        {busy ? 'Saving…' : existing.trim() ? 'Register case' : 'Open job & generate number'}
         <Icon name="arrow" size={16} />
       </button>
       {!real && last && (
@@ -367,35 +359,6 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
           <p className="notice" role="note">
             <strong>Preview only.</strong> These numbers are generated in this browser and are not registered in Pivot OS. Do not use them on real jobs.
           </p>
-        )}
-
-        {!result && (!real || (real.companies?.length ?? 0) > 1) && (
-          <div className="co-tabs" role="tablist" aria-label="Company">
-            {(['shipping', 'travel'] as const).filter((c) => !real?.companies || real.companies.includes(c === 'travel' ? 'tmc' : 'scl')).map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="tab"
-                aria-selected={company === c}
-                className={company === c ? 'on' : ''}
-                onClick={() => {
-                  setCompany(c)
-                  setClient('')
-                  setClientId(null)
-                  setOriginId(null)
-                  setDestId(null)
-                  setFrom('')
-                  setTo('')
-                  setSales('')
-                  setOsPeople([])
-                  setErrors({})
-                }}
-              >
-                <Icon name={c === 'shipping' ? 'ship' : 'plane'} size={15} />
-                {c === 'shipping' ? 'Pivot Shipping' : 'Pivot Travel'}
-              </button>
-            ))}
-          </div>
         )}
 
         {result ? (
@@ -438,7 +401,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
               New mail with subject
             </button>
             <button type="button" className="rg-quiet" onClick={reset}>
-              {travel ? 'Generate another' : 'Open another job'}
+              Open another job
             </button>
           </div>
         ) : (
@@ -450,12 +413,12 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
             }}
             noValidate
           >
-            <Section icon="building" tone="blue" title="Client" hint={travel ? 'Pick from the directory, or just type a name.' : 'Who is this job for?'}>
+            <Section icon="building" tone="blue" title="Client" hint="Who is this job for?">
               <div className="rg-wrap">
                 <input
                   ref={first}
                   className="rg-input"
-                  list={linked ? undefined : travel ? 'ref-clients-pt' : 'ref-clients'}
+                  list={linked ? undefined : 'ref-clients'}
                   value={client}
                   onChange={(e) => {
                     setClient(e.target.value)
@@ -464,7 +427,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
                   }}
                   onFocus={() => setClientOpen(true)}
                   onBlur={() => window.setTimeout(() => setClientOpen(false), 160)}
-                  placeholder={travel ? 'Start typing a company or person…' : 'Start typing a company…'}
+                  placeholder="Start typing a company…"
                   aria-label="Client"
                   aria-invalid={Boolean(errors.client)}
                   autoComplete="off"
@@ -492,8 +455,8 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
               </div>
               {linked && clientId && <p className="rg-ok">✓ Matched in the client directory</p>}
               {!linked && (
-                <datalist id={travel ? 'ref-clients-pt' : 'ref-clients'}>
-                  {(travel ? TRAVEL_CLIENTS : CLIENTS).map((c) => (
+                <datalist id="ref-clients">
+                  {CLIENTS.map((c) => (
                     <option key={c} value={c} />
                   ))}
                 </datalist>
@@ -501,16 +464,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
               {errors.client && <em className="err">{errors.client}</em>}
             </Section>
 
-            {travel ? (
-              <Section icon="boxes" tone="blue" title="What is it for?" hint="Select the type of work to get started." plain>
-                <div className="rg-cards five" role="radiogroup" aria-label="What is it for?">
-                  {TRAVEL_CATEGORIES.map((c) => (
-                    <Card key={c.id} on={category === c.id} tone={c.tone} icon={c.icon} title={c.label} text={c.text} onPick={() => setCategory(c.id)} />
-                  ))}
-                </div>
-              </Section>
-            ) : (
-              <>
+            <>
                 <Section icon="boxes" tone="blue" title="What are we handling?" hint="Select the type of operation to get started." plain>
                   <div className="rg-cards three" role="radiogroup" aria-label="What are we handling?">
                     {SCOPES.map((s) => (
@@ -607,8 +561,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
                     {errors.to && <em className="err">{errors.to}</em>}
                   </Section>
                 )}
-              </>
-            )}
+            </>
 
             {detailsBlock}
             {salesBlock}
