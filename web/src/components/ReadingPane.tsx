@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Attachment, Message } from '../types'
-import { formatFullDate, initials } from '../util'
+import { formatFullDate } from '../util'
+import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
 import { Icon } from './Icon'
 import { MessageBody } from './MessageBody'
@@ -144,9 +145,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   })
                 }
               >
-                <span className="avatar big" aria-hidden="true">
-                  {initials(m.from.name)}
-                </span>
+                <SenderAvatar email={m.from.email} name={m.from.name} size={40} />
                 <span className="grow">
                   <strong>{m.from.name}</strong> <small>&lt;{m.from.email}&gt;</small>
                   <small className="block">

@@ -12,9 +12,11 @@ export interface SettingsValue {
   colours: { id: Colour; label: string }[]
   /** The font new mail is written and sent in (Settings → General) */
   font: ComposeFont
+  /** Company logos as sender avatars (Settings → General) */
+  logos: boolean
 }
 
-export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE } })
+export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE }, logos: true })
 
 export function useSettings(): SettingsValue {
   return useContext(SettingsContext)

@@ -464,7 +464,7 @@ export function Toolbar(p: Props) {
 function Avatar({ name, picture }: { name: string; picture?: string }) {
   const [failed, setFailed] = useState(false)
   if (picture && !failed)
-    return <img className="tp-avatar-icon tp-photo" src={picture} alt="" referrerPolicy="no-referrer" width={38} height={38} onError={() => setFailed(true)} />
+    return <img className="tp-avatar-icon tp-photo" src={picture} alt="" referrerPolicy="no-referrer" width={34} height={34} onError={() => setFailed(true)} />
   return (
     <span className="tp-avatar-icon" aria-hidden="true">
       {name.trim() ? initials(name) : <Icon name="user" size={16} />}
@@ -484,7 +484,7 @@ function WeatherArt({ kind }: { kind: Weather['kind'] }) {
     </>
   )
   return (
-    <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="wa-sun" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#fdba3b" />

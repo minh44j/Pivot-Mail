@@ -35,6 +35,8 @@ interface Props {
   onDensity: (d: Density) => void
   font: ComposeFont
   onFont: (f: ComposeFont) => void
+  logos: boolean
+  onLogos: (v: boolean) => void
   showSmart: boolean
   onShowSmart: (v: boolean) => void
   notifications: NotificationPermission | 'unsupported'
@@ -273,6 +275,9 @@ export function SettingsPage(p: Props) {
                     { id: 'compact', label: 'Compact' },
                   ]}
                 />
+              </Row>
+              <Row title="Company logos" hint="Show the sender's company logo next to each mail. Only the company's web name (flynas.com) is looked up, through Pivot's server; never the address or the mail.">
+                <Switch checked={p.logos} onChange={p.onLogos} label="Company logos" />
               </Row>
               <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
                 <div className="font-set">

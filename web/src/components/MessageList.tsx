@@ -6,6 +6,7 @@ import { SMART } from '../smart'
 import type { SmartKey } from '../smart'
 import { fmtWhen } from '../when'
 import { Icon } from './Icon'
+import { SenderAvatar } from './SenderAvatar'
 import { FOLDER_TAG } from '../searchScope'
 
 interface Props {
@@ -275,6 +276,12 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                     {isPicked && <Icon name="check" size={12} />}
                   </button>
                   <span className={`udot${unread ? ' on' : ''}`} role="img" aria-label={unread ? 'Unread' : ''} aria-hidden={!unread} />
+                  {/* Sent and draft rows show who it went to, so their avatar is the recipient's. */}
+                  <SenderAvatar
+                    email={(msg.folder === 'sent' || msg.folder === 'drafts') && msg.to[0] ? msg.to[0].email : msg.from.email}
+                    name={(msg.folder === 'sent' || msg.folder === 'drafts') && msg.to[0] ? msg.to[0].name : msg.from.name}
+                    size={density === 'compact' ? 28 : 36}
+                  />
                   <div className="row-main">
                     <div className="row-top">
                       {kids && (

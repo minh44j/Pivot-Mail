@@ -55,6 +55,7 @@ import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from '.
 import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import { isWhole, usableFile } from './whole'
 import { DEFAULT_FONT, DEFAULT_SIZE, isFont, isSize, withFont } from './composeFont'
+import { setOwnDomains } from './logo'
 import type { Contact } from './data/contacts'
 import { WhenDialog } from './components/WhenDialog'
 import { fmtWhen } from './when'
@@ -229,6 +230,8 @@ export default function App() {
   // The font new mail is written and sent in: Calibri 11 unless the person chose another (Minhaj 2026-12-01).
   const [fontFamily, setFontFamily] = usePersisted<string>('pm.font', DEFAULT_FONT, isFont)
   const [fontSize, setFontSize] = usePersisted<string>('pm.fontSize', DEFAULT_SIZE, isSize)
+  // Company logos as sender avatars, as in Spark (Minhaj 2026-12-02). On unless a person turns it off.
+  const [logos, setLogos] = usePersisted<boolean>('pm.logos', true, (v) => v === 'true' || v === 'false')
   const [view, setView] = useState<MobileView>('list')
   const [compose, setCompose] = useState<ComposeInit | null>(null)
   const [composeKey, setComposeKey] = useState(0)
@@ -420,6 +423,8 @@ export default function App() {
       ),
     [realMode, realAccounts, addedAccounts, removedIds, accOrder],
   )
+  useEffect(() => setOwnDomains(accountList.map((a) => a.email)), [accountList])
+
   const moveAccount = (moving: string, before: string | null) =>
     setAccOrder(moveBefore(accountList.map((a) => a.id), moving, before).join(','))
 
@@ -1141,8 +1146,9 @@ export default function App() {
       templates: [...TEMPLATES.map((t): Template => ({ ...t, scope: 'builtin' })), ...customTemplates],
       colours: mergeColours(colourNames as Partial<Record<Colour, string>>),
       font: { family: fontFamily, size: fontSize },
+      logos,
     }),
-    [customTemplates, colourNames, fontFamily, fontSize],
+    [customTemplates, colourNames, fontFamily, fontSize, logos],
   )
 
   /** Enter in the search box: Gmail's search runs at once (no waiting for the typing pause). */
@@ -2820,6 +2826,8 @@ export default function App() {
           onPane={setPane}
           density={density}
           onDensity={setDensity}
+          logos={logos}
+          onLogos={setLogos}
           font={{ family: fontFamily, size: fontSize }}
           onFont={(f) => {
             setFontFamily(f.family)
