@@ -65,6 +65,8 @@ interface Props {
   onToggleFolders: () => void
   foldersOpen: boolean
   weather: Weather | null
+  /** Google profile photo of the person signed in */
+  userPicture?: string
   /** Line under the name: role and company */
   subtitle: string
 }
@@ -231,13 +233,17 @@ export function Toolbar(p: Props) {
         <div className="tp-right">
           <Menu
             label={p.unseen > 0 ? `Notifications, ${p.unseen} new` : 'Notifications'}
-            className="tp-icon"
+            className="tp-icon tp-bell"
             align="right"
             onOpen={p.onSeen}
             trigger={() => (
               <>
-                <Icon name="bell" size={19} />
-                {p.unseen > 0 && <span className="tp-dot" aria-hidden="true" />}
+                <Icon name="bell" size={18} />
+                {p.unseen > 0 && (
+                  <span className="tp-count" aria-hidden="true">
+                    {p.unseen > 9 ? '9+' : p.unseen}
+                  </span>
+                )}
               </>
             )}
           >
@@ -273,7 +279,7 @@ export function Toolbar(p: Props) {
             )}
           </Menu>
 
-          <Menu label="Settings" className="tp-icon" align="right" trigger={() => <Icon name="settings" size={19} />}>
+          <Menu label="Settings" className="tp-icon tp-gear" align="right" trigger={() => <Icon name="settings" size={18} />}>
             {(close) => (
               <>
                 <button
@@ -351,27 +357,22 @@ export function Toolbar(p: Props) {
             )}
           </Menu>
 
+          {p.weather && (
+            <span className="tp-weather" role="img" aria-label={`Weather: ${p.weather.temp}°`} title={`${p.weather.temp}°`}>
+              <WeatherArt kind={p.weather.kind} />
+            </span>
+          )}
           <Menu
             label={`Account menu for ${p.userName}`}
             className="tp-avatar"
             align="right"
             trigger={() => (
               <>
-                {p.weather && (
-                  <span className="tp-weather" title="Current weather">
-                    <Icon name={p.weather.kind} size={17} />
-                    <span>{p.weather.temp}°</span>
-                  </span>
-                )}
                 <span className="tp-who">
-                  <span className="tp-greet">
-                    <strong>{greeting()},</strong> {first}
-                  </span>
+                  <span className="tp-name">{p.userName}</span>
                   <span className="tp-sub">{p.subtitle}</span>
                 </span>
-                <span className="tp-avatar-icon" aria-hidden="true">
-                  {p.userName.trim() ? initials(p.userName) : <Icon name="user" size={16} />}
-                </span>
+                <Avatar name={p.userName} picture={p.userPicture} />
                 <Icon name="chevron" size={12} />
               </>
             )}
@@ -456,5 +457,74 @@ export function Toolbar(p: Props) {
       </div>
 
     </header>
+  )
+}
+
+/** The person's photo from their Google sign-in; their initials when there is none or it does not load. */
+function Avatar({ name, picture }: { name: string; picture?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (picture && !failed)
+    return <img className="tp-avatar-icon tp-photo" src={picture} alt="" referrerPolicy="no-referrer" width={38} height={38} onError={() => setFailed(true)} />
+  return (
+    <span className="tp-avatar-icon" aria-hidden="true">
+      {name.trim() ? initials(name) : <Icon name="user" size={16} />}
+    </span>
+  )
+}
+
+/** The weather as a small coloured picture (sun, sun behind a cloud, rain...), as in Minhaj's sample (2026-12-01). */
+function WeatherArt({ kind }: { kind: Weather['kind'] }) {
+  const cloud = (x: number, y: number, s: number, fill: string) => (
+    <path transform={`translate(${x} ${y}) scale(${s})`} d="M6.5 19h11a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.6 11.2 3.9 3.9 0 0 0 6.5 19Z" fill={fill} />
+  )
+  const sun = (cx: number, cy: number, r: number) => (
+    <>
+      <circle cx={cx} cy={cy} r={r + 2.6} fill="#fbbf24" opacity="0.28" />
+      <circle cx={cx} cy={cy} r={r} fill="url(#wa-sun)" />
+    </>
+  )
+  return (
+    <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="wa-sun" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fdba3b" />
+          <stop offset="1" stopColor="#f2793a" />
+        </linearGradient>
+        <linearGradient id="wa-cloud" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f4f6fa" />
+          <stop offset="1" stopColor="#c9d1de" />
+        </linearGradient>
+        <linearGradient id="wa-dark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#a8b2c3" />
+          <stop offset="1" stopColor="#6f7b90" />
+        </linearGradient>
+      </defs>
+      {kind === 'sun' && sun(16, 16, 8)}
+      {kind === 'moon' && <path d="M21.5 22.5A9 9 0 0 1 12.2 6.4a9 9 0 1 0 12.4 12.4 9 9 0 0 1-3.1 3.7Z" fill="#f5c451" />}
+      {kind === 'cloud' && (
+        <>
+          {sun(20, 11, 6)}
+          {cloud(1, 6, 1.12, 'url(#wa-cloud)')}
+        </>
+      )}
+      {kind === 'rain' && (
+        <>
+          {cloud(2, 1, 1.12, 'url(#wa-dark)')}
+          <path d="M11 24l-1.5 3M16 24l-1.5 3M21 24l-1.5 3" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {kind === 'storm' && (
+        <>
+          {cloud(2, 1, 1.12, 'url(#wa-dark)')}
+          <path d="M16.5 21l-3 5h3.5l-2 4.5" stroke="#f59e0b" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {kind === 'fog' && (
+        <>
+          {cloud(2, 0, 1.05, 'url(#wa-cloud)')}
+          <path d="M6 23h20M9 27h14" stroke="#9aa5b8" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
   )
 }

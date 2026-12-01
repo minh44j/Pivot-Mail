@@ -113,5 +113,19 @@ export function checkClaims(c: IdClaims | null, o: { clientId: string; nonce: st
   const email = c.email.toLowerCase()
   // Both the hosted-domain claim and the address itself must belong to this company's Workspace.
   if (c.hd !== o.company.domain || !email.endsWith(`@${o.company.domain}`)) return { ok: false, error: 'domain' }
-  return { ok: true, email, name: c.name || email.split('@')[0] || email, picture: c.picture }
+  return { ok: true, email, name: c.name || email.split('@')[0] || email, picture: safePicture(c.picture) }
+}
+
+/**
+ * The person's Google profile photo, shown next to their name (Minhaj 2026-12-01). Only an https address on Google's own photo
+ * host is kept: the address ends up in the session cookie and in an <img> on the page, so nothing else is let through.
+ */
+export function safePicture(v: unknown): string | undefined {
+  if (typeof v !== 'string' || v.length > 400) return undefined
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(u.hostname) ? u.href : undefined
+  } catch {
+    return undefined
+  }
 }

@@ -1,6 +1,7 @@
 import { protocolFor, sessionSecret } from '../config.js'
 import { setCookie } from '../cookies.js'
 import { sha256b64url, signToken, verifyToken } from '../crypto.js'
+import { safePicture } from '../google.js'
 import { SESSION_COOKIE, SESSION_SECONDS, hostOf, json, redirect, logFail } from '../http.js'
 import { signInUser } from '../users.js'
 
@@ -11,6 +12,7 @@ interface Ticket extends Record<string, unknown> {
   company: 'scl' | 'tmc'
   role: 'admin' | 'staff'
   ch: string
+  pic?: unknown
 }
 
 /**
@@ -43,7 +45,7 @@ export async function POST(req: Request): Promise<Response> {
     logFail('_lib/auth/desktop', e)
     return redirect('/?auth_error=unavailable')
   }
-  const session = signToken({ typ: 'session', email: t.email, name: t.name, company: t.company, role }, secret, SESSION_SECONDS)
+  const session = signToken({ typ: 'session', email: t.email, name: t.name, company: t.company, role, ...(safePicture(t.pic) ? { pic: safePicture(t.pic) } : {}) }, secret, SESSION_SECONDS)
   return redirect('/', [setCookie(SESSION_COOKIE, session, { path: '/', maxAge: SESSION_SECONDS, secure: protocolFor(host) === 'https' })])
 }
 

@@ -4,6 +4,7 @@ import { verifyToken } from './crypto.js'
 import { dbConfigured, eq, select } from './db.js'
 import { SESSION_COOKIE } from './http.js'
 import { roleFor, signInUser } from './users.js'
+import { safePicture } from './google.js'
 import type { AppUser } from './users.js'
 
 export interface Me {
@@ -14,6 +15,8 @@ export interface Me {
   company: 'scl' | 'tmc'
   role: 'admin' | 'staff'
   title: string
+  /** Google profile photo from the sign-in, when there is one */
+  picture?: string
 }
 
 interface Cookie extends Record<string, unknown> {
@@ -22,6 +25,7 @@ interface Cookie extends Record<string, unknown> {
   name: string
   company: 'scl' | 'tmc'
   iat: number
+  pic?: unknown
 }
 
 /**
@@ -39,7 +43,8 @@ function isSession(s: Cookie | null): s is Cookie {
  */
 export async function currentUser(req: Request): Promise<Me | null> {
   const s = sessionOf(req)
-  return s ? userOf(s) : null
+  const me = s ? await userOf(s) : null
+  return me && s?.picture ? { ...me, picture: s.picture } : me
 }
 
 /** What the session cookie says (who signed in, where, when), checked; null without a valid session. */
@@ -47,7 +52,7 @@ export function sessionOf(req: Request): SessionClaims | null {
   const secret = sessionSecret()
   if (!secret) return null
   const s = verifyToken<Cookie>(parseCookies(req.headers.get('cookie'))[SESSION_COOKIE], secret)
-  return isSession(s) ? { email: s.email, name: s.name, company: s.company, iat: s.iat } : null
+  return isSession(s) ? { email: s.email, name: s.name, company: s.company, iat: s.iat, ...(safePicture(s.pic) ? { picture: safePicture(s.pic) } : {}) } : null
 }
 
 export interface SessionClaims {
@@ -56,6 +61,7 @@ export interface SessionClaims {
   company: 'scl' | 'tmc'
   /** when that sign-in happened (seconds): "sign out of all devices" refuses everything issued before it */
   iat: number
+  picture?: string
 }
 
 /**

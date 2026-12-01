@@ -5787,3 +5787,28 @@ button.ref-chip:hover { background: #cdeee1; }
 .row.kid.flagged::before { left: 22px; top: 0; bottom: 0; width: 2px; border-radius: 1px; }
 @keyframes flag-in { from { transform: scaleY(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .row.flagged, .row.flagged::before { transition: none; animation: none; } }
+
+/* Top right, to Minhaj's sample (2026-12-01): bell in a soft amber circle with a red count, settings in a soft grey circle, the
+   weather as a small coloured picture, then the name, the role and the photo. No frame around them. */
+.topbar .tp-right { gap: 10px; }
+.topbar .tp-icon.tp-bell, .topbar .tp-icon.tp-gear { position: relative; width: 40px; height: 40px; border-radius: 50%; transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.topbar .tp-icon.tp-bell { background: #fdf1d4; color: #e0a106; }
+.topbar .tp-icon.tp-bell:hover, .topbar .tp-icon.tp-bell[aria-expanded='true'] { background: #fbe6b3; }
+.topbar .tp-icon.tp-gear { background: #eef0f3; color: #4a5361; }
+.topbar .tp-icon.tp-gear:hover, .topbar .tp-icon.tp-gear[aria-expanded='true'] { background: #e2e6eb; }
+.topbar .tp-icon.tp-bell:active, .topbar .tp-icon.tp-gear:active { transform: scale(0.95); }
+:root[data-theme='dark'] .topbar .tp-icon.tp-bell { background: #3d3420; color: #f2b632; }
+:root[data-theme='dark'] .topbar .tp-icon.tp-bell:hover { background: #4a3f26; }
+:root[data-theme='dark'] .topbar .tp-icon.tp-gear { background: #3a3a3a; color: #d0d4da; }
+:root[data-theme='dark'] .topbar .tp-icon.tp-gear:hover { background: #454545; }
+.tp-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e5383b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--ob); animation: count-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes count-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.topbar .tp-weather { display: none; align-items: center; padding: 0 4px; border: 0; }
+.topbar .tp-avatar { gap: 12px; height: 48px; padding: 0 6px 0 8px; border: 0; border-radius: 12px; background: none; box-shadow: none; }
+.topbar .tp-avatar:hover, .topbar .tp-avatar[aria-expanded='true'] { background: var(--fill); border: 0; }
+.tp-name { font-size: 15px; font-weight: 700; color: var(--label); white-space: nowrap; }
+.topbar .tp-sub { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--label-2); white-space: nowrap; }
+.tp-photo { object-fit: cover; padding: 0; background: var(--fill); }
+@media (min-width: 1180px) { .topbar .tp-weather { display: inline-flex; } }
+@media (max-width: 1179px) { .topbar .tp-icon.tp-bell, .topbar .tp-icon.tp-gear { width: 36px; height: 36px; } .topbar .tp-avatar { height: 40px; padding: 0 4px; } }
+@media (prefers-reduced-motion: reduce) { .tp-count { animation: none; } .topbar .tp-icon.tp-bell, .topbar .tp-icon.tp-gear { transition: none; } }

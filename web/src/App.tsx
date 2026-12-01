@@ -2962,6 +2962,7 @@ export default function App() {
         weather={weather}
         subtitle={authUser?.title?.trim() || [authUser ? (role === 'admin' ? 'Administrator' : 'Staff') : 'Preview', authUser ? (authUser.company === 'tmc' ? 'Pivot Travel Management' : 'Pivot Shipping') : ''].filter(Boolean).join(' · ')}
         userName={authUser?.name?.trim() || (authUser ? authUser.email.split('@')[0] ?? '' : 'Staff')}
+        userPicture={authUser?.picture}
         history={noticeLog}
         unseen={noticeLog.filter((h) => h.id > seenLog).length}
         onSeen={() => setSeenLog(noticeLog[0]?.id ?? seenLog)}

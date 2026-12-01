@@ -8,7 +8,7 @@ export async function GET(req: Request): Promise<Response> {
   try {
     const me = await currentUser(req)
     if (!me) return json({ user: null }, 401)
-    return json({ user: { email: me.email, name: me.name, company: me.company, role: me.role, title: me.title } })
+    return json({ user: { email: me.email, name: me.name, company: me.company, role: me.role, title: me.title, ...(me.picture ? { picture: me.picture } : {}) } })
   } catch (e) {
     logFail('_lib/auth/session', e)
     return json({ user: null, error: 'unavailable' }, 503)

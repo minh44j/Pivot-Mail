@@ -16,6 +16,8 @@ export interface AuthUser {
   company: string
   role: 'admin' | 'staff'
   title?: string
+  /** Google profile photo, when the sign-in gave one */
+  picture?: string
 }
 
 /** The preview and local development have no server: anything that is not JSON counts as "no sign-in here". */

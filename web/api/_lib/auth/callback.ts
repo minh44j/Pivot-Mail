@@ -64,12 +64,12 @@ export async function GET(req: Request): Promise<Response> {
     logFail('_lib/auth/callback', e)
     return fail('unavailable')
   }
-  const session = signToken({ typ: 'session', email: check.email, name: check.name, company: company.id, role }, secret, SESSION_SECONDS)
+  const session = signToken({ typ: 'session', email: check.email, name: check.name, company: company.id, role, ...(check.picture ? { pic: check.picture } : {}) }, secret, SESSION_SECONDS)
   const browserSession = setCookie(SESSION_COOKIE, session, { path: '/', maxAge: SESSION_SECONDS, secure })
   if (saved.desktop) {
     // The browser is signed in too (so "Add account" can finish there later). The desktop app gets a two-minute ticket that only
     // works together with its own secret; the ticket travels in the address fragment, which browsers never send to any server.
-    const ticket = signToken({ typ: 'handoff', email: check.email, name: check.name, company: company.id, role, ch: saved.desktop }, secret, 120)
+    const ticket = signToken({ typ: 'handoff', email: check.email, name: check.name, company: company.id, role, ch: saved.desktop, ...(check.picture ? { pic: check.picture } : {}) }, secret, 120)
     return redirect(`/desktop-signed-in.html#t=${encodeURIComponent(ticket)}`, [drop, browserSession])
   }
   return redirect(saved.next, [drop, browserSession])

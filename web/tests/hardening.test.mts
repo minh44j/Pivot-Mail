@@ -5,6 +5,7 @@ import { PATCH as usersPatch } from '../api/users/index.js'
 import { signToken } from '../api/_lib/crypto.js'
 import { logFail } from '../api/_lib/http.js'
 import { parseCookies } from '../api/_lib/cookies.js'
+import { safePicture } from '../api/_lib/google.js'
 
 let pass = 0, fail = 0
 const ok = (n: string, c: boolean) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + n) }
@@ -102,6 +103,17 @@ ok('turning access off and on again does not bring a session from before back to
   ok('a server failure is logged with where it happened', /\[pivot-mail\] accounts\/token failed: Error: fetch failed/.test(l))
   ok('...and no key or token reaches the log', !/secret|SECRET|ya29\.a0|abcdefghijklmnopqrstuvwxyz/.test(l))
 }
+
+
+// ---- profile photo (Minhaj 2026-12-01): only Google's own https photo address is kept and returned
+ok('a Google photo address is kept', safePicture('https://lh3.googleusercontent.com/a/ACg8o=s96-c') === 'https://lh3.googleusercontent.com/a/ACg8o=s96-c')
+ok('a script address is refused', safePicture('javascript:alert(1)') === undefined)
+ok('plain http is refused', safePicture('http://lh3.googleusercontent.com/a/x') === undefined)
+ok('a look-alike host is refused', safePicture('https://googleusercontent.com.evil.example/x') === undefined && safePicture('https://evilgoogleusercontent.com/x') === undefined)
+ok('a very long address is refused', safePicture('https://lh3.googleusercontent.com/' + 'a'.repeat(500)) === undefined)
+const withPic = async (pic: unknown) => (await (await session(new Request(H + '/api/auth/session', { headers: sess('ann@pivotscl.com', { pic }) }))).json()) as { user?: { picture?: string } }
+ok('the session returns the photo from the sign-in', (await withPic('https://lh3.googleusercontent.com/a/p')).user?.picture === 'https://lh3.googleusercontent.com/a/p')
+ok('...but never an address that is not Google\'s photo host', (await withPic('https://evil.example/p.png')).user?.picture === undefined)
 
 console.log(`${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
