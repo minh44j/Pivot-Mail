@@ -31,6 +31,8 @@ export function SenderCard({ messages, onCompose, onSearch }: { messages: readon
   const [t, setT] = useState<Target | null>(null)
   const [shown, setShown] = useState(false)
   const timer = useRef(0)
+  /** After an action the pointer is left over whatever moved under it: no new card until the pointer really moves. */
+  const quiet = useRef<{ x: number; y: number } | null>(null)
   const card = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
@@ -45,6 +47,11 @@ export function SenderCard({ messages, onCompose, onSearch }: { messages: readon
     }
     const over = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
+      const q = quiet.current
+      if (q) {
+        if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) return
+        quiet.current = null
+      }
       const el = (e.target as Element | null)?.closest?.('[data-sender-email]') as HTMLElement | null
       if (el) {
         const email = el.dataset.senderEmail ?? ''
@@ -97,7 +104,8 @@ export function SenderCard({ messages, onCompose, onSearch }: { messages: readon
   }, [t, about])
 
   if (!t || !about) return null
-  const act = (f: () => void) => () => {
+  const act = (f: () => void) => (e: React.MouseEvent) => {
+    quiet.current = { x: e.clientX, y: e.clientY }
     setShown(false)
     setT(null)
     f()
