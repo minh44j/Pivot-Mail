@@ -6060,3 +6060,24 @@ button.ref-chip:hover { background: #cdeee1; }
 .sc-latest li {
   min-width: 0;
 }
+
+/* ---------- type and spacing polish (Minhaj 2026-12-03: "more premium") ---------- */
+/* Figures line up: times, counts and badges never shift as numbers change. */
+.time,
+.count,
+.badge,
+.thread-count,
+.list-head small,
+.sc-count,
+.empty-text,
+.fold-count {
+  font-variant-numeric: tabular-nums;
+}
+/* Short headings and sentences break evenly, not with one word left alone on the last line. */
+.list-head h2,
+.empty-text,
+.empty-hint,
+.welcome h1,
+.welcome h2 {
+  text-wrap: balance;
+}
