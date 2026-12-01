@@ -158,7 +158,7 @@ export function Toolbar(p: Props) {
           <Icon name="menu" size={20} />
         </button>
         <h1 className="logo-h1">
-          <BrandLogo />
+          <BrandLogo tile={false} />
         </h1>
       </div>
 

@@ -5812,3 +5812,7 @@ button.ref-chip:hover { background: #cdeee1; }
 @media (min-width: 1180px) { .topbar .tp-weather { display: inline-flex; } }
 @media (max-width: 1179px) { .topbar .tp-icon.tp-bell, .topbar .tp-icon.tp-gear { width: 36px; height: 36px; } .topbar .tp-avatar { height: 40px; padding: 0 4px; } }
 @media (prefers-reduced-motion: reduce) { .tp-count { animation: none; } .topbar .tp-icon.tp-bell, .topbar .tp-icon.tp-gear { transition: none; } }
+
+/* The search box is a pill, like New mail beside it (Minhaj 2026-12-01). */
+.topbar .tb-search { border-radius: 999px; padding-left: 14px; padding-right: 6px; }
+.topbar .tb-search kbd, .topbar .tb-search .kbd { border-radius: 999px; padding: 0 8px; }
