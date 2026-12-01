@@ -29,8 +29,9 @@ export async function GET(req: Request): Promise<Response> {
   const d = (new URL(req.url).searchParams.get('d') ?? '').trim().toLowerCase()
   if (!DOMAIN.test(d)) return plain(400, 'no-store')
   try {
-    // Without a fallback option the service answers 404 when a site has no icon, instead of a generic globe.
-    const res = await fetch(`https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url=${encodeURIComponent(`https://${d}`)}`, {
+    // The form that works (found from the live server's log, 2026-12-02: the same request with "https://" and without the fallback
+    // option got "no icon" for every company, google.com included). It answers 404 when a site really has no icon, never a globe.
+    const res = await fetch(`https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=128&url=${encodeURIComponent(`http://${d}`)}`, {
       headers: { accept: 'image/png,image/*;q=0.8' },
       redirect: 'error',
       signal: AbortSignal.timeout(4000),
@@ -38,17 +39,16 @@ export async function GET(req: Request): Promise<Response> {
     const type = res.headers.get('content-type') ?? ''
     if (res.status === 404) {
       await res.body?.cancel().catch(() => undefined)
-      await diagnose(d, res.status, type, -1)
       return plain(404, MISS)
     }
     if (!res.ok) throw new Error(`provider answered ${res.status}`)
     if (!KINDS.test(type.split(';')[0]?.trim() ?? '')) {
-      await diagnose(d, res.status, type, -1)
+      oddAnswer(d, res.status, type, -1)
       return plain(404, MISS)
     }
     const bytes = await res.arrayBuffer()
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
-      await diagnose(d, res.status, type, bytes.byteLength)
+      oddAnswer(d, res.status, type, bytes.byteLength)
       return plain(404, MISS)
     }
     return new Response(bytes, { status: 200, headers: { 'content-type': type.split(';')[0]!.trim(), 'cache-control': HIT, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } })
@@ -59,26 +59,7 @@ export async function GET(req: Request): Promise<Response> {
   }
 }
 
-/**
- * A lookup that found no logo is written to the server log with exactly what the provider answered (status, type, size), plus what
- * two other request forms would have answered. A sender whose logo is missing for no good reason (2026-12-02: every logo was
- * missing on the live site, and the sandbox cannot reach the provider to see why) can then be explained from the log instead of
- * guessed. Only the company's web name and numbers are logged; nothing of the person or the mail.
- */
-async function diagnose(d: string, status: number, type: string, size: number): Promise<void> {
-  const probe = async (label: string, url: string): Promise<string> => {
-    try {
-      const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(3000) })
-      await r.body?.cancel().catch(() => undefined)
-      const where = r.headers.get('location')
-      return `${label}=${r.status} ${(r.headers.get('content-type') ?? '').split(';')[0]}${where ? ` -> ${new URL(where, url).host}` : ''}`
-    } catch (e) {
-      return `${label}=${e instanceof Error ? e.name : 'failed'}`
-    }
-  }
-  const other = await Promise.all([
-    probe('http+fallback', `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=128&url=${encodeURIComponent(`http://${d}`)}`),
-    probe('s2', `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=128`),
-  ])
-  console.warn(`[pivot-mail] logo miss: ${d} faviconV2=${status} ${type.split(';')[0] ?? ''}${size >= 0 ? ` ${size}b` : ''}; ${other.join('; ')}`)
+/** An answer that is neither a picture nor a plain "no icon" (a web page, an empty or huge file) is logged: numbers only, no person. */
+function oddAnswer(d: string, status: number, type: string, size: number): void {
+  console.warn(`[pivot-mail] logo skipped: ${d} status=${status} type=${type.split(';')[0] ?? ''}${size >= 0 ? ` ${size}b` : ''}`)
 }
