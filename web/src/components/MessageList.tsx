@@ -6,6 +6,7 @@ import { SMART } from '../smart'
 import type { SmartKey } from '../smart'
 import { fmtWhen } from '../when'
 import { Icon } from './Icon'
+import { EmptyState, type EmptyKind } from './EmptyState'
 import { SenderAvatar } from './SenderAvatar'
 import { FOLDER_TAG } from '../searchScope'
 
@@ -36,6 +37,8 @@ interface Props {
   onContext: (id: string, x: number, y: number) => void
   onRowAction: (id: string, action: 'delete' | 'archive' | 'flag' | 'unread') => void
   emptyText: string
+  /** What the empty list looks like: picks the picture and the short hint */
+  emptyKind?: EmptyKind
   accountNames?: Record<string, string>
   /** Client name for a reference number, when known (shown next to the number in the row) */
   refClient?: (ref: string) => string | undefined
@@ -70,7 +73,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
+export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -435,7 +438,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <div className="empty">{emptyText}</div>
+          <EmptyState kind={emptyKind} text={emptyText} />
         ) : (
           <div style={{ height: offsets.total, position: 'relative' }}>
             {items.slice(start, end).map((it, i) => drawItem(it, offsets.o[start + i] ?? 0))}

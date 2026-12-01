@@ -93,6 +93,7 @@ import { inOrder, moveBefore } from './accountOrder'
 import { FolderJump } from './components/FolderJump'
 import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
+import type { EmptyKind } from './components/EmptyState'
 
 /** Wall-clock milliseconds; used by event handlers only (kept out of render logic). */
 /** How often Gmail is asked for changes while the tab is visible (hidden tabs: 60 s). */
@@ -2957,6 +2958,8 @@ export default function App() {
           : `Nothing here from the last ${windowDays} days.${gi && gi !== 'error' ? ` Search to look further back: Gmail holds ${gi.total.toLocaleString()} messages in total.` : ''}`
   const emptyText = realMode && (!query.trim() || syncing) ? realEmpty : query.trim() ? `No results for “${query.trim()}”` : smart.length > 0 ? 'No messages match these filters' : 'Nothing in this folder'
 
+  const emptyKind: EmptyKind = realMode && (!query.trim() || syncing) ? 'folder' : query.trim() ? 'search' : smart.length > 0 ? 'filter' : sel.kind === 'folder' && sel.id === 'inbox' ? 'zero' : 'folder'
+
   /** Signed in, but no mailbox connected yet: the usual screen, with a welcome in place of the mail. */
   const noMailbox = Boolean(authUser) && accountsTried && realAccounts !== null && realAccounts.length === 0
 
@@ -3124,6 +3127,7 @@ export default function App() {
           }}
           onRowAction={rowAction}
           emptyText={emptyText}
+          emptyKind={emptyKind}
           onOpen={openMessage}
           sample={!realMode}
           actions={[

@@ -4,6 +4,7 @@ import { formatFullDate } from '../util'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
 import { Icon } from './Icon'
+import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
 
 interface Props {
@@ -44,7 +45,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   if (messages.length === 0) {
     return (
       <section className="reader empty-reader" aria-label="Reading pane">
-        {placeholder ?? <div className="empty">Select a message to read</div>}
+        {placeholder ?? <EmptyState kind="reader" text="Select a message to read" />}
       </section>
     )
   }

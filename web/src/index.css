@@ -4221,6 +4221,57 @@ a.btn.google.real:hover {
   text-align: center;
   line-height: 1.5;
 }
+/* Empty panes: the silver envelope, a sentence, at most one short hint */
+:root {
+  --env-1: #fbfbfc;
+  --env-2: #dfe2e6;
+  --env-edge: #a9afb7;
+  --env-shadow: rgba(0, 0, 0, 0.08);
+  --env-badge: #0072c6;
+}
+:root[data-theme='dark'] {
+  --env-1: #4a4f56;
+  --env-2: #33373d;
+  --env-edge: #7b828b;
+  --env-shadow: rgba(0, 0, 0, 0.35);
+  --env-badge: #3b9be0;
+}
+.empty-card {
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 24px;
+}
+.empty-art {
+  margin-bottom: 8px;
+  animation: empty-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.empty-badge {
+  transform-origin: 78px 58px;
+  animation: empty-pop 360ms 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.empty-text {
+  color: var(--label-2);
+  animation: empty-in 420ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.empty-hint {
+  color: var(--label-3, var(--label-2));
+  font-size: 0.92em;
+  opacity: 0.85;
+  animation: empty-in 420ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes empty-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes empty-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .empty-art, .empty-badge, .empty-text, .empty-hint { animation: none; }
+}
 
 /* Case page */
 .case-panel {
