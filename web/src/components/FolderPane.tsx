@@ -148,7 +148,8 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
               <Icon name="more" size={14} />
             </button>
             </div>
-            {open && (
+            {/* The list stays in place and folds shut (the grid row shrinks to nothing) instead of vanishing. */}
+            <div className={`fold-collapse${open ? ' open' : ''}`} aria-hidden={!open || undefined} inert={!open || undefined}>
               <ul className="folder-list">
                 {FOLDERS.filter((f) => (f.id !== 'snoozed' && f.id !== 'scheduled') || messages.some((m) => m.accountId === a.id && m.folder === f.id) || isActive(a.id, 'folder', f.id)).map((f) => {
                   const count = f.id === 'drafts' ? drafts(a.id) : f.id === 'inbox' ? unread(a.id, 'inbox') : f.id === 'snoozed' || f.id === 'scheduled' ? messages.filter((m) => m.accountId === a.id && m.folder === f.id).length : 0
@@ -238,7 +239,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                   </button>
                 </li>
               </ul>
-            )}
+            </div>
           </section>
         )
       })}
@@ -248,7 +249,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
           <Icon name="chevron" size={12} />
           Business Workspace
         </button>
-        {!collapsed['biz'] && (
+        <div className={`fold-collapse${collapsed['biz'] ? '' : ' open'}`} aria-hidden={collapsed['biz'] || undefined} inert={collapsed['biz'] || undefined}>
           <ul className="folder-list">
             {accounts
               .filter((x) => x.shared)
@@ -261,7 +262,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                 </li>
               ))}
           </ul>
-        )}
+        </div>
       </section>
       <button type="button" className="folder add add-account" onClick={onAddAccount}>
         <Icon name="plus" size={15} tone="green" />

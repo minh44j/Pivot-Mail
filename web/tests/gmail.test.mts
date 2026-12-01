@@ -93,6 +93,17 @@ ok('missing subject and sender are handled', toMessage('a', { id: 'x', threadId:
 
 // ---- Reply-To
 const mk = (headers: { name: string; value: string }[]): GMessage => ({ id: 'm1', threadId: 't1', labelIds: ['INBOX'], internalDate: '1700000000000', payload: { headers, parts: [{ mimeType: 'text/plain', body: { data: b64('hi') } }] } })
+// ---- high importance is the SENDER's choice (Minhaj 2026-12-02: "why every mail shows as important"): Gmail's own IMPORTANT label is
+// a guess it puts on most mail and is not used
+const hi = (headers: { name: string; value: string }[], labelIds = ['INBOX']) => toMessage('acc', { ...mk(headers), labelIds })!.senderHigh === true
+ok('Importance: high is shown as important', hi([{ name: 'Importance', value: 'High' }]))
+ok('X-Priority 1 and 2 (any wording) are important', hi([{ name: 'X-Priority', value: '1 (Highest)' }]) && hi([{ name: 'X-Priority', value: '2' }]) && hi([{ name: 'X-Priority', value: '2 (High)' }]))
+ok('X-MSMail-Priority: High and Priority: urgent are important', hi([{ name: 'X-MSMail-Priority', value: 'High' }]) && hi([{ name: 'Priority', value: 'urgent' }]))
+ok('normal and low priority are not', !hi([{ name: 'Importance', value: 'normal' }]) && !hi([{ name: 'X-Priority', value: '3 (Normal)' }]) && !hi([{ name: 'X-Priority', value: '5 (Lowest)' }]) && !hi([{ name: 'Importance', value: 'low' }]))
+ok('a mail with no priority header is not', !hi([{ name: 'Subject', value: 'Hello' }]))
+ok('Gmail\'s own IMPORTANT label alone does NOT make a mail important', !hi([{ name: 'Subject', value: 'Hello' }], ['INBOX', 'IMPORTANT']))
+ok('...but the sender\'s choice still does, whatever Gmail guessed', hi([{ name: 'Importance', value: 'high' }], ['INBOX']))
+
 let rt = toMessage('acc', mk([{ name: 'From', value: 'Website <noreply@pivotscl.com>' }, { name: 'Reply-To', value: 'Buyer Name <buyer@client.example>' }, { name: 'Subject', value: 'Enquiry' }]))
 ok('Reply-To is kept when it names someone else', rt?.replyTo?.length === 1 && rt.replyTo[0]?.email === 'buyer@client.example' && rt.replyTo[0]?.name === 'Buyer Name')
 rt = toMessage('acc', mk([{ name: 'From', value: 'Ann <ann@x.example>' }, { name: 'Reply-To', value: 'ann@x.example' }, { name: 'Subject', value: 'Same' }]))

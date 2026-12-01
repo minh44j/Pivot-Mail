@@ -62,7 +62,9 @@ export interface Message {
   date: string
   unread: boolean
   flagged: boolean
-  important?: boolean
+  /** The sender marked it high importance (Importance: high / X-Priority 1-2), as Outlook shows it. Gmail's own "Important" label is
+   *  a guess Gmail puts on most mail, so it is not used (Minhaj 2026-12-02: "why every mail shows as important"). */
+  senderHigh?: boolean
   colour?: Colour
   attachments: Attachment[]
   /** Scheduled send time (folder 'scheduled') */

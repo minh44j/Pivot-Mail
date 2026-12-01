@@ -131,7 +131,7 @@ export function mergeMessages(prev: Message[], incoming: Message[]): Message[] {
   const byId = new Map(prev.map((m) => [m.id, m]))
   for (const m of incoming) {
     const old = byId.get(m.id)
-    if (old?.loaded && !m.loaded) byId.set(m.id, { ...old, folder: m.folder, labels: m.labels, unread: m.unread, flagged: m.flagged, important: m.important, hasAttachments: m.hasAttachments ?? old.hasAttachments })
+    if (old?.loaded && !m.loaded) byId.set(m.id, { ...old, folder: m.folder, labels: m.labels, unread: m.unread, flagged: m.flagged, senderHigh: m.senderHigh, hasAttachments: m.hasAttachments ?? old.hasAttachments })
     else byId.set(m.id, m)
   }
   return [...byId.values()]

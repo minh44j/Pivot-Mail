@@ -5780,13 +5780,12 @@ button.ref-chip:hover { background: #cdeee1; }
    flag a mail it doesn't really show as flagged"). A colour category, hover and selection still show over it. */
 :root { --flag-bg: #fff4d6; --flag-hover: #ffecbd; --flag-bar: #f0a400; }
 :root[data-theme='dark'] { --flag-bg: #3a3220; --flag-hover: #463b24; --flag-bar: #e0a200; }
-.row.flagged:not([class*='tint-']) { background: var(--flag-bg); transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+.row.flagged:not([class*='tint-']) { background: var(--flag-bg); }
 .row.flagged:not([class*='tint-']):hover { background: var(--flag-hover); }
-.row.flagged::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 2px 2px 0; background: var(--flag-bar); animation: flag-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.row:not(.kid)::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 2px 2px 0; background: var(--flag-bar); opacity: 0; transform: scaleY(0.4); transition: opacity 180ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.row.flagged:not(.kid)::before { opacity: 1; transform: none; }
 .row.flagged.sel:not([class*='tint-']), .row.flagged.picked:not([class*='tint-']) { background: var(--selection); }
 .row.kid.flagged::before { left: 22px; top: 0; bottom: 0; width: 2px; border-radius: 1px; }
-@keyframes flag-in { from { transform: scaleY(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .row.flagged, .row.flagged::before { transition: none; animation: none; } }
 
 /* Top right, to Minhaj's sample (2026-12-01): bell in a soft amber circle with a red count, settings in a soft grey circle, the
    weather as a small coloured picture, then the name, the role and the photo. No frame around them. */
@@ -5830,3 +5829,80 @@ button.ref-chip:hover { background: #cdeee1; }
   .topbar .tp-avatar { height: 40px; }
   .topbar .tp-avatar-icon { width: 34px; height: 34px; font-size: 12px; }
 }
+
+/* ---- Motion for the message list (Minhaj 2026-12-02) ----
+   Only transform and opacity, and only on rows that change: nothing runs on rows that merely scroll into view. Short (about
+   150-280 ms), one easing. "Reduce motion" in the computer's settings switches all of it off (last block). */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); }
+/* Rows are placed by transform, so when rows above change they glide to their new place instead of jumping. */
+.row, .group-head { transition: transform 240ms var(--ease-out), background-color 160ms ease; }
+/* removed row: slides out to the left and fades while the rows below close up */
+.row.ghost-out { pointer-events: none; animation: row-out 200ms var(--ease-in) both; }
+.row.ghost-out .row-actions { display: none; }
+@keyframes row-out { to { opacity: 0; translate: -36px 0; } }
+/* a new mail: eases in from a little above */
+.row.row-new { animation: row-in 300ms var(--ease-out) both; }
+@keyframes row-in { from { opacity: 0; translate: 0 -12px; } }
+/* a different folder or search fades in */
+.scroller.list-in { animation: list-fade 200ms ease-out both; }
+@keyframes list-fade { from { opacity: 0; } }
+/* read / unread: the dot grows or fades, the text colour eases */
+.udot { transform: scale(0.4); transition: background-color 200ms ease, transform 240ms var(--ease-out); }
+.udot.on { transform: scale(1); }
+.row .from, .row .subject { transition: color 180ms ease; }
+/* flagging: the flag button pops */
+.row-actions button[aria-pressed='true'] svg { animation: flag-pop 320ms var(--ease-out); }
+@keyframes flag-pop { 0% { transform: scale(0.6); } 55% { transform: scale(1.22); } 100% { transform: none; } }
+.row-actions { transition: opacity 140ms ease; }
+/* loading: soft placeholder rows with a slow sweep */
+.skel-list { padding: 6px 0; }
+.skel-row { display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 18px 0 22px; opacity: 0; animation: skel-in 320ms ease-out calc(var(--n, 0) * 45ms) both; }
+.skel-av { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.skel-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.skel-lines span { display: block; height: 9px; border-radius: 5px; }
+.skel-av, .skel-lines span { position: relative; overflow: hidden; background: var(--fill-2); }
+.skel-av::after, .skel-lines span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent); transform: translateX(-100%); animation: skel-sweep 1.5s ease-in-out infinite; }
+@keyframes skel-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; } }
+@keyframes skel-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .row, .group-head { transition: background-color 0s; }
+  .row.ghost-out { display: none; }
+  .row.row-new, .scroller.list-in, .row-actions button[aria-pressed='true'] svg { animation: none; }
+  .udot, .row .from, .row .subject, .row-actions, .row:not(.kid)::before { transition: none; }
+  .skel-row { opacity: 1; animation: none; }
+  .skel-av::after, .skel-lines span::after { animation: none; display: none; }
+}
+
+/* ---- Motion: reading pane and dialogs (Minhaj 2026-12-02) ---- */
+/* opening a different mail: the pane fades in and settles a few pixels */
+.reader.reader-in { animation: reader-in 190ms var(--ease-out) both; }
+@keyframes reader-in { from { opacity: 0; translate: 0 6px; } }
+/* dialogs and pop-ups: the dimmed backdrop fades, the card rises in */
+.modal-backdrop { animation: modal-fade 160ms ease-out both; }
+.modal-backdrop.panel-mode { animation: none; }
+.modal { animation: modal-in 220ms var(--ease-out) both; }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; translate: 0 18px; } }
+@media (min-width: 640px) { @keyframes modal-in { from { opacity: 0; translate: 0 10px; scale: 0.97; } } }
+@media (prefers-reduced-motion: reduce) { .reader.reader-in, .modal-backdrop, .modal { animation: none; } }
+
+/* ---- Motion: the writing window (Minhaj 2026-12-02) ---- */
+.composer { animation: composer-in 260ms var(--ease-out) both; }
+@keyframes composer-in { from { opacity: 0; translate: 0 16px; } }
+/* the still copy that plays when the window leaves (see composerExit in App.tsx) */
+.composer.composer-ghost { animation: composer-ghost-close 200ms var(--ease-in) both; }
+.composer.composer-ghost.send { animation: composer-ghost-send 300ms var(--ease-in) both; }
+@keyframes composer-ghost-close { to { opacity: 0; translate: 0 12px; } }
+@keyframes composer-ghost-send { to { opacity: 0; translate: 24px -36px; scale: 0.97; } }
+/* attachments: a chip grows in, and shrinks out when removed */
+.chip.compose-att { animation: chip-in 240ms var(--ease-out) both; }
+.chip.compose-att.chip-out { animation: chip-out 170ms var(--ease-in) both; pointer-events: none; }
+@keyframes chip-in { from { opacity: 0; scale: 0.88; } }
+@keyframes chip-out { to { opacity: 0; scale: 0.86; } }
+@media (prefers-reduced-motion: reduce) { .composer, .composer.composer-ghost, .chip.compose-att { animation: none; } }
+
+/* ---- Motion: sidebar groups fold open and shut (Minhaj 2026-12-02) ---- */
+.fold-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 240ms var(--ease-out), opacity 180ms ease, visibility 0s 240ms; }
+.fold-collapse.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 240ms var(--ease-out), opacity 200ms ease 40ms, visibility 0s; }
+.fold-collapse > * { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .fold-collapse, .fold-collapse.open { transition: none; } }

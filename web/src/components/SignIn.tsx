@@ -140,7 +140,7 @@ export function SignIn({ config, error }: Props) {
             <span className="si-dots" />
           </div>
           <header className="si-head">
-            <img className="si-logo" src="/icon-192.png" alt="" width={72} height={72} draggable={false} />
+            <img className="si-logo" src="/icon-192.png?v=4" alt="" width={72} height={72} draggable={false} />
             <span className="si-word">
               <b>Pivot</b> Mail
             </span>

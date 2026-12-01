@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Density, Message, Row } from '../types'
 import { formatListTime, groupLabel } from '../util'
 import { useSettings } from '../settings'
@@ -45,6 +45,10 @@ interface Props {
   actions: { label: string; onClick: () => void; danger?: boolean }[]
   error?: { onRetry: () => void; busy: boolean }
   sync: { state: 'synced' | 'syncing' | 'offline'; last: Date }
+  /** The mailbox is loading and there is nothing to show yet: soft placeholder rows instead of an empty pane */
+  loading?: boolean
+  /** What the list is showing (folder, search, filters): when it changes the list fades; rows only slide out for an action on a mail */
+  motionKey?: string
   onSync: () => void
 }
 
@@ -64,7 +68,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync }: Props) {
+export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '' }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -130,9 +134,226 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
     else if (top + rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + rowH - el.clientHeight
   }, [selectedId, items, offsets, rowH])
 
+  // ---- motion (Minhaj 2026-12-02). Cheap things only: transform and opacity, on the few rows that change, never on rows that merely
+  // scroll into view. A row that is removed slides out while the rows below close up (they glide because they are placed by
+  // transform with a short transition); a new row eases in at its place; a different folder fades in.
+  const slot = (y: number, h: number): React.CSSProperties => ({ position: 'absolute', top: 0, transform: `translateY(${y}px)`, height: h })
+  const identity = `${title}|${subtitle}|${scopeChip ?? ''}|${chips.join(',')}|${motionKey}`
+  const prevItems = useRef<{ identity: string; items: Item[]; o: number[] } | null>(null)
+  const [ghosts, setGhosts] = useState<{ key: string; item: Item; y: number; at: number }[]>([])
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set())
+  useLayoutEffect(() => {
+    const prev = prevItems.current
+    prevItems.current = { identity, items, o: offsets.o }
+    const el = scroller.current
+    if (!prev || !el) return
+    if (prev.identity !== identity) {
+      el.classList.remove('list-in')
+      void el.offsetWidth // restart the fade
+      el.classList.add('list-in')
+      return
+    }
+    const now = new Set(items.map((i) => i.key))
+    const before = new Set(prev.items.map((i) => i.key))
+    const prevRows = prev.items.filter((i) => i.type === 'row').length
+    const kept = prev.items.filter((i) => i.type === 'row' && now.has(i.key)).length
+    // Only a handful of rows changing in a list that is otherwise the same is an action or a new arrival; a whole new list is not.
+    if (prevRows === 0 || kept < prevRows * 0.5) return
+    const top = el.scrollTop
+    const gone = prev.items
+      .map((item, i) => ({ item, y: prev.o[i] ?? 0 }))
+      .filter((x) => x.item.type === 'row' && !now.has(x.item.key) && x.y + rowH > top && x.y < top + height)
+    const added = items.filter((i) => i.type === 'row' && !before.has(i.key))
+    if (gone.length > 0 && gone.length <= 6) {
+      const at = Date.now()
+      setGhosts((g) => [...g.filter((x) => at - x.at < 260), ...gone.map((x) => ({ key: x.item.key, item: x.item, y: x.y, at }))])
+      window.setTimeout(() => setGhosts((g) => g.filter((x) => Date.now() - x.at < 260)), 280)
+    }
+    if (added.length > 0 && added.length <= 3) {
+      setFresh(new Set(added.map((i) => i.key)))
+      window.setTimeout(() => setFresh(new Set()), 420)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items])
+
   const start = Math.max(0, offsets.o.findIndex((y) => y + rowH >= scrollTop) - 4)
   let end = start
   while (end < items.length && (offsets.o[end] ?? 0) < scrollTop + height + rowH * 4) end++
+
+  const drawItem = (it: Item, y: number, ghost = false) => {
+    if (it.type === 'head') {
+      return (
+        <div key={it.key} className="group-head" style={slot(y, headH)}>
+          {it.label}
+        </div>
+      )
+    }
+    if (it.type === 'kid') {
+      const k = it.msg
+      const mine = k.folder === 'sent' || k.folder === 'drafts'
+      const on = k.id === kidSelected
+      return (
+        <div
+          key={it.key}
+          role="listitem"
+          aria-current={on ? 'true' : undefined}
+          className={`row kid${on ? ' sel' : ''}${k.unread ? ' unread' : ''}${k.flagged ? ' flagged' : ''}${it.last ? ' last' : ''}`}
+          style={slot(y, kidH)}
+          onClick={() => onKid?.(k.id)}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            onContext(k.id, e.clientX, e.clientY)
+          }}
+        >
+          <span className={`udot${k.unread ? ' on' : ''}`} aria-hidden="true" />
+          <div className="row-main">
+            <div className="row-top">
+              <span className="from">{mine ? (k.folder === 'drafts' ? 'Draft' : 'You') : k.from.name}</span>
+              {(k.attachments.length > 0 || k.hasAttachments) && (
+                <span className="icon-inline" role="img" aria-label="Has attachments">
+                  <Icon name="clip" size={13} />
+                </span>
+              )}
+              <span className="time">{formatListTime(k.date)}</span>
+            </div>
+            {density === 'comfortable' && <div className="preview">{k.body.replace(/\s+/g, ' ')}</div>}
+          </div>
+        </div>
+      )
+    }
+    const { msg, count, unread } = it.row
+    const kids = it.row.kids
+    const isOpen = Boolean(kids && open.has(convoKey(msg)))
+    const sel = msg.id === selectedId
+    const isPicked = picked.includes(msg.id)
+    return (
+      <div
+        key={ghost ? `g-${it.key}` : it.key}
+        role={ghost ? undefined : 'listitem'}
+        aria-hidden={ghost ? true : undefined}
+        aria-current={sel ? 'true' : undefined}
+        className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.flagged ? ' flagged' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}${ghost ? ' ghost-out' : fresh.has(it.key) ? ' row-new' : ''}`}
+        style={slot(y, rowH)}
+        onClick={(e) => onRowClick(msg.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
+        onDoubleClick={() => onOpen(msg.id)}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData('application/x-pivot-msg', isPicked && picked.length > 1 ? picked.join(',') : msg.id)
+          e.dataTransfer.setData('text/plain', msg.subject)
+          e.dataTransfer.effectAllowed = 'move'
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          onContext(msg.id, e.clientX, e.clientY)
+        }}
+      >
+        <button
+          type="button"
+          className="rcheck"
+          role="checkbox"
+          aria-checked={isPicked}
+          aria-label={`Select: ${msg.subject}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggle(msg.id)
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          {isPicked && <Icon name="check" size={12} />}
+        </button>
+        <span className={`udot${unread ? ' on' : ''}`} role="img" aria-label={unread ? 'Unread' : ''} aria-hidden={!unread} />
+        {/* Sent and draft rows show who it went to, so their avatar is the recipient's. */}
+        <SenderAvatar
+          email={(msg.folder === 'sent' || msg.folder === 'drafts') && msg.to[0] ? msg.to[0].email : msg.from.email}
+          name={(msg.folder === 'sent' || msg.folder === 'drafts') && msg.to[0] ? msg.to[0].name : msg.from.name}
+          size={density === 'compact' ? 28 : 36}
+        />
+        <div className="row-main">
+          <div className="row-top">
+            {kids && (
+              <button
+                type="button"
+                className={`thread-open${isOpen ? ' on' : ''}`}
+                aria-expanded={isOpen}
+                aria-label={`${isOpen ? 'Hide' : 'Show'} the ${kids.length} mails of this conversation`}
+                title={`${kids.length} mails in this conversation`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleOpen(msg)
+                }}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                <Icon name="chevron" size={12} />
+                <span>{kids.length}</span>
+              </button>
+            )}
+            <span className="from">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
+            {!kids && count > 1 && <span className="thread-count">{count}</span>}
+            <span className="time">{formatListTime(msg.date)}</span>
+          </div>
+          <div className="row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            <button data-tone="red" type="button" aria-label={`Delete: ${msg.subject}`} onClick={() => onRowAction(msg.id, 'delete')}>
+              <Icon name="trash" size={15} />
+            </button>
+            <button data-tone="purple" type="button" aria-label={`Archive: ${msg.subject}`} onClick={() => onRowAction(msg.id, 'archive')}>
+              <Icon name="archive" size={15} />
+            </button>
+            <button data-tone="orange" type="button" aria-label={`${msg.flagged ? 'Remove flag' : 'Flag'}: ${msg.subject}`} aria-pressed={msg.flagged} onClick={() => onRowAction(msg.id, 'flag')}>
+              <Icon name="flag" size={15} />
+            </button>
+            <button data-tone="blue" type="button" aria-label={`${unread ? 'Mark as read' : 'Mark as unread'}: ${msg.subject}`} onClick={() => onRowAction(msg.id, 'unread')}>
+              <Icon name="eye" size={15} />
+            </button>
+            <button data-tone="gray"
+              type="button"
+             
+              aria-label={`More actions: ${msg.subject}`}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                onContext(msg.id, r.left - 180, r.bottom + 4)
+              }}
+            >
+              <Icon name="more" size={15} />
+            </button>
+          </div>
+          <div className="row-sub">
+            <span className="subject">{msg.subject}</span>
+            {density === 'compact' && refTag(msg.subject, refClient)}
+            {accountNames && <span className="pill acc">{accountNames[msg.accountId]}</span>}
+            {showFolder && FOLDER_TAG[msg.folder] && <span className={`pill folder-tag f-${msg.folder}`}>{FOLDER_TAG[msg.folder]}</span>}
+            {(msg.attachments.length > 0 || msg.hasAttachments) && (
+              <span className="icon-inline" role="img" aria-label="Has attachments">
+                <Icon name="clip" size={14} />
+              </span>
+            )}
+            {msg.senderHigh && (
+              <span className="icon-inline" role="img" aria-label="High importance">
+                <Icon name="important" size={14} tone="red" />
+              </span>
+            )}
+            {msg.flagged && (
+              <span className="icon-inline" role="img" aria-label="Flagged">
+                <Icon name="flag" size={14} tone="orange" />
+              </span>
+            )}
+            {msg.sendAt && <span className="pill">Sends {fmtWhen(msg.sendAt)}</span>}
+            {msg.snoozedUntil && <span className="pill">Until {fmtWhen(msg.snoozedUntil)}</span>}
+            {msg.dueAt && <span className={`pill${new Date(msg.dueAt).getTime() < nowMs ? ' warn' : ''}`}>Due {fmtWhen(msg.dueAt)}</span>}
+            {msg.colour && (
+              <span className={`dot c-${msg.colour}`} role="img" aria-label={`Category: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />
+            )}
+          </div>
+          {density === 'comfortable' && (
+            <div className="preview">
+              {refTag(msg.subject, refClient)}
+              {msg.body.replace(/\s+/g, ' ')}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <section className="list" aria-label="Message list" data-multi={picked.length > 1 ? 'true' : undefined}>
@@ -190,184 +411,25 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
               {error.busy ? 'Retrying…' : 'Retry'}
             </button>
           </div>
+        ) : rows.length === 0 && loading ? (
+          <div className="skel-list" aria-busy="true" aria-label="Loading your mail">
+            {Array.from({ length: 9 }, (_, n) => (
+              <div key={n} className="skel-row" style={{ ['--n' as string]: n }}>
+                <span className="skel-av" />
+                <span className="skel-lines">
+                  <span style={{ width: `${46 + ((n * 17) % 30)}%` }} />
+                  <span style={{ width: `${70 + ((n * 11) % 22)}%` }} />
+                  <span style={{ width: `${55 + ((n * 23) % 35)}%` }} />
+                </span>
+              </div>
+            ))}
+          </div>
         ) : rows.length === 0 ? (
           <div className="empty">{emptyText}</div>
         ) : (
           <div style={{ height: offsets.total, position: 'relative' }}>
-            {items.slice(start, end).map((it, i) => {
-              const y = offsets.o[start + i] ?? 0
-              if (it.type === 'head') {
-                return (
-                  <div key={it.key} className="group-head" style={{ position: 'absolute', top: y, height: headH }}>
-                    {it.label}
-                  </div>
-                )
-              }
-              if (it.type === 'kid') {
-                const k = it.msg
-                const mine = k.folder === 'sent' || k.folder === 'drafts'
-                const on = k.id === kidSelected
-                return (
-                  <div
-                    key={it.key}
-                    role="listitem"
-                    aria-current={on ? 'true' : undefined}
-                    className={`row kid${on ? ' sel' : ''}${k.unread ? ' unread' : ''}${k.flagged ? ' flagged' : ''}${it.last ? ' last' : ''}`}
-                    style={{ position: 'absolute', top: y, height: kidH }}
-                    onClick={() => onKid?.(k.id)}
-                    onContextMenu={(e) => {
-                      e.preventDefault()
-                      onContext(k.id, e.clientX, e.clientY)
-                    }}
-                  >
-                    <span className={`udot${k.unread ? ' on' : ''}`} aria-hidden="true" />
-                    <div className="row-main">
-                      <div className="row-top">
-                        <span className="from">{mine ? (k.folder === 'drafts' ? 'Draft' : 'You') : k.from.name}</span>
-                        {(k.attachments.length > 0 || k.hasAttachments) && (
-                          <span className="icon-inline" role="img" aria-label="Has attachments">
-                            <Icon name="clip" size={13} />
-                          </span>
-                        )}
-                        <span className="time">{formatListTime(k.date)}</span>
-                      </div>
-                      {density === 'comfortable' && <div className="preview">{k.body.replace(/\s+/g, ' ')}</div>}
-                    </div>
-                  </div>
-                )
-              }
-              const { msg, count, unread } = it.row
-              const kids = it.row.kids
-              const isOpen = Boolean(kids && open.has(convoKey(msg)))
-              const sel = msg.id === selectedId
-              const isPicked = picked.includes(msg.id)
-              return (
-                <div
-                  key={it.key}
-                  role="listitem"
-                  aria-current={sel ? 'true' : undefined}
-                  className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.flagged ? ' flagged' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}`}
-                  style={{ position: 'absolute', top: y, height: rowH }}
-                  onClick={(e) => onRowClick(msg.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
-                  onDoubleClick={() => onOpen(msg.id)}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('application/x-pivot-msg', isPicked && picked.length > 1 ? picked.join(',') : msg.id)
-                    e.dataTransfer.setData('text/plain', msg.subject)
-                    e.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault()
-                    onContext(msg.id, e.clientX, e.clientY)
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="rcheck"
-                    role="checkbox"
-                    aria-checked={isPicked}
-                    aria-label={`Select: ${msg.subject}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onToggle(msg.id)
-                    }}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                  >
-                    {isPicked && <Icon name="check" size={12} />}
-                  </button>
-                  <span className={`udot${unread ? ' on' : ''}`} role="img" aria-label={unread ? 'Unread' : ''} aria-hidden={!unread} />
-                  {/* Sent and draft rows show who it went to, so their avatar is the recipient's. */}
-                  <SenderAvatar
-                    email={(msg.folder === 'sent' || msg.folder === 'drafts') && msg.to[0] ? msg.to[0].email : msg.from.email}
-                    name={(msg.folder === 'sent' || msg.folder === 'drafts') && msg.to[0] ? msg.to[0].name : msg.from.name}
-                    size={density === 'compact' ? 28 : 36}
-                  />
-                  <div className="row-main">
-                    <div className="row-top">
-                      {kids && (
-                        <button
-                          type="button"
-                          className={`thread-open${isOpen ? ' on' : ''}`}
-                          aria-expanded={isOpen}
-                          aria-label={`${isOpen ? 'Hide' : 'Show'} the ${kids.length} mails of this conversation`}
-                          title={`${kids.length} mails in this conversation`}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            toggleOpen(msg)
-                          }}
-                          onDoubleClick={(e) => e.stopPropagation()}
-                        >
-                          <Icon name="chevron" size={12} />
-                          <span>{kids.length}</span>
-                        </button>
-                      )}
-                      <span className="from">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
-                      {!kids && count > 1 && <span className="thread-count">{count}</span>}
-                      <span className="time">{formatListTime(msg.date)}</span>
-                    </div>
-                    <div className="row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-                      <button data-tone="red" type="button" aria-label={`Delete: ${msg.subject}`} onClick={() => onRowAction(msg.id, 'delete')}>
-                        <Icon name="trash" size={15} />
-                      </button>
-                      <button data-tone="purple" type="button" aria-label={`Archive: ${msg.subject}`} onClick={() => onRowAction(msg.id, 'archive')}>
-                        <Icon name="archive" size={15} />
-                      </button>
-                      <button data-tone="orange" type="button" aria-label={`${msg.flagged ? 'Remove flag' : 'Flag'}: ${msg.subject}`} aria-pressed={msg.flagged} onClick={() => onRowAction(msg.id, 'flag')}>
-                        <Icon name="flag" size={15} />
-                      </button>
-                      <button data-tone="blue" type="button" aria-label={`${unread ? 'Mark as read' : 'Mark as unread'}: ${msg.subject}`} onClick={() => onRowAction(msg.id, 'unread')}>
-                        <Icon name="eye" size={15} />
-                      </button>
-                      <button data-tone="gray"
-                        type="button"
-                       
-                        aria-label={`More actions: ${msg.subject}`}
-                        aria-haspopup="menu"
-                        onClick={(e) => {
-                          const r = e.currentTarget.getBoundingClientRect()
-                          onContext(msg.id, r.left - 180, r.bottom + 4)
-                        }}
-                      >
-                        <Icon name="more" size={15} />
-                      </button>
-                    </div>
-                    <div className="row-sub">
-                      <span className="subject">{msg.subject}</span>
-                      {density === 'compact' && refTag(msg.subject, refClient)}
-                      {accountNames && <span className="pill acc">{accountNames[msg.accountId]}</span>}
-                      {showFolder && FOLDER_TAG[msg.folder] && <span className={`pill folder-tag f-${msg.folder}`}>{FOLDER_TAG[msg.folder]}</span>}
-                      {(msg.attachments.length > 0 || msg.hasAttachments) && (
-                        <span className="icon-inline" role="img" aria-label="Has attachments">
-                          <Icon name="clip" size={14} />
-                        </span>
-                      )}
-                      {msg.important && (
-                        <span className="icon-inline" role="img" aria-label="Important">
-                          <Icon name="important" size={14} tone="red" />
-                        </span>
-                      )}
-                      {msg.flagged && (
-                        <span className="icon-inline" role="img" aria-label="Flagged">
-                          <Icon name="flag" size={14} tone="orange" />
-                        </span>
-                      )}
-                      {msg.sendAt && <span className="pill">Sends {fmtWhen(msg.sendAt)}</span>}
-                      {msg.snoozedUntil && <span className="pill">Until {fmtWhen(msg.snoozedUntil)}</span>}
-                      {msg.dueAt && <span className={`pill${new Date(msg.dueAt).getTime() < nowMs ? ' warn' : ''}`}>Due {fmtWhen(msg.dueAt)}</span>}
-                      {msg.colour && (
-                        <span className={`dot c-${msg.colour}`} role="img" aria-label={`Category: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />
-                      )}
-                    </div>
-                    {density === 'comfortable' && (
-                      <div className="preview">
-                        {refTag(msg.subject, refClient)}
-                        {msg.body.replace(/\s+/g, ' ')}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
+            {items.slice(start, end).map((it, i) => drawItem(it, offsets.o[start + i] ?? 0))}
+            {ghosts.map((g) => drawItem(g.item, g.y, true))}
           </div>
         )}
       </div>

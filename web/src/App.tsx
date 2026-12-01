@@ -200,6 +200,35 @@ const isTemplates = (v: unknown): v is Template[] =>
 
 const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', scheduled: 'Scheduled', snoozed: 'Snoozed' }
 
+/**
+ * The writing window leaves with a short motion (Minhaj 2026-12-02): on Send it lifts away and fades, on close it fades. The real
+ * window is already gone by then, so this plays on a still copy of it that removes itself; it never holds up the send. Skipped
+ * for "reduce motion", for a huge message (a picture-heavy mail would copy a lot), and when there is nothing to copy.
+ */
+function composerExit(kind: 'send' | 'close'): void {
+  try {
+    const el = document.querySelector<HTMLElement>('.composer:not(.composer-ghost)')
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const r = el.getBoundingClientRect()
+    if (r.width < 60 || r.height < 60 || el.innerHTML.length > 400_000) return
+    const g = el.cloneNode(true) as HTMLElement
+    // A copy does not carry what was typed into the boxes: copy it over so the copy looks like the window did.
+    const live = el.querySelectorAll<HTMLInputElement>('input, textarea, select')
+    g.querySelectorAll<HTMLInputElement>('input, textarea, select').forEach((c, i) => c.setAttribute('value', live[i]?.value ?? ''))
+    g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
+    g.classList.add('composer-ghost', kind)
+    g.setAttribute('aria-hidden', 'true')
+    g.inert = true
+    Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', pointerEvents: 'none', zIndex: '60' })
+    document.body.appendChild(g)
+    const done = () => g.remove()
+    g.addEventListener('animationend', done, { once: true })
+    window.setTimeout(done, 700)
+  } catch {
+    /* motion only: never in the way of sending */
+  }
+}
+
 export default function App() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
   const [sel, setSel] = useState<FolderSel>({ accountId: 'me', kind: 'folder', id: 'inbox' })
@@ -489,7 +518,7 @@ export default function App() {
       const guarded = msgs.map((x) => {
         if (now - (recentlyChanged.current.get(x.id) ?? 0) >= 8000) return x
         const mine = prev.find((y) => y.id === x.id)
-        return mine ? { ...x, folder: mine.folder, labels: mine.labels, unread: mine.unread, flagged: mine.flagged, important: mine.important } : x
+        return mine ? { ...x, folder: mine.folder, labels: mine.labels, unread: mine.unread, flagged: mine.flagged, senderHigh: mine.senderHigh } : x
       })
       return mergeMessages(prev, guarded)
     })
@@ -523,7 +552,7 @@ export default function App() {
         const cur = byId.get(m.id)
         let next: Message | null = null
         if (!cur) next = m
-        else if (!cur.loaded && m.loaded) next = { ...m, folder: cur.folder, labels: cur.labels, unread: cur.unread, flagged: cur.flagged, important: cur.important }
+        else if (!cur.loaded && m.loaded) next = { ...m, folder: cur.folder, labels: cur.labels, unread: cur.unread, flagged: cur.flagged, senderHigh: cur.senderHigh }
         if (next) {
           fromStore.current.add(next)
           byId.set(m.id, next)
@@ -1529,6 +1558,7 @@ export default function App() {
   const parkCompose = () => {
     if (!composeOpen.current || !composeDocked.current) return
     displacing.current = true
+    composerExit('close')
     setCompose(null)
   }
   const openCompose = useCallback(
@@ -1834,6 +1864,7 @@ export default function App() {
       }
     }
     if (d.draftId) setMessages((prev) => prev.filter((x) => x.id !== d.draftId))
+    composerExit('send')
     setCompose(null)
     if (!realMode) {
       platform.storage.remove('pm.draft')
@@ -1873,6 +1904,7 @@ export default function App() {
   const scheduleSend = (d: ComposeInit, iso: string) => {
     if (d.draftId) setMessages((prev) => prev.filter((x) => x.id !== d.draftId))
     upsert(fromCompose(d, `q-${stamp()}`, 'scheduled', { sendAt: iso }))
+    composerExit('send')
     setCompose(null)
     showToast(`Scheduled for ${fmtWhen(iso)}`)
   }
@@ -2245,7 +2277,6 @@ export default function App() {
     | { kind: 'toggleRead' }
     | { kind: 'read'; read: boolean }
     | { kind: 'toggleFlag' }
-    | { kind: 'toggleImportant' }
     | { kind: 'colour'; c: Colour | undefined }
     | { kind: 'move'; target: FolderSel }
     | { kind: 'snooze'; until: string }
@@ -2370,15 +2401,6 @@ export default function App() {
         finish = () => undefined
         break
       }
-      case 'toggleImportant': {
-        const remove = group.every((m) => m.important)
-        label = remove ? 'Importance removed' : 'Marked important'
-        patchLocal(() => ({ important: !remove }))
-        remote = () => forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, remove ? [] : ['IMPORTANT'], remove ? ['IMPORTANT'] : []))
-        inverse = async () => void (await forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, remove ? ['IMPORTANT'] : [], remove ? [] : ['IMPORTANT'])))
-        finish = () => undefined
-        break
-      }
       default:
         showToast('Colour categories, snooze and follow-up dates are not available for Gmail mail yet.')
         return
@@ -2444,9 +2466,6 @@ export default function App() {
       case 'followup':
         patch(mids, { flagged: true, dueAt: op.due ?? undefined })
         showToast(op.due ? `Follow up ${fmtWhen(op.due)}${many}` : `Flagged${many}`)
-        break
-      case 'toggleImportant':
-        patch(mids, { important: !group.every((m) => m.important) })
         break
       case 'colour': {
         patch(mids, { colour: op.c })
@@ -2531,7 +2550,6 @@ export default function App() {
     const group = messages.filter((x) => rowsToMids(rowIds).includes(x.id))
     const anyUnread = group.some((x) => x.unread)
     const allFlagged = group.every((x) => x.flagged)
-    const allImportant = group.every((x) => x.important)
     const targets = (['inbox', 'archive', 'deleted'] as const).filter((f) => f !== m.folder)
     const out: MenuEntry[] = []
     if (bulkMode) out.push({ type: 'head', label: `${rowIds.length} conversations selected` })
@@ -2553,7 +2571,6 @@ export default function App() {
       { type: 'item', label: allFlagged ? 'Remove flag' : 'Flag', icon: 'flag', tone: 'orange', onSelect: () => runOp(rowIds, { kind: 'toggleFlag' }) },
       { type: 'item', label: 'Follow up…', icon: 'flag', tone: 'orange', onSelect: () => setWhen({ mode: 'followup', rowIds }), disabled: realMode },
       { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: realMode || m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
-      { type: 'item', label: allImportant ? 'Remove importance' : 'Mark as important', icon: 'important', tone: 'red', onSelect: () => runOp(rowIds, { kind: 'toggleImportant' }) },
       { type: 'head', label: 'Colour category' },
       { type: 'swatches', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }) },
       { type: 'sep' },
@@ -2654,11 +2671,7 @@ export default function App() {
       }
       const colourKey = /^Digit[0-6]$/.test(e.code) ? Number(e.code.slice(5)) : -1
 
-      if (mod && e.shiftKey && !e.altKey && e.code === 'Digit1') {
-        if (selRows().length === 0) return
-        e.preventDefault()
-        runOp(selRows(), { kind: 'toggleImportant' })
-      } else if (mod && e.altKey && colourKey >= 0) {
+      if (mod && e.altKey && colourKey >= 0) {
         if (selRows().length === 0) return
         e.preventDefault()
         runOp(selRows(), { kind: 'colour', c: colourKey === 0 ? undefined : settingsValue.colours[colourKey - 1]?.id })
@@ -3060,6 +3073,8 @@ export default function App() {
           ]}
           error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
           sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
+          loading={realMode && syncing && !query.trim() && Boolean(realAccounts && realAccounts.length > 0)}
+          motionKey={`${sel.kind}/${sel.id}/${sel.accountId}|${query.trim()}|${smart.join(',')}`}
           refClient={(ref) => osFacts[ref]?.client ?? caseNames?.[ref]}
           onSync={syncNow}
         />
@@ -3069,13 +3084,11 @@ export default function App() {
             subjects={pickedRows.map((id) => rows.find((r) => r.msg.id === id)?.msg.subject ?? '')}
             anyUnread={messages.some((m) => rowsToMids(pickedRows).includes(m.id) && m.unread)}
             allFlagged={messages.filter((m) => rowsToMids(pickedRows).includes(m.id)).every((m) => m.flagged)}
-            allImportant={messages.filter((m) => rowsToMids(pickedRows).includes(m.id)).every((m) => m.important)}
             onDelete={() => runOp(pickedRows, { kind: 'delete' })}
             onArchive={() => runOp(pickedRows, { kind: 'archive' })}
             onMove={() => setJump('move')}
             onToggleRead={() => runOp(pickedRows, { kind: 'toggleRead' })}
             onToggleFlag={() => runOp(pickedRows, { kind: 'toggleFlag' })}
-            onToggleImportant={() => runOp(pickedRows, { kind: 'toggleImportant' })}
             onColour={(c) => runOp(pickedRows, { kind: 'colour', c })}
             onClear={() => setPicked([])}
           />
@@ -3144,6 +3157,7 @@ export default function App() {
               } else if (draft) void saveDraftReal(draft, id)
             } else if (discarded && id) setMessages((prev) => prev.filter((x) => x.id !== id))
             else if (draft) upsert(fromCompose(draft, id ?? `d-${stamp()}`, 'drafts'))
+            composerExit('close')
             setCompose(null)
           }}
           onDisplaced={(x) => {

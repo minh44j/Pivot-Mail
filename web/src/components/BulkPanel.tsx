@@ -7,13 +7,11 @@ interface Props {
   count: number
   anyUnread: boolean
   allFlagged: boolean
-  allImportant: boolean
   onDelete: () => void
   onArchive: () => void
   onMove: () => void
   onToggleRead: () => void
   onToggleFlag: () => void
-  onToggleImportant: () => void
   onColour: (c: Colour | undefined) => void
   onClear: () => void
 }
@@ -41,9 +39,6 @@ export function BulkPanel(p: Props) {
           </button>
           <button type="button" className="btn" onClick={p.onToggleFlag}>
             <Icon name="flag" size={16} tone="orange" /> {p.allFlagged ? 'Remove flag' : 'Flag'}
-          </button>
-          <button type="button" className="btn" onClick={p.onToggleImportant}>
-            <Icon name="important" size={16} tone="red" /> {p.allImportant ? 'Remove importance' : 'Mark important'}
           </button>
         </div>
         <div className="bulk-colours" role="group" aria-label="Colour category">

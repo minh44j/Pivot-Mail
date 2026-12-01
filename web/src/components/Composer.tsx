@@ -127,6 +127,17 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
   }, [expanded])
   const [showCc, setShowCc] = useState(Boolean(init.cc.trim()))
   const [showBcc, setShowBcc] = useState(Boolean(init.bcc.trim()))
+  // A removed attachment shrinks out first (170 ms), then is taken away.
+  const [leaving, setLeaving] = useState<string[]>([])
+  const removeAttachment = (id: string) => {
+    const take = () => setD((p) => ({ ...p, attachments: p.attachments.filter((x) => x.id !== id) }))
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return take()
+    setLeaving((l) => [...l, id])
+    window.setTimeout(() => {
+      take()
+      setLeaving((l) => l.filter((x) => x !== id))
+    }, 170)
+  }
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const first = useRef(true)
@@ -705,14 +716,14 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
         {d.attachments.length > 0 && (
           <div className="chips composer-chips">
             {d.attachments.map((a, i) => (
-              <span key={a.id} className="chip compose-att">
+              <span key={a.id} className={`chip compose-att${leaving.includes(a.id) ? ' chip-out' : ''}`}>
                 {/* Click to see inside before sending (PDF, pictures, text and CSV); Download and Copy are there too. */}
                 <button type="button" className="chip-open" onClick={() => setPreview(i)} title={`Preview ${a.name}`} aria-label={`Preview ${a.name}`}>
                   <FileIcon name={a.name} mime={a.mime} size={22} />
                   <span className="chip-name">{a.name}</span>
                   <span className="chip-size">{formatSize(a.size)}</span>
                 </button>
-                <button type="button" className="chip-x" aria-label={`Remove ${a.name}`} onClick={() => setD({ ...d, attachments: d.attachments.filter((x) => x.id !== a.id) })}>
+                <button type="button" className="chip-x" aria-label={`Remove ${a.name}`} onClick={() => removeAttachment(a.id)}>
                   ×
                 </button>
               </span>

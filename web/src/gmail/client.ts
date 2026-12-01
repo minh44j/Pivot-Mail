@@ -244,7 +244,7 @@ export async function listMessageIds(accountId: string, o: { labelIds?: string[]
   return { ids: r.messages ?? [], next: r.nextPageToken }
 }
 
-const META: Params = [['format', 'metadata'], ...['From', 'To', 'Cc', 'Subject', 'Date'].map((h): [string, string] => ['metadataHeaders', h])]
+const META: Params = [['format', 'metadata'], ...['From', 'To', 'Cc', 'Subject', 'Date', 'Importance', 'X-Priority', 'X-MSMail-Priority', 'Priority'].map((h): [string, string] => ['metadataHeaders', h])]
 
 export const getMetadata = (accountId: string, id: string, now = false): Promise<GMessage> => gget<GMessage>(accountId, `/messages/${encodeURIComponent(id)}`, META, now)
 

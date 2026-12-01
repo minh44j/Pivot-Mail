@@ -1,6 +1,6 @@
 import type { Attachment, Message } from '../types'
 import { decodeWords, extractBodies, folderOf, header, isUserLabel, parseAddresses } from './mime'
-import type { GMessage } from './mime'
+import type { GMessage, GPart } from './mime'
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
@@ -72,12 +72,18 @@ export function toMessage(accountId: string, g: GMessage, labelNames: Record<str
     date: new Date(Number.isFinite(ts) ? ts : Date.now()).toISOString(),
     unread: (g.labelIds ?? []).includes('UNREAD'),
     flagged: (g.labelIds ?? []).includes('STARRED'),
-    important: (g.labelIds ?? []).includes('IMPORTANT'),
+    senderHigh: senderHigh(p),
     attachments,
     loaded: full,
     rfcId: header(p, 'message-id'),
     rfcRefs: header(p, 'references'),
   }
+}
+
+/** The sender asked for high priority: "Importance: high", "X-Priority: 1 or 2", "X-MSMail-Priority: High" or "Priority: urgent". */
+export function senderHigh(p: GPart | undefined): boolean {
+  const v = (n: string): string => (header(p, n) ?? '').trim().toLowerCase()
+  return v('importance') === 'high' || /^[12]\b/.test(v('x-priority')) || v('x-msmail-priority') === 'high' || v('priority') === 'urgent'
 }
 
 /** The parts of a message that come from its Gmail labels, recomputed after a label change. Null when it is now spam (never shown). */
@@ -90,6 +96,5 @@ export function applyLabelIds(m: Message, labelIds: string[], labelNames: Record
     labels: labelIds.filter(isUserLabel).map((id) => labelNames[id]).filter((n): n is string => Boolean(n)),
     unread: labelIds.includes('UNREAD'),
     flagged: labelIds.includes('STARRED'),
-    important: labelIds.includes('IMPORTANT'),
   }
 }

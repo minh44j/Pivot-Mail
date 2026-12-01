@@ -52,7 +52,8 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   const subject = messages[messages.length - 1]?.subject ?? ''
   const isDraft = messages[messages.length - 1]?.folder === 'drafts'
   return (
-    <section className="reader" aria-label="Reading pane">
+    // Keyed by the conversation: opening a different mail fades the pane in (reader-in); a new reply in the same conversation does not.
+    <section key={messages[0]?.threadId ?? lastId} className="reader reader-in" aria-label="Reading pane">
       <header className="reader-head">
         <button type="button" className="icon-btn only-mobile" onClick={onBack} aria-label="Back to list">
           <Icon name="back" />
