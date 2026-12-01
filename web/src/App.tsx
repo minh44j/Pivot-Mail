@@ -94,6 +94,7 @@ import { FolderJump } from './components/FolderJump'
 import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
 import type { EmptyKind } from './components/EmptyState'
+import { SenderCard } from './components/SenderCard'
 
 /** Wall-clock milliseconds; used by event handlers only (kept out of render logic). */
 /** How often Gmail is asked for changes while the tab is visible (hidden tabs: 60 s). */
@@ -3297,6 +3298,7 @@ export default function App() {
         />
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      <SenderCard messages={messages} onCompose={(email, name) => openCompose({ to: name && name !== email ? `${name} <${email}>` : email })} onSearch={(email) => setQuery(`from:${email}`)} />
       {jump && (
         <FolderJump
           mode={jump}

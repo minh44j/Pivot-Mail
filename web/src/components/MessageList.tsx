@@ -300,7 +300,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                 <span>{kids.length}</span>
               </button>
             )}
-            <span className="from">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
+            <span className="from" data-sender-email={msg.folder === 'sent' || msg.folder === 'drafts' ? msg.to[0]?.email : msg.from.email} data-sender-name={msg.folder === 'sent' || msg.folder === 'drafts' ? msg.to[0]?.name : msg.from.name}>{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
             {!kids && count > 1 && <span className="thread-count">{count}</span>}
             <span className="time">{formatListTime(msg.date)}</span>
           </div>
