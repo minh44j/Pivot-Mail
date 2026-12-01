@@ -4,6 +4,8 @@ import type { Account, Colour, Density, PaneLayout, Signature } from '../types'
 import { COLOURS } from '../data/colours'
 import type { Template } from '../data/templates'
 import { mergeColours } from '../settings'
+import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeFont'
+import type { ComposeFont } from '../composeFont'
 import { BrandLogo } from './BrandLogo'
 import { Icon } from './Icon'
 
@@ -31,6 +33,8 @@ interface Props {
   onPane: (p: PaneLayout) => void
   density: Density
   onDensity: (d: Density) => void
+  font: ComposeFont
+  onFont: (f: ComposeFont) => void
   showSmart: boolean
   onShowSmart: (v: boolean) => void
   notifications: NotificationPermission | 'unsupported'
@@ -269,6 +273,34 @@ export function SettingsPage(p: Props) {
                     { id: 'compact', label: 'Compact' },
                   ]}
                 />
+              </Row>
+              <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
+                <div className="font-set">
+                <div className="font-pick">
+                  <select className="input" aria-label="Default font" value={p.font.family} onChange={(e) => p.onFont({ ...p.font, family: e.target.value })}>
+                    {FONTS.map((f) => (
+                      <option key={f} value={f} style={{ fontFamily: fontStack(f) }}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                  <select className="input" aria-label="Default font size" value={p.font.size} onChange={(e) => p.onFont({ ...p.font, size: e.target.value })}>
+                    {SIZES.map((z) => (
+                      <option key={z} value={z}>
+                        {z} pt
+                      </option>
+                    ))}
+                  </select>
+                  {(p.font.family !== DEFAULT_FONT || p.font.size !== DEFAULT_SIZE) && (
+                    <button type="button" className="link" onClick={() => p.onFont({ family: DEFAULT_FONT, size: DEFAULT_SIZE })}>
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <p className="font-sample" style={{ fontFamily: fontStack(p.font.family), fontSize: `${p.font.size}pt` }}>
+                  Dear team, please find the booking details below.
+                </p>
+                </div>
               </Row>
               {p.title !== undefined && <TitleRow key={p.title} title={p.title} onSave={p.onTitle} />}
               <Row title="Weather city" hint="Shown next to your name. Only the city name is sent to the weather service. Leave empty to hide it.">

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Account, Attachment, ComposeInit } from '../types'
 import { applyTemplate } from '../data/templates'
 import { useSettings } from '../settings'
+import { fontStack } from '../composeFont'
 import type { Template } from '../data/templates'
 import { platform } from '../platform'
 import { bodyText, dropDefaultInk, escapeHtml, safeUrl, sanitizeHtml, signatureHtml, signatureText, textToHtml } from '../richtext'
@@ -107,7 +108,7 @@ function keepLocally(d: ComposeInit): 'saved' | 'nopics' | 'failed' {
 }
 
 export function Composer({ init, accounts, offline, noSchedule, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
-  const { templates } = useSettings()
+  const { templates, font } = useSettings()
   const [initialHtml] = useState(() => initialBody(init, accounts))
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
   const [later, setLater] = useState(false)
@@ -766,6 +767,8 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
         <div
           ref={ed}
           className="editor"
+          // Written in the font it is sent in (Settings → General → Default font).
+          style={{ fontFamily: fontStack(font.family), fontSize: `${font.size}pt` }}
           contentEditable
           suppressContentEditableWarning
           role="textbox"

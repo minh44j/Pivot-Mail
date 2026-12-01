@@ -1,3 +1,4 @@
+import { FONTS } from '../composeFont'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -13,7 +14,6 @@ import type { IconName } from './Icon'
  * table, picture, line, emoji, clear formatting. Every pop-up is placed on the page itself, above everything.
  */
 
-const FONTS = ['Calibri', 'Arial', 'Segoe UI', 'Helvetica', 'Verdana', 'Tahoma', 'Georgia', 'Times New Roman', 'Courier New']
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72]
 const STYLES: { id: string; label: string }[] = [
   { id: 'div', label: 'Normal' },

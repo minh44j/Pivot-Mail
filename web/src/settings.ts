@@ -3,14 +3,18 @@ import type { Colour } from './types'
 import { COLOURS } from './data/colours'
 import { TEMPLATES } from './data/templates'
 import type { Template } from './data/templates'
+import { DEFAULT_FONT, DEFAULT_SIZE } from './composeFont'
+import type { ComposeFont } from './composeFont'
 
 /** What the rest of the app reads: merged templates and (renamed) colour categories. */
 export interface SettingsValue {
   templates: Template[]
   colours: { id: Colour; label: string }[]
+  /** The font new mail is written and sent in (Settings → General) */
+  font: ComposeFont
 }
 
-export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS })
+export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE } })
 
 export function useSettings(): SettingsValue {
   return useContext(SettingsContext)

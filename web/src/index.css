@@ -5763,3 +5763,15 @@ button.ref-chip:hover { background: #cdeee1; }
 /* The writing area fills the window and grows with what is written (Minhaj 2026-12-01: in dark mode a long mail's signature
    hung out below the white sheet, because the area was squeezed to the window's height while its content kept going). */
 .composer .editor { flex: 1 0 auto; }
+
+/* Settings → Default font */
+.font-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.font-pick select:first-child { min-width: 170px; }
+.font-pick select:nth-child(2) { width: 90px; }
+.font-sample { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--separator); border-radius: 8px; background: #fff; color: #262626; transition: font-size 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .font-sample { transition: none; } }
+.font-set { display: flex; flex-direction: column; align-items: flex-end; gap: 0; width: min(100%, 380px); flex: none; }
+.font-set .font-sample { align-self: stretch; }
+.font-pick { justify-content: flex-end; }
+@media (max-width: 600px) { .font-set { width: 100%; align-items: stretch; } .font-pick { justify-content: flex-start; } }
+@media (max-width: 600px) { .srow:has(.font-set) { flex-wrap: wrap; } .srow:has(.font-set) .font-set { flex: 1 1 100%; } }

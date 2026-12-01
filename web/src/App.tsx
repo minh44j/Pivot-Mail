@@ -54,6 +54,7 @@ import { sanitizeEmailHtml } from './mailhtml'
 import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from './richtext'
 import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import { isWhole, usableFile } from './whole'
+import { DEFAULT_FONT, DEFAULT_SIZE, isFont, isSize, withFont } from './composeFont'
 import type { Contact } from './data/contacts'
 import { WhenDialog } from './components/WhenDialog'
 import { fmtWhen } from './when'
@@ -225,6 +226,9 @@ export default function App() {
   }, [theme])
   const [pane, setPane] = usePersisted<PaneLayout>('pm.pane', 'right', (v) => ['right', 'bottom', 'off'].includes(v))
   const [density, setDensity] = usePersisted<Density>('pm.density', 'comfortable', (v) => v === 'comfortable' || v === 'compact')
+  // The font new mail is written and sent in: Calibri 11 unless the person chose another (Minhaj 2026-12-01).
+  const [fontFamily, setFontFamily] = usePersisted<string>('pm.font', DEFAULT_FONT, isFont)
+  const [fontSize, setFontSize] = usePersisted<string>('pm.fontSize', DEFAULT_SIZE, isSize)
   const [view, setView] = useState<MobileView>('list')
   const [compose, setCompose] = useState<ComposeInit | null>(null)
   const [composeKey, setComposeKey] = useState(0)
@@ -1136,8 +1140,9 @@ export default function App() {
     () => ({
       templates: [...TEMPLATES.map((t): Template => ({ ...t, scope: 'builtin' })), ...customTemplates],
       colours: mergeColours(colourNames as Partial<Record<Colour, string>>),
+      font: { family: fontFamily, size: fontSize },
     }),
-    [customTemplates, colourNames],
+    [customTemplates, colourNames, fontFamily, fontSize],
   )
 
   /** Enter in the search box: Gmail's search runs at once (no waiting for the typing pause). */
@@ -1584,7 +1589,7 @@ export default function App() {
       files.push({ name: at.name, mime: at.mime, bytes })
     }
     if (total > MAX_FILES_BYTES) throw new Error('toolarge')
-    const inlineOut = extractInlineImages(outgoingHtml(d.body))
+    const inlineOut = extractInlineImages(outgoingHtml(withFont(d.body, settingsValue.font)))
     return toRaw(
       buildMime({
         from: { name: acc.name, email: acc.email },
@@ -2815,6 +2820,11 @@ export default function App() {
           onPane={setPane}
           density={density}
           onDensity={setDensity}
+          font={{ family: fontFamily, size: fontSize }}
+          onFont={(f) => {
+            setFontFamily(f.family)
+            setFontSize(f.size)
+          }}
           showSmart={showSmart}
           onShowSmart={(v) => {
             setShowSmart(v)
