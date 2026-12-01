@@ -31,6 +31,7 @@ let reply: () => Response | Promise<Response> = () => new Response(PNG, { status
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => { seen.push({ url: String(input instanceof Request ? input.url : input), init }); return reply() }) as typeof fetch
 const ask = (d: string | null, headers: Record<string, string> = authed) => logo(new Request(`${H}/api/logo${d === null ? '' : `?d=${encodeURIComponent(d)}`}`, { headers }))
 const origErr = console.error; console.error = () => {}
+const origWarn = console.warn; const warned: string[] = []; console.warn = (m: unknown) => void warned.push(String(m))
 
 let r = await ask('flynas.com', {})
 ok('nobody signed in: refused, and nothing was looked up', r.status === 401 && seen.length === 0 && r.headers.get('cache-control') === 'no-store')
@@ -54,6 +55,7 @@ ok('no cookie, no person, no referrer travels with it; redirects are refused', J
 reply = () => new Response('no', { status: 404 })
 r = await ask('no-logo-here.com')
 ok('a site with no logo: 404, remembered for a day', r.status === 404 && /max-age=86400/.test(r.headers.get('cache-control') ?? ''))
+ok('...and the server log says what the provider answered, with the company name and numbers only', warned.length === 1 && /logo miss: no-logo-here\.com faviconV2=404/.test(warned[0]!) && !/cookie|ann@|session/i.test(warned[0]!), warned)
 reply = () => new Response('<svg onload="alert(1)"/>', { status: 200, headers: { 'content-type': 'image/svg+xml' } })
 r = await ask('svg.example.com')
 ok('SVG is never passed on (it can carry script)', r.status === 404)
@@ -73,6 +75,6 @@ reply = () => { throw new Error('network down') }
 r = await ask('down.example.com')
 ok('an unreachable provider is also 502, nothing remembered', r.status === 502 && r.headers.get('cache-control') === 'no-store')
 
-console.error = origErr
+console.error = origErr; console.warn = origWarn
 console.log(`${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
