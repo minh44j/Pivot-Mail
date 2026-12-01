@@ -31,6 +31,8 @@ interface Props {
   onDensity: (d: Density) => void
   onEnableNotifications: () => void
   onRef: (anchor?: RefAnchor) => void
+  /** The search box got the focus: the searchable text can be prepared now */
+  onWarmSearch?: () => void
   refOpen: boolean
   onSignOut: () => void
   /** Real sign-in only: end every session of this person (other computers, phones) */
@@ -229,6 +231,7 @@ export function Toolbar(p: Props) {
           onSave={p.onSave}
           onRemoveSaved={p.onRemoveSaved}
           registerSearch={p.registerSearch}
+          onWarm={p.onWarmSearch}
         />
         <div className="tp-right">
           <Menu

@@ -42,7 +42,7 @@ import { COMPANIES } from './data/companies'
 import { FolderDialog } from './components/FolderDialog'
 import type { FolderDialogState } from './components/FolderDialog'
 import { platform } from './platform'
-import { matchesQuery, parseQuery } from './util'
+import { matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSearchText } from './util'
 import { DetailsPanel } from './components/DetailsPanel'
 import { Welcome } from './components/Welcome'
 import { fetchWeather } from './weather'
@@ -72,6 +72,7 @@ import { Composer } from './components/Composer'
 import { Icon } from './components/Icon'
 import { refGeneratorOn } from './features'
 import { fixMojibake, fixMojibakeHtml } from './mojibake'
+import { warmMailView } from './components/MessageBody'
 import { ContextMenu } from './components/ContextMenu'
 import type { MenuEntry } from './components/ContextMenu'
 import { RefGenerator } from './components/RefGenerator'
@@ -655,7 +656,7 @@ export default function App() {
 
   /** Fetch the whole conversation (bodies, attachments) when it is opened. */
   const loadThread = useCallback(
-    async (m: Message, force = false) => {
+    async (m: Message, force = false, quiet = false) => {
       const have = messagesRef.current.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId)
       if (!force && have.length > 0 && have.every(isWhole)) return have
       // Windows app: the conversation is usually stored complete on this computer; open it from there at once.
@@ -668,17 +669,47 @@ export default function App() {
       }
       try {
         const labels = await ensureLabels(m.accountId)
-        const full = await getThreadFull(m.accountId, m.threadId)
+        const full = await getThreadFull(m.accountId, m.threadId, !quiet)
         const names = Object.fromEntries(labels.map((l) => [l.id, l.name]))
         const msgs = full.map((g) => toMessage(m.accountId, g, names)).filter((x): x is Message => x !== null)
         mergeIn(msgs)
         return msgs
       } catch {
-        showToast('Could not open this message. Please try again.')
+        if (!quiet) showToast('Could not open this message. Please try again.')
         return []
       }
     },
     [ensureLabels, mergeIn, showToast, addStored],
+  )
+
+  /**
+   * A mail is fetched early (Minhaj 2026-12-03): when the pointer rests on a row, and for the rows either side of the one being read, so
+   * that opening it shows it at once. Quietly (no error shown), at background priority behind anything a person is waiting for, at most
+   * two at a time, each conversation once in five minutes, and never marking anything read. Only a mailbox that is online.
+   */
+  const prefetched = useRef(new Map<string, number>())
+  const prefetching = useRef(0)
+  const prefetch = useCallback(
+    (m: Message) => {
+      if (!realMode || !online || m.folder === 'drafts') return
+      const key = `${m.accountId}/${m.threadId}`
+      const have = messagesRef.current.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId)
+      if (have.length > 0 && have.every(isWhole)) return
+      const at = prefetched.current.get(key)
+      if (at !== undefined && Date.now() - at < 300_000) return
+      if (prefetching.current >= 2) return
+      prefetched.current.set(key, Date.now())
+      prefetching.current += 1
+      void loadThread(m, false, true)
+        .then((got) => {
+          const last = got[got.length - 1]
+          if (last?.html && last.loaded) warmMailView(last) // cleaned in idle time, so opening it later costs nothing
+        })
+        .finally(() => {
+          prefetching.current -= 1
+        })
+    },
+    [realMode, online, loadThread],
   )
 
   const loadAccounts = useCallback(async (early?: Promise<AuthAccount[] | null>) => {
@@ -1399,9 +1430,19 @@ export default function App() {
    * the keys (useDeferredValue), so the search box never lags on a large mailbox.
    */
   const listQuery = useDeferredValue(query)
+  const stopWarm = useRef<(() => void) | null>(null)
+  const warmSearch = useCallback(() => {
+    stopWarm.current?.()
+    stopWarm.current = warmSearchText(messagesRef.current)
+  }, [])
+  useEffect(() => () => stopWarm.current?.(), [])
+  // What the last search ruled out, so typing more letters only looks at what matched before (util.ts: narrows).
+  const scopeMemo = useRef(newSearchMemo())
+  const rowsMemo = useRef(newSearchMemo())
   const scope = useMemo(() => {
     const searching = listQuery.trim() !== ''
     const parsed = searching ? parseQuery(listQuery) : null
+    if (parsed) prepareMemo(scopeMemo.current, parsed)
     const windowStart = new Map((realAccounts ?? []).map((a) => [a.id, now.getTime() - (a.syncWindowDays ?? 90) * 86_400_000]))
     const local = (m: Message): boolean => {
       // Real mail: a folder shows the indexed window only; older mail is reached by search. A search also shows older mail
@@ -1418,7 +1459,7 @@ export default function App() {
     return messages.filter((m) => {
       // Gmail's matches, plus what matches here: part of a word ("PS26007") matches here but not in Gmail, and those
       // results used to vanish the moment Gmail answered (audit 2026-11-23).
-      if (liveOn) return (liveSearch !== null && liveSearch.ids.has(m.id)) || (parsed !== null && local(m) && matchesQuery(m, parsed))
+      if (liveOn) return (liveSearch !== null && liveSearch.ids.has(m.id)) || (parsed !== null && local(m) && matchesMemo(m, parsed, scopeMemo.current))
       return local(m)
     })
   }, [messages, accountId, sel, inSearchScope, listQuery, liveOn, liveSearch, realMode, realAccounts, now])
@@ -1427,8 +1468,9 @@ export default function App() {
 
   const rows = useMemo<Row[]>(() => {
     const parsed = parseQuery(listQuery)
+    prepareMemo(rowsMemo.current, parsed)
     const active = new Set(smart)
-    const inScope = scope.filter((m) => (liveOn || matchesQuery(m, parsed)) && smartMatches(m, active, now))
+    const inScope = scope.filter((m) => (liveOn || matchesMemo(m, parsed, rowsMemo.current)) && smartMatches(m, active, now))
     inScope.sort((a, b) => b.date.localeCompare(a.date))
     if (!threaded) return inScope.map((msg) => ({ msg, count: 1, unread: msg.unread }))
     const byThread = new Map<string, Row>()
@@ -1478,6 +1520,20 @@ export default function App() {
       .filter((m) => m.threadId === selectedRow.msg.threadId && m.accountId === selectedRow.msg.accountId)
       .sort((a, b) => a.date.localeCompare(b.date))
   }, [selectedRow, threaded, messages, single, selectedId])
+
+  // The rows either side of the mail being read are fetched early once the selection has settled (arrow keys, clicks).
+  useEffect(() => {
+    if (!realMode || !selectedRow) return
+    const i = rows.findIndex((r) => r.msg.id === selectedRow.msg.id)
+    if (i < 0) return
+    const t = window.setTimeout(() => {
+      for (const k of [i + 1, i - 1]) {
+        const r = rows[k]
+        if (r) prefetch(r.msg)
+      }
+    }, 180)
+    return () => window.clearTimeout(t)
+  }, [selectedRow, rows, realMode, prefetch])
 
   const totalUnread = useMemo(() => (realMode ? Object.values(inboxUnread).reduce((s, n) => s + n, 0) : messages.filter((m) => m.unread && m.folder === 'inbox').length), [messages, realMode, inboxUnread])
   // Only a real inbox (or the #demo sample) counts: on the sign-in screen the sample mail must not put a number on the tab or taskbar.
@@ -2928,6 +2984,7 @@ export default function App() {
         onSearchIn={setSearchIn}
         hereLabel={isNamedScope(sel) ? null : title}
         onCommit={commitSearch}
+        onWarmSearch={warmSearch}
         onSave={(q) => setSaved([q, ...saved.filter((x) => x !== q)].slice(0, 12))}
         onRemoveSaved={(q) => setSaved(saved.filter((x) => x !== q))}
         threaded={threaded}
@@ -3077,6 +3134,10 @@ export default function App() {
           sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
           loading={realMode && syncing && !query.trim() && Boolean(realAccounts && realAccounts.length > 0)}
           motionKey={`${sel.kind}/${sel.id}/${sel.accountId}|${query.trim()}|${smart.join(',')}`}
+          onRest={(id) => {
+            const row = rows.find((r) => r.msg.id === id)
+            if (row) prefetch(row.msg)
+          }}
           refClient={(ref) => osFacts[ref]?.client ?? caseNames?.[ref]}
           onSync={syncNow}
         />

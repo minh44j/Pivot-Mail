@@ -92,6 +92,63 @@ const hayOf = (m: Message): string => {
   return h
 }
 
+/**
+ * Typing narrows (Minhaj 2026-12-03): "ps", then "ps26", then "ps2600" each match only what the one before matched. So a message that
+ * did NOT match the shorter query cannot match the longer one, and is skipped without scanning its text. Valid only when the new
+ * query is stricter in every part (more letters in a word, one more word, the same filters); anything else starts afresh, so the
+ * results are exactly what a full scan gives.
+ */
+export function narrows(prev: ParsedQuery, next: ParsedQuery): boolean {
+  const implied = (a: string | undefined, b: string | undefined): boolean => a === undefined || (b !== undefined && b.includes(a))
+  if (!implied(prev.from, next.from) || !implied(prev.to, next.to) || !implied(prev.subject, next.subject)) return false
+  if (prev.label !== undefined && prev.label !== next.label) return false
+  if ((prev.hasAttachment && !next.hasAttachment) || (prev.isUnread && !next.isUnread) || (prev.isFlagged && !next.isFlagged)) return false
+  return prev.terms.every((t) => next.terms.some((u) => u.includes(t)))
+}
+
+/** What the last search ruled out. A weak set: messages are replaced, never changed, and a replaced one is simply forgotten. */
+export interface SearchMemo {
+  p: ParsedQuery | null
+  failed: WeakSet<Message>
+}
+export const newSearchMemo = (): SearchMemo => ({ p: null, failed: new WeakSet() })
+
+/** Call once per search, before matching with `matchesMemo`: keeps what is still true, forgets the rest. */
+export function prepareMemo(memo: SearchMemo, p: ParsedQuery): void {
+  if (!memo.p || !narrows(memo.p, p)) memo.failed = new WeakSet()
+  memo.p = p
+}
+
+export function matchesMemo(m: Message, p: ParsedQuery, memo: SearchMemo): boolean {
+  if (memo.failed.has(m)) return false
+  const ok = matchesQuery(m, p)
+  if (!ok) memo.failed.add(m)
+  return ok
+}
+
+/**
+ * Prepares the searchable text of messages in idle time (about 6 ms at a time), so the first keystroke does not stall on building it
+ * (215 ms at 50,000 messages). Started when the search box gets the focus, not before: it holds a lower-cased copy of every body.
+ * Returns a function that stops it.
+ */
+export function warmSearchText(msgs: readonly Message[]): () => void {
+  let i = 0
+  let stop = false
+  let handle = 0
+  const ric = (window as unknown as { requestIdleCallback?: (f: (d: { timeRemaining: () => number }) => void, o?: { timeout: number }) => number }).requestIdleCallback
+  const step = (dl?: { timeRemaining: () => number }) => {
+    if (stop) return
+    const t0 = performance.now()
+    while (i < msgs.length && (dl ? dl.timeRemaining() > 2 : performance.now() - t0 < 6)) hayOf(msgs[i++] as Message)
+    if (i < msgs.length) handle = ric ? ric(step, { timeout: 500 }) : window.setTimeout(step, 16)
+  }
+  handle = ric ? ric(step, { timeout: 500 }) : window.setTimeout(step, 16)
+  return () => {
+    stop = true
+    if (!ric) window.clearTimeout(handle)
+  }
+}
+
 export function matchesQuery(m: Message, p: ParsedQuery): boolean {
   if (p.from && !`${m.from.name} ${m.from.email}`.toLowerCase().includes(p.from)) return false
   if (p.to && !m.to.some((t) => `${t.name} ${t.email}`.toLowerCase().includes(p.to as string))) return false

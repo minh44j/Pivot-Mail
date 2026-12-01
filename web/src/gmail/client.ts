@@ -402,8 +402,9 @@ export async function getMetadataMany(accountId: string, ids: string[], now = fa
 }
 
 /** The whole conversation with bodies and attachment details. */
-export async function getThreadFull(accountId: string, threadId: string): Promise<GMessage[]> {
-  return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'full']], true)).messages ?? []
+export async function getThreadFull(accountId: string, threadId: string, now = true): Promise<GMessage[]> {
+  // now = false: a mail fetched early, before anyone asked for it, waits its turn behind everything a person is waiting for.
+  return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'full']], now)).messages ?? []
 }
 
 export async function getAttachmentBytes(accountId: string, messageId: string, attachmentId: string): Promise<Uint8Array> {

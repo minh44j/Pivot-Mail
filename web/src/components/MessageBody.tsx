@@ -22,6 +22,50 @@ blockquote{margin:0;padding:0;border:0}
 .blocked-img{display:inline-block;padding:2px 8px;border:1px dashed #b0b0b8;border-radius:4px;color:#6e6e73;font-size:12px}
 `
 
+type MailView = { kind: 'html'; blocked: number; css: string; main: string; quoted: string } | { kind: 'text'; blocked: number; css: string; main: string; quoted: string }
+/**
+ * A mail's cleaned form is remembered (the last 24), so opening it again, a re-draw, or a mail that was warmed in idle time after
+ * being fetched early costs nothing. Keyed by the mail and the exact text it was made from.
+ */
+const VIEWS = new Map<string, { html: string | undefined; body: string; sig: string; view: MailView }>()
+function viewOf(msg: Message, inline: Record<string, string>): MailView {
+  const sig = Object.keys(inline).sort().join(',')
+  const hit = VIEWS.get(msg.id)
+  if (hit && hit.html === msg.html && hit.body === msg.body && hit.sig === sig) {
+    VIEWS.delete(msg.id)
+    VIEWS.set(msg.id, hit) // most recently used goes last
+    return hit.view
+  }
+  let view: MailView
+  if (msg.html) {
+    const withImages = msg.html.replace(/(\ssrc\s*=\s*["']?)cid:([^"'\s>]+)/gi, (all, pre: string, cid: string) => {
+      const uri = inline[cid.toLowerCase()]
+      return uri ? `${pre}${uri}` : all
+    })
+    // Frame mode: the mail keeps its own style sheet and layout (it is shown on its own, in the sealed frame).
+    const clean = sanitizeEmailHtml(withImages, true, { frame: true })
+    view = { kind: 'html', blocked: clean.blocked, css: clean.css, ...splitQuotedHtml(clean.html) }
+  } else view = { kind: 'text', blocked: 0, css: '', ...splitQuotedText(msg.body) }
+  VIEWS.delete(msg.id)
+  VIEWS.set(msg.id, { html: msg.html, body: msg.body, sig, view })
+  while (VIEWS.size > 24) VIEWS.delete(VIEWS.keys().next().value as string)
+  return view
+}
+
+/** Cleans a mail ahead of time, when the computer is idle (after it was fetched early). Harmless if it is never opened. */
+export function warmMailView(msg: Message): void {
+  const run = () => {
+    try {
+      viewOf(msg, {})
+    } catch {
+      /* only a head start */
+    }
+  }
+  const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+  if (ric) ric(run, { timeout: 2000 })
+  else window.setTimeout(run, 200)
+}
+
 /** Sanitised HTML in a sandboxed iframe: no scripts, no forms, no top navigation, strict CSP. */
 function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
   const ref = useRef<HTMLIFrameElement>(null)
@@ -184,33 +228,49 @@ export function MessageBody({ msg }: { msg: Message }) {
 function FullBody({ msg }: { msg: Message }) {
   const [showQuote, setShowQuote] = useState(false)
 
-  // Images placed inside the message (cid:) are fetched from Gmail and drawn in place.
+  // Images placed inside the message (cid:) are fetched from Gmail and drawn in place. They are gathered and applied together (once
+  // none has arrived for 120 ms, or after 700 ms at most): the mail used to be cleaned and its frame reloaded once per picture, so a
+  // mail with 15 pictures redrew 16 times (Minhaj 2026-12-03).
   const [inline, setInline] = useState<Record<string, string>>({})
   useEffect(() => {
     let alive = true
-    const todo = Object.entries(msg.inline ?? {})
-    for (const [cid, img] of todo) {
+    const pending: Record<string, string> = {}
+    let idle = 0
+    let first = 0
+    const flush = () => {
+      window.clearTimeout(idle)
+      idle = 0
+      first = 0
+      if (!alive) return
+      const add = { ...pending }
+      for (const k of Object.keys(pending)) delete pending[k]
+      setInline((p) => {
+        const n = { ...p }
+        let changed = false
+        for (const [k, v] of Object.entries(add)) if (n[k] !== v) {
+          n[k] = v
+          changed = true
+        }
+        return changed ? n : p
+      })
+    }
+    for (const [cid, img] of Object.entries(msg.inline ?? {})) {
       void inlineImageUri(img).then((uri) => {
-        if (alive && uri) setInline((p) => (p[cid] === uri ? p : { ...p, [cid]: uri }))
+        if (!alive || !uri) return
+        pending[cid] = uri
+        window.clearTimeout(idle)
+        idle = window.setTimeout(flush, 120)
+        if (!first) first = window.setTimeout(flush, 700)
       })
     }
     return () => {
       alive = false
+      window.clearTimeout(idle)
+      window.clearTimeout(first)
     }
   }, [msg.inline])
 
-  const view = useMemo(() => {
-    if (msg.html) {
-      const withImages = msg.html.replace(/(\ssrc\s*=\s*["']?)cid:([^"'\s>]+)/gi, (all, pre: string, cid: string) => {
-        const uri = inline[cid.toLowerCase()]
-        return uri ? `${pre}${uri}` : all
-      })
-      // Frame mode: the mail keeps its own style sheet and layout (it is shown on its own, in the sealed frame).
-      const clean = sanitizeEmailHtml(withImages, true, { frame: true })
-      return { kind: 'html' as const, blocked: clean.blocked, css: clean.css, ...splitQuotedHtml(clean.html) }
-    }
-    return { kind: 'text' as const, blocked: 0, css: '', ...splitQuotedText(msg.body) }
-  }, [msg.html, msg.body, inline])
+  const view = useMemo(() => viewOf(msg, inline), [msg.id, msg.html, msg.body, inline]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasQuote = view.quoted !== ''
   const full = view.kind === 'html' ? view.main + (showQuote ? view.quoted : '') : ''

@@ -49,6 +49,8 @@ interface Props {
   loading?: boolean
   /** What the list is showing (folder, search, filters): when it changes the list fades; rows only slide out for an action on a mail */
   motionKey?: string
+  /** The pointer has rested on a row for a moment (the mail can be fetched early) */
+  onRest?: (id: string) => void
   onSync: () => void
 }
 
@@ -68,7 +70,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '' }: Props) {
+export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -137,6 +139,8 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
   // ---- motion (Minhaj 2026-12-02). Cheap things only: transform and opacity, on the few rows that change, never on rows that merely
   // scroll into view. A row that is removed slides out while the rows below close up (they glide because they are placed by
   // transform with a short transition); a new row eases in at its place; a different folder fades in.
+  const restTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(restTimer.current), [])
   const slot = (y: number, h: number): React.CSSProperties => ({ position: 'absolute', top: 0, transform: `translateY(${y}px)`, height: h })
   const identity = `${title}|${subtitle}|${scopeChip ?? ''}|${chips.join(',')}|${motionKey}`
   const prevItems = useRef<{ identity: string; items: Item[]; o: number[] } | null>(null)
@@ -235,6 +239,12 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
         className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.flagged ? ' flagged' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}${ghost ? ' ghost-out' : fresh.has(it.key) ? ' row-new' : ''}`}
         style={slot(y, rowH)}
         onClick={(e) => onRowClick(msg.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
+        onPointerEnter={(e) => {
+          if (ghost || !onRest || e.pointerType !== 'mouse') return
+          window.clearTimeout(restTimer.current)
+          restTimer.current = window.setTimeout(() => onRest(msg.id), 220)
+        }}
+        onPointerLeave={() => window.clearTimeout(restTimer.current)}
         onDoubleClick={() => onOpen(msg.id)}
         draggable
         onDragStart={(e) => {

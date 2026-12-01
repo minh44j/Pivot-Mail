@@ -41,6 +41,8 @@ interface Props {
   onSave: (q: string) => void
   onRemoveSaved: (q: string) => void
   registerSearch: (el: HTMLInputElement | null) => void
+  /** The box got the focus */
+  onWarm?: () => void
 }
 
 export function SearchBox(p: Props) {
@@ -90,7 +92,10 @@ export function SearchBox(p: Props) {
         aria-expanded={shown}
         aria-controls="search-suggest"
         aria-autocomplete="list"
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true)
+          p.onWarm?.()
+        }}
         onBlur={() => {
           setOpen(false)
           setActive(-1)
