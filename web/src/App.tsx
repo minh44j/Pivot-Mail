@@ -1444,6 +1444,7 @@ export default function App() {
 
   const select = useCallback(
     (id: string) => {
+      parkCompose()
       setSelectedId(id)
       setSingle(null)
       setPicked([])
@@ -1476,6 +1477,7 @@ export default function App() {
     (id: string) => {
       const m = messages.find((x) => x.id === id)
       if (!m) return
+      parkCompose()
       setSelectedId(id)
       setSingle(id)
       setPicked([])
@@ -1506,6 +1508,18 @@ export default function App() {
 
   /** A new message opening over one being written: the one being written is kept as a draft (Composer onDisplaced). */
   const displacing = useRef(false)
+  /** The message being written fills the reading pane (not the small floating window) */
+  const composeDocked = useRef(false)
+  /**
+   * Another mail or folder clicked while a message is being written in the reading pane: as in Outlook, the message goes to
+   * Drafts and the clicked mail shows (Minhaj 2026-12-01: it used to stay over the reading pane and hide what was clicked).
+   * A message moved to the small floating window stays open.
+   */
+  const parkCompose = () => {
+    if (!composeOpen.current || !composeDocked.current) return
+    displacing.current = true
+    setCompose(null)
+  }
   const openCompose = useCallback(
     (init?: Partial<ComposeInit>) => {
       displacing.current = composeOpen.current
@@ -2969,6 +2983,7 @@ export default function App() {
           onReorder={reorderFolder}
           onSelect={(s) => {
             // A folder picked in the sidebar shows that folder: a search under way ends (Minhaj 2026-11-22).
+            parkCompose()
             setQuery('')
             setSel(s)
             setSelectedId(null)
@@ -3084,6 +3099,7 @@ export default function App() {
       {compose && (
         <Composer
           key={composeKey}
+          onDocked={(v) => (composeDocked.current = v)}
           init={compose}
           accounts={accounts}
           offline={!online}
@@ -3110,6 +3126,7 @@ export default function App() {
               displacing.current = false
               if (realMode) void saveDraftReal(x, x.draftId, false)
               else upsert(fromCompose(x, x.draftId ?? `d-${stamp()}`, 'drafts'))
+              showToast('Saved to Drafts')
               return
             }
             // The window went away for another screen (Settings): it comes back exactly as it was left.

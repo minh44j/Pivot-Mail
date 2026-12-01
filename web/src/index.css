@@ -5759,3 +5759,7 @@ button.ref-chip:hover { background: #cdeee1; }
 }
 /* A mail under its conversation has no hover buttons, so its time stays in view. */
 .row.kid:hover .time, .row.kid:focus-within .time { visibility: visible; }
+
+/* The writing area fills the window and grows with what is written (Minhaj 2026-12-01: in dark mode a long mail's signature
+   hung out below the white sheet, because the area was squeezed to the window's height while its content kept going). */
+.composer .editor { flex: 1 0 auto; }

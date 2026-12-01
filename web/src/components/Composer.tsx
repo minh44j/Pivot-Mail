@@ -37,6 +37,8 @@ interface Props {
   onClose: (draft?: ComposeInit, discarded?: boolean) => void
   /** Another message opened over this one (Reply, a draft): what was typed here, to keep as a draft */
   onDisplaced?: (draft: ComposeInit) => void
+  /** Whether the window fills the reading pane (true) or floats small (false) */
+  onDocked?: (docked: boolean) => void
   onToast: (m: string) => void
 }
 
@@ -104,7 +106,7 @@ function keepLocally(d: ComposeInit): 'saved' | 'nopics' | 'failed' {
   return platform.storage.set(DRAFT_KEY, JSON.stringify(forStorage({ ...d, body }))) ? 'nopics' : 'failed'
 }
 
-export function Composer({ init, accounts, offline, noSchedule, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onToast }: Props) {
+export function Composer({ init, accounts, offline, noSchedule, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
   const { templates } = useSettings()
   const [initialHtml] = useState(() => initialBody(init, accounts))
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
@@ -114,6 +116,14 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
   // The new message window opens at the size of the reading pane. The corner button switches to a small floating window.
   const [rect, setRect] = useState<Box | null>(readerBox)
   const [expanded, setExpanded] = useState(() => readerBox() !== null)
+  const dockedRef = useRef(onDocked)
+  useEffect(() => {
+    dockedRef.current = onDocked
+  })
+  useEffect(() => {
+    dockedRef.current?.(expanded)
+    return () => dockedRef.current?.(false)
+  }, [expanded])
   const [showCc, setShowCc] = useState(Boolean(init.cc.trim()))
   const [showBcc, setShowBcc] = useState(Boolean(init.bcc.trim()))
   const [linkOpen, setLinkOpen] = useState(false)
