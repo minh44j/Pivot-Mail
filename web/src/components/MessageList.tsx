@@ -211,7 +211,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                     key={it.key}
                     role="listitem"
                     aria-current={on ? 'true' : undefined}
-                    className={`row kid${on ? ' sel' : ''}${k.unread ? ' unread' : ''}${it.last ? ' last' : ''}`}
+                    className={`row kid${on ? ' sel' : ''}${k.unread ? ' unread' : ''}${k.flagged ? ' flagged' : ''}${it.last ? ' last' : ''}`}
                     style={{ position: 'absolute', top: y, height: kidH }}
                     onClick={() => onKid?.(k.id)}
                     onContextMenu={(e) => {
@@ -245,7 +245,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                   key={it.key}
                   role="listitem"
                   aria-current={sel ? 'true' : undefined}
-                  className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}`}
+                  className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.flagged ? ' flagged' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}`}
                   style={{ position: 'absolute', top: y, height: rowH }}
                   onClick={(e) => onRowClick(msg.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
                   onDoubleClick={() => onOpen(msg.id)}

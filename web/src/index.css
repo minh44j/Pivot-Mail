@@ -5775,3 +5775,15 @@ button.ref-chip:hover { background: #cdeee1; }
 .font-pick { justify-content: flex-end; }
 @media (max-width: 600px) { .font-set { width: 100%; align-items: stretch; } .font-pick { justify-content: flex-start; } }
 @media (max-width: 600px) { .srow:has(.font-set) { flex-wrap: wrap; } .srow:has(.font-set) .font-set { flex: 1 1 100%; } }
+
+/* A flagged mail is tinted amber across the row, as hover is blue, with an amber bar at its edge (Minhaj 2026-12-01: "when we
+   flag a mail it doesn't really show as flagged"). A colour category, hover and selection still show over it. */
+:root { --flag-bg: #fff4d6; --flag-hover: #ffecbd; --flag-bar: #f0a400; }
+:root[data-theme='dark'] { --flag-bg: #3a3220; --flag-hover: #463b24; --flag-bar: #e0a200; }
+.row.flagged:not([class*='tint-']) { background: var(--flag-bg); transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+.row.flagged:not([class*='tint-']):hover { background: var(--flag-hover); }
+.row.flagged::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 2px 2px 0; background: var(--flag-bar); animation: flag-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.row.flagged.sel:not([class*='tint-']), .row.flagged.picked:not([class*='tint-']) { background: var(--selection); }
+.row.kid.flagged::before { left: 22px; top: 0; bottom: 0; width: 2px; border-radius: 1px; }
+@keyframes flag-in { from { transform: scaleY(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .row.flagged, .row.flagged::before { transition: none; animation: none; } }
