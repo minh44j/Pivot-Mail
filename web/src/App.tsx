@@ -359,12 +359,16 @@ export default function App() {
   const dismissNotice = useCallback((id: number) => setNotices((l) => l.filter((n) => n.id !== id)), [])
   /** One status card. Wording that says something went wrong is shown as an error without every caller having to say so. */
   const showToast = useCallback(
-    (text: string, opts?: { kind?: NoticeKind; action?: Notice['action'] }) => {
+    (text: string, opts?: { kind?: NoticeKind; action?: Notice['action']; sticky?: boolean }) => {
       const kind = opts?.kind ?? (/\b(couldn'?t|could not|can'?t|cannot|failed|not sent|not allowed|error|refused|blocked|over gmail|please attach|did not accept|did not confirm|didn'?t|not available|unavailable|is not a gmail|can only be|only mail that|put back|try again|offline, so)/i.test(text) ? 'error' : 'success')
       const id = ++noticeSeq.current
-      setNotices((l) => [...l.filter((n) => n.text !== text).slice(-2), { id, kind, text, action: opts?.action }])
+      setNotices((l) => {
+        const rest = l.filter((n) => n.text !== text)
+        // A waiting update is never pushed out by other cards.
+        return [...rest.filter((n) => n.sticky), ...rest.filter((n) => !n.sticky).slice(-2), { id, kind, text, action: opts?.action, sticky: opts?.sticky }]
+      })
       setNoticeLog((l) => [{ id, kind, text, at: new Date() }, ...l].slice(0, 15))
-      window.setTimeout(() => dismissNotice(id), kind === 'error' ? 9000 : opts?.action ? 7000 : 3500)
+      if (!opts?.sticky) window.setTimeout(() => dismissNotice(id), kind === 'error' ? 9000 : opts?.action ? 7000 : 3500)
     },
     [dismissNotice],
   )
@@ -813,7 +817,7 @@ export default function App() {
         // Typing somewhere (a form, a signature, a note) counts as busy; the search box does not.
         return !!a && !a.closest('.tb-search') && (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')
       },
-      tell: (refresh) => showToast('Pivot Mail was updated. Refresh to use the newest version.', { kind: 'info', action: { label: 'Refresh', onClick: refresh } }),
+      tell: (refresh) => showToast('Pivot Mail was updated. Refresh to use the newest version.', { kind: 'info', sticky: true, action: { label: 'Refresh', onClick: refresh } }),
     })
     return () => w.stop()
   }, [showToast])
@@ -853,7 +857,7 @@ export default function App() {
     // A newer Windows app has been downloaded: say so, with "Restart now" (otherwise it installs when Pivot Mail is next closed).
     // Registered before the alert clicks, because the app sends this as soon as the page says it is ready.
     desktop()?.onUpdateReady?.((v) =>
-      showToast(`Pivot Mail ${v} is ready. It installs when Pivot Mail restarts.`, { kind: 'info', action: { label: 'Restart now', onClick: () => desktop()?.restartToUpdate?.() } }),
+      showToast(`Pivot Mail ${v} is ready. It installs when Pivot Mail restarts.`, { kind: 'info', sticky: true, action: { label: 'Restart now', onClick: () => desktop()?.restartToUpdate?.() } }),
     )
     desktop()?.onMailAction?.((a) => handle(a))
   }, [showToast])

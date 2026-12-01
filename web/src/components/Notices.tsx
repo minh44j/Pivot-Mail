@@ -8,6 +8,8 @@ export interface Notice {
   kind: NoticeKind
   text: string
   action?: { label: string; onClick: () => void }
+  /** Stays on screen until the person acts or dismisses it (an update waiting to be installed) */
+  sticky?: boolean
 }
 
 interface Props {
