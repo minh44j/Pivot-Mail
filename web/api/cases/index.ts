@@ -47,11 +47,8 @@ const short = (v: unknown, max: number): string => (typeof v === 'string' ? v.re
 /** Only the fields each form has, trimmed and limited. */
 function cleanDetails(kind: 'shipping' | 'travel', d: unknown): Record<string, string> | null {
   const o = (typeof d === 'object' && d !== null ? d : {}) as Record<string, unknown>
-  if (kind === 'travel') {
-    const category = short(o.category, 20)
-    if (!['flight', 'hotel', 'visa', 'chauffeur', 'other', 'extra'].includes(category)) return null
-    return { category, salesperson: short(o.salesperson, 60) }
-  }
+  // Travel cases can no longer be opened (the Travel generator was removed, 2026-12-01).
+  if (kind === 'travel') return null
   const scope = short(o.scope, 30)
   const mode = short(o.mode, 10)
   if (!['freight-clearance', 'freight', 'clearance'].includes(scope) || !['sea', 'air', 'land'].includes(mode)) return null
@@ -97,7 +94,6 @@ const pickCompany = (me: Me, allowed: Co[], asked: unknown): Co => ((asked === '
 
 const inList = (cs: Co[]): string => `in.(${cs.join(',')})`
 
-const OS_SERVICE: Record<string, string> = { flight: 'FLIGHT', hotel: 'HOTEL', visa: 'VISA', chauffeur: 'CHAUFFEUR', other: 'OTHER', extra: 'OTHER' }
 const OS_SCOPE: Record<string, string> = { 'freight-clearance': 'FULL', freight: 'FREIGHT_ONLY', clearance: 'CLEARANCE_ONLY' }
 const OS_MODE: Record<string, string> = { sea: 'SEA', air: 'AIR', land: 'LND' }
 
@@ -118,7 +114,9 @@ export async function GET(req: Request): Promise<Response> {
     const dir = q.get('directory')
     if (dir) {
       if (!osConfig()) return err('not_linked', 404)
-      if (!['client', 'port', 'sales'].includes(dir) || (dir === 'port' && kind !== 'shipping')) return err('invalid', 400)
+      // Pivot OS's Travel pick-lists went with its Travel Reference Generator (2026-12-01).
+      if (kind !== 'shipping') return err('travel_off', 410)
+      if (!['client', 'port', 'sales'].includes(dir)) return err('invalid', 400)
       const query: Record<string, string> = { kind: dir, q: short(q.get('q'), 80) }
       const cid = short(q.get('clientId'), 80)
       if (cid) query.clientId = cid
@@ -132,19 +130,11 @@ export async function GET(req: Request): Promise<Response> {
     const lookup = q.get('lookup')
     if (lookup) {
       if (!osConfig()) return err('not_linked', 404)
-      const refs = lookup.split(',').map((x) => x.trim().toUpperCase()).filter((x) => /^P[ST]\d{7}$/.test(x)).slice(0, 20)
-      if (refs.length === 0) return json({ results: [] })
-      // PS numbers belong to Shipping, PT numbers to Travel: each is asked in its own company, if the person may use it.
-      const results: unknown[] = []
-      let failed = false
-      for (const c of allowed) {
-        const mine = refs.filter((x) => x.startsWith(c === 'scl' ? 'PS' : 'PT'))
-        if (mine.length === 0) continue
-        const r = await callOs<{ results: unknown[] }>(c, g.me.email, 'POST', '/api/integrations/pivot-mail/lookup', { body: { refs: mine } })
-        if (r.ok) results.push(...(r.data.results ?? []))
-        else failed = true
-      }
-      return failed && results.length === 0 ? json({ results: [], error: 'os' }) : json({ results })
+      // Only PS numbers are asked, and only of Shipping: Pivot OS keeps no Travel numbers any more (2026-12-01).
+      const refs = lookup.split(',').map((x) => x.trim().toUpperCase()).filter((x) => /^PS\d{7}$/.test(x)).slice(0, 20)
+      if (refs.length === 0 || !allowed.includes('scl')) return json({ results: [] })
+      const r = await callOs<{ results: unknown[] }>('scl', g.me.email, 'POST', '/api/integrations/pivot-mail/lookup', { body: { refs } })
+      return r.ok ? json({ results: r.data.results ?? [] }) : json({ results: [], error: 'os' })
     }
     const rows = await select<CaseRow>('cases', `company=${inList(allowed)}&select=${COLS}&order=created_at.desc&limit=1000`)
     return json({ cases: rows.map(shape), company: g.me.company, companies: allowed, linked: osConfig() !== null })
@@ -165,6 +155,8 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const co = pickCompany(me, await companiesOf(me), b.company)
     const kind: 'shipping' | 'travel' = co === 'scl' ? 'shipping' : 'travel'
+    // The Travel generator was removed with Pivot OS's Travel section (Minhaj, 2026-12-01).
+    if (kind === 'travel') return err('travel_off', 410)
     const client = short(b.client, 160)
     const details = cleanDetails(kind, b.details)
     if (!client || !details) return err('invalid', 400)
@@ -175,15 +167,13 @@ export async function POST(req: Request): Promise<Response> {
     let issued: { ref: string; subject?: string } | null = null
     if (ref) {
       // Registering a number that already exists (for example one issued in Pivot OS).
-      if (!(co === 'scl' ? /^PS\d{7}$/ : /^PT\d{7}$/).test(ref)) return err('bad_ref', 400)
+      if (!/^PS\d{7}$/.test(ref)) return err('bad_ref', 400)
       if ((await select('cases', `ref=${eq(ref)}&select=id`)).length > 0) return err('exists', 409)
     } else if (osConfig()) {
       // Linked: the number is taken from Pivot OS's own counter, through Pivot OS's own functions.
       const os = (typeof b.os === 'object' && b.os !== null ? b.os : {}) as Record<string, unknown>
       const d = details
-      const r =
-        kind === 'shipping'
-          ? await callOs<{ minted: { ref: string; subject: string } }>(co, me.email, 'POST', '/api/integrations/pivot-mail/shipping/mint', {
+      const r = await callOs<{ minted: { ref: string; subject: string } }>(co, me.email, 'POST', '/api/integrations/pivot-mail/shipping/mint', {
               body: {
                 clientName: client,
                 clientId: id80(os.clientId),
@@ -200,14 +190,10 @@ export async function POST(req: Request): Promise<Response> {
                 salesEmployeeId: id80(os.salesEmployeeId),
               },
             })
-          : await callOs<{ ref: string }>(co, me.email, 'POST', '/api/integrations/pivot-mail/travel/mint', {
-              body: { clientName: client, clientId: id80(os.clientId), service: OS_SERVICE[d.category ?? ''] ?? '', note: notes, salesEmployeeId: id80(os.salesEmployeeId) },
-            })
       if (!r.ok) return json({ error: 'os', message: r.message }, r.status === 403 ? 403 : r.status === 422 ? 422 : 502)
-      const data = r.data as { minted?: { ref: string; subject: string }; ref?: string }
-      ref = (data.minted?.ref ?? data.ref ?? '').toUpperCase()
-      if (!/^P[ST]\d{7}$/.test(ref)) return json({ error: 'os', message: 'Pivot OS answered with an unexpected number.' }, 502)
-      issued = { ref, subject: data.minted?.subject }
+      ref = (r.data.minted?.ref ?? '').toUpperCase()
+      if (!/^PS\d{7}$/.test(ref)) return json({ error: 'os', message: 'Pivot OS answered with an unexpected number.' }, 502)
+      issued = { ref, subject: r.data.minted?.subject }
     } else {
       ref = await rpc<string>('next_case_ref', { p_company: co })
       source = 'provisional'

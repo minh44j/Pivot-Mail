@@ -93,7 +93,7 @@ export const updateCase = (ref: string, change: { notes?: string; status?: 'open
 
 export const CASE_ERRORS: Record<string, string> = {
   invalid: 'Check the form: the client and the details are required.',
-  bad_ref: 'That number does not look right. It should be like PS2600123 (Shipping) or PT2600123 (Travel).',
+  bad_ref: 'That number does not look right. It should be like PS2600123.',
   exists: 'That number is already registered as a case.',
   session: 'Please sign in again.',
   forbidden: 'This request was refused.',
@@ -102,4 +102,5 @@ export const CASE_ERRORS: Record<string, string> = {
   os: 'Pivot OS could not be reached. Try again in a moment.',
   not_linked: 'The Pivot OS link is not switched on.',
   unavailable: 'The service is busy. Please try again in a moment.',
+  travel_off: 'Travel numbers are no longer issued.',
 }

@@ -18,7 +18,9 @@ const T: Record<string, Row[]> = {
     { id: 'u-bob', email: 'bob@pivotscl.com', name: 'Bob', company: 'scl', role: 'staff', status: 'active' },
     { id: 'u-maya', email: 'maya@pivottmc.com', name: 'Maya', company: 'tmc', role: 'staff', status: 'active' },
   ],
-  cases: [], audit_log: [],
+  // Three Travel cases opened before the Travel generator was removed (2026-12-01): they stay readable and editable.
+  cases: ['PT2690001', 'PT2690002', 'PT2690003'].map((ref, i) => ({ id: 'old' + i, ref, company: 'tmc', client: 'Horizon Corporate Travel', kind: 'travel', details: { category: 'chauffeur' }, notes: '', status: 'open', ref_source: 'provisional', opened_by: 'u-maya', created_at: '2026-11-0' + (i + 1) + 'T00:00:00.000Z', closed_at: null })),
+  audit_log: [],
   mail_accounts: [
     { id: 'a-scl', company: 'scl', status: 'active' },
     { id: 'a-tmc', company: 'tmc', status: 'active' },
@@ -69,15 +71,14 @@ ok('opened by the person', j.case.openedBy.email === 'ann@pivotscl.com')
 r = await call(POST, H, 'POST', who('bob@pivotscl.com', 'scl'), ship)
 ok('the next case gets the next number', (await r.json()).case.ref === 'PS2690002')
 const TMC = 'https://mail.pivottmc.com'
+// Inverted on purpose (2026-12-01): a Travel case used to open in the PT series. The Travel generator was removed
+// with Pivot OS's Travel section (Minhaj: "remove it too"), so a Travel case is refused and nothing is saved.
+const before = T.cases!.length
 r = await call(POST, TMC, 'POST', who('maya@pivottmc.com', 'tmc'), { client: 'Horizon Corporate Travel', details: { category: 'chauffeur' }, notes: 'VIP pickup' })
-j = await r.json()
-ok('a travel case uses the PT series and the travel form', j.case.ref === 'PT2690001' && j.case.kind === 'travel' && j.case.details.category === 'chauffeur' && j.case.notes === 'VIP pickup')
+ok('a travel case is no longer opened', r.status === 410 && (await r.json()).error === 'travel_off' && T.cases!.length === before)
 
 ok('missing client refused', (await call(POST, H, 'POST', who('ann@pivotscl.com', 'scl'), { ...ship, client: '  ' })).status === 400)
-ok('unknown travel category refused', (await call(POST, TMC, 'POST', who('maya@pivottmc.com', 'tmc'), { client: 'X', details: { category: 'rocket' } })).status === 400)
 ok('a route is optional (as in Pivot OS)', (await call(POST, H, 'POST', who('ann@pivotscl.com', 'scl'), { client: 'No route yet', details: { scope: 'freight', mode: 'air' } })).status === 201)
-ok('Other is a travel category and the salesperson is kept', await (async () => { const x = await (await call(POST, TMC, 'POST', who('maya@pivottmc.com', 'tmc'), { client: 'Z', details: { category: 'other', salesperson: 'Amir' } })).json(); return x.case?.details.category === 'other' && x.case.details.salesperson === 'Amir' })())
-ok('shipping form fields cannot be smuggled into a travel case', (await (await call(POST, TMC, 'POST', who('maya@pivottmc.com', 'tmc'), { client: 'Y', details: { category: 'visa', origin: 'x', evil: 'y' } })).json()).case.details.origin === undefined)
 ok('oversized text is cut, not stored whole', (await (await call(POST, H, 'POST', who('ann@pivotscl.com', 'scl'), { ...ship, client: 'A'.repeat(500) })).json()).case.client.length === 160)
 
 // registering an existing number
@@ -113,15 +114,15 @@ ok('every case change is audited', T.audit_log!.filter((a) => a.action === 'case
 T.mailbox_access!.push({ user_id: 'u-ann', account_id: 'a-scl' }, { user_id: 'u-ann', account_id: 'a-tmc' }, { user_id: 'u-bob', account_id: 'a-scl' }, { user_id: 'u-bob', account_id: 'a-off' })
 const travelBody = { client: 'Gulf Holidays', details: { category: 'flight', salesperson: 'Sara' } }
 r = await call(POST, H, 'POST', who('ann@pivotscl.com', 'scl'), { ...travelBody, company: 'tmc' })
-j = await r.json()
-ok('Ann (Shipping, with a Travel mailbox) can open a Travel case', r.status === 201 && /^PT26/.test(j.case.ref) && j.case.company === 'tmc' && j.case.kind === 'travel')
+// Inverted on purpose (2026-12-01): Ann used to be able to open a Travel case. Nobody can now.
+ok('Ann (Shipping, with a Travel mailbox) cannot open a Travel case any more', r.status === 410)
 r = await call(POST, H, 'POST', who('ann@pivotscl.com', 'scl'), ship)
 ok('...and without naming a company she still gets her own (Shipping)', (await r.json()).case.company === 'scl')
 r = await call(POST, H, 'POST', who('bob@pivotscl.com', 'scl'), { ...travelBody, company: 'tmc' })
 j = await r.json()
 ok('Bob has no usable Travel mailbox (his is switched off): the request falls back to his own company, as Shipping', r.status === 400 || (r.status === 201 && j.case.company === 'scl'))
 r = await call(POST, H, 'POST', who('maya@pivottmc.com', 'tmc'), { ...ship, company: 'scl' })
-ok('Maya (Travel only) cannot open a Shipping case by asking for it', r.status === 400 || (r.status === 201 && (await r.json()).case.company === 'tmc'))
+ok('Maya (Travel only) cannot open a Shipping case by asking for it', r.status === 400 || r.status === 410 || (r.status === 201 && (await r.json()).case.company === 'tmc'))
 r = await call(GET, H, 'GET', who('ann@pivotscl.com', 'scl'))
 j = await r.json()
 ok('Ann is told both companies, and sees the cases of both', j.companies.length === 2 && j.cases.some((c: Row) => c.company === 'tmc') && j.cases.some((c: Row) => c.company === 'scl'))
