@@ -5959,108 +5959,6 @@ button.ref-chip:hover { background: #cdeee1; }
 .fold-collapse > * { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .fold-collapse, .fold-collapse.open { transition: none; } }
 
-/* Sender hover card */
-.sender-card {
-  position: fixed;
-  z-index: 90;
-  width: 300px;
-  max-width: calc(100vw - 16px);
-  padding: 14px;
-  display: grid;
-  gap: 10px;
-  background: var(--surface);
-  color: var(--label);
-  border: 1px solid var(--separator);
-  border-radius: var(--r-lg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-.sender-card.on {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-.sc-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.sc-who {
-  display: grid;
-  min-width: 0;
-}
-.sc-who strong,
-.sc-who span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sc-who span,
-.sc-count,
-.sc-latest .sc-t {
-  color: var(--label-2);
-  font-size: 0.9em;
-}
-.sc-refs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.sc-refs span {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--sel-bg);
-  color: var(--accent-text);
-  font-size: 0.85em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.sc-latest {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-  border-top: 1px solid var(--separator);
-  padding-top: 8px;
-}
-.sc-latest li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.sc-latest .sc-t {
-  flex: none;
-  white-space: nowrap;
-}
-.sc-latest .sc-s {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sc-actions {
-  display: flex;
-  gap: 8px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sender-card { transition: none; transform: none; }
-}
-.sender-card > * {
-  min-width: 0;
-}
-.sc-latest {
-  grid-template-columns: minmax(0, 1fr);
-}
-.sc-latest li {
-  min-width: 0;
-}
-
 /* ---------- type and spacing polish (Minhaj 2026-12-03: "more premium") ---------- */
 /* Figures line up: times, counts and badges never shift as numbers change. */
 .time,
@@ -6068,7 +5966,6 @@ button.ref-chip:hover { background: #cdeee1; }
 .badge,
 .thread-count,
 .list-head small,
-.sc-count,
 .empty-text,
 .fold-count {
   font-variant-numeric: tabular-nums;
