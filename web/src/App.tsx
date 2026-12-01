@@ -2711,6 +2711,12 @@ export default function App() {
       } else if (k === 'Escape' && pickedRows.length > 0) {
         e.preventDefault()
         setPicked([])
+      } else if (k === 'Escape' && query.trim() && !document.querySelector('[role="dialog"], [role="menu"]')) {
+        // Esc ends a search from anywhere in the mail, not only from the search box (Minhaj 2026-12-01): the folder shows again.
+        e.preventDefault()
+        setQuery('')
+        setView('list')
+        document.querySelector<HTMLElement>('.scroller')?.focus()
       } else if (!inReader && (k === 'ArrowDown' || lk === 'j')) {
         e.preventDefault()
         go(idx + 1)
