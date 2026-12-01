@@ -54,7 +54,7 @@ ok('no cookie, no person, no referrer travels with it; redirects are refused', J
 
 reply = () => new Response('no', { status: 404 })
 r = await ask('no-logo-here.com')
-ok('a site with no logo: 404, remembered for a day', r.status === 404 && /max-age=86400/.test(r.headers.get('cache-control') ?? ''))
+ok('a site with no logo: 404, kept an hour in the app and a day on the server', r.status === 404 && /max-age=3600/.test(r.headers.get('cache-control') ?? '') && /s-maxage=86400/.test(r.headers.get('cache-control') ?? ''))
 ok('...and the server log says what the provider answered, with the company name and numbers only', warned.length === 1 && /logo miss: no-logo-here\.com faviconV2=404/.test(warned[0]!) && !/cookie|ann@|session/i.test(warned[0]!), warned)
 reply = () => new Response('<svg onload="alert(1)"/>', { status: 200, headers: { 'content-type': 'image/svg+xml' } })
 r = await ask('svg.example.com')

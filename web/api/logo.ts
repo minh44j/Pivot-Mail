@@ -18,7 +18,8 @@ const MAX_BYTES = 150 * 1024
 const KINDS = /^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon)$/i
 
 const HIT = 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400'
-const MISS = 'public, max-age=86400, s-maxage=86400'
+// A "no logo" is kept a day on the server's cache but only an hour in the app, so a fix reaches people quickly.
+const MISS = 'public, max-age=3600, s-maxage=86400'
 
 const plain = (status: number, cache: string): Response => new Response(null, { status, headers: { 'cache-control': cache, 'x-content-type-options': 'nosniff' } })
 
