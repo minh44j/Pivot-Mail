@@ -155,6 +155,17 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // Check against what is really drawn: when the line still sticks out (the measured widths can be a few pixels off, and the
+  // last button then showed cut in half, Minhaj 2026-12-01), the next group in fold order goes into More too.
+  useLayoutEffect(() => {
+    const el = row.current
+    if (!el || el.scrollWidth <= el.clientWidth + 1) return
+    const next = Array.from(el.querySelectorAll<HTMLElement>('[data-group]'))
+      .map((g) => ({ id: g.dataset.group ?? '', fold: Number(g.dataset.fold ?? 0) }))
+      .filter((g) => g.fold > 0 && !hidden.includes(g.id))
+      .sort((a, b) => a.fold - b.fold)[0]
+    if (next) setHidden([...hidden, next.id])
+  }, [hidden])
   const [state, setState] = useState({ bold: false, italic: false, underline: false, strike: false, ul: false, ol: false, align: 'left', rtl: false, inTable: false })
 
   // Remember where the caret was in the mail, so a menu or a list (which takes the focus) acts on that place.
