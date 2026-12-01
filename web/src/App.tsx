@@ -218,6 +218,8 @@ function composerExit(kind: 'send' | 'close'): void {
     g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
     g.classList.add('composer-ghost', kind)
     g.setAttribute('aria-hidden', 'true')
+    g.removeAttribute('aria-label')
+    g.removeAttribute('role')
     g.inert = true
     Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', pointerEvents: 'none', zIndex: '60' })
     document.body.appendChild(g)
