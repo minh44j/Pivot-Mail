@@ -6202,3 +6202,6 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
   .msg-line { flex-direction: column; gap: 0; }
   .msg-date { white-space: normal; }
 }
+
+/* Menus are plain solid surfaces: a live blur over the mail behind them (often a heavy HTML mail) made the right-click menu slow to draw. */
+.popover, .ctx, .suggest, .recip-pop { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface); }

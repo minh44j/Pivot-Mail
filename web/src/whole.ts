@@ -1,4 +1,5 @@
 import type { Attachment, Message } from './types'
+import { looksArabicGarbled } from './arabicFix'
 
 /** An attachment whose bytes can be had: from Gmail (source) or a file picked on this computer that is still in memory. */
 export const usableFile = (a: Attachment): boolean => Boolean(a.source) || (typeof File !== 'undefined' && a.file instanceof File)
@@ -11,4 +12,4 @@ export const usableFile = (a: Attachment): boolean => Boolean(a.source) || (type
  * that copy still said "complete", so the real message was never fetched from Gmail and Forward went out without the
  * attachments (Minhaj 2026-11-30). Such a copy now counts as incomplete and is fetched from Gmail, where every file has its source.
  */
-export const isWhole = (m: Message): boolean => Boolean(m.loaded) && m.attachments.every(usableFile)
+export const isWhole = (m: Message): boolean => Boolean(m.loaded) && m.attachments.every(usableFile) && !looksArabicGarbled(m.body) // a copy with garbled Arabic is read again from Gmail

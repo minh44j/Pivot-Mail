@@ -28,12 +28,16 @@ export function b64urlToBytes(data: string): Uint8Array {
   return out
 }
 
-/** Labels that mean "the old Western table": some senders put them on text that is really UTF-8. */
-const WESTERN = /^(us-ascii|ascii|iso-8859-1|iso8859-1|latin1|l1|iso-8859-15|windows-1252|cp1252)$/
+/**
+ * Labels of the old one-byte tables (Western, Arabic windows-1256 / iso-8859-6, Cyrillic, Greek...): some senders put them on text
+ * that is really UTF-8. Arabic mail from a few providers is labelled windows-1256 and carries UTF-8 bytes (Minhaj 2026-12-03: the body
+ * showed as "ط§ظ„..." while the subject was fine). Not the many-byte tables (gbk, big5, shift_jis, euc-*, iso-2022-*): those are real.
+ */
+const WESTERN = /^(us-ascii|ascii|latin[1-9]?|l[1-9]|iso[-_]?8859[-_]?\d+|windows-?125\d|cp-?125\d|koi8-[ru]|x-mac-[a-z]+|macintosh|ansi_x3\.4-1968)$/
 
 function decodeBytes(bytes: Uint8Array, charset?: string): string {
   const label = (charset ?? 'utf-8').toLowerCase().replace(/^"|"$/g, '')
-  // Labelled Western but in fact UTF-8 (valid, with multi-byte characters): read as UTF-8. Read as labelled it showed
+  // Labelled with an old one-byte table but in fact UTF-8 (valid, with multi-byte characters): read as UTF-8. Read as labelled it showed
   // "youâ€™re" for "you’re" (2026-11-23). Real Western text with accents is almost never valid UTF-8, so this does not misfire.
   if (WESTERN.test(label) && looksUtf8(bytes)) return new TextDecoder('utf-8').decode(bytes)
   try {

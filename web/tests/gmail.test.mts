@@ -15,6 +15,18 @@ ok('plain text is untouched', decodeWords('Quarterly review #12') === 'Quarterly
 ok('arabic subject survives', decodeWords(`=?UTF-8?B?${b64('طلب حجز')}?=`) === 'طلب حجز')
 ok('broken encoded word does not throw', typeof decodeWords('=?UTF-8?B?%%%?=') === 'string')
 
+// ---- Arabic mail labelled windows-1256 whose bytes are really UTF-8 (Minhaj 2026-12-03: the body showed as "ط§ظ„...", the subject was fine)
+const arabicText = 'طلب عرض سعر وتسهيلات ائتمانية لإدارة سفر مجموعة البواردي القابضة، والشركات التابعة لها'
+const partOf = (bytes: Buffer, charset: string): GPart => ({ mimeType: 'text/html', headers: [{ name: 'Content-Type', value: `text/html; charset="${charset}"` }], body: { data: b64(bytes) } })
+ok('UTF-8 Arabic labelled windows-1256 is read as Arabic', extractBodies(partOf(Buffer.from(arabicText, 'utf8'), 'windows-1256')).html === arabicText)
+ok('UTF-8 Arabic labelled iso-8859-6 and iso-8859-1 too', extractBodies(partOf(Buffer.from(arabicText, 'utf8'), 'iso-8859-6')).html === arabicText && extractBodies(partOf(Buffer.from(arabicText, 'utf8'), 'iso-8859-1')).html === arabicText)
+{
+  // Real windows-1256 text (what an Arabic Windows program writes) must still be read with that table.
+  const cp = Buffer.from([0xc7, 0xe1, 0xd3, 0xe1, 0xc7, 0xe3, 0x20, 0xda, 0xe1, 0xed, 0xdf, 0xe3]) // "السلام عليكم"
+  ok('real windows-1256 Arabic is still read as Arabic', extractBodies(partOf(cp, 'windows-1256')).html === 'السلام عليكم')
+}
+ok('a many-byte table (gbk) is left alone', extractBodies(partOf(Buffer.from([0xc4, 0xe3, 0xba, 0xc3]), 'gbk')).html === '你好')
+
 // ---- addresses
 let a = parseAddresses('"Okafor, Hana" <HANA@acme.example>, bob@x.example, Liam <liam@y.example>')
 ok('quoted comma in a name', a.length === 3 && a[0]?.name === 'Okafor, Hana' && a[0]?.email === 'hana@acme.example')

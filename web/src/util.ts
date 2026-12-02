@@ -163,3 +163,19 @@ export function matchesQuery(m: Message, p: ParsedQuery): boolean {
   }
   return true
 }
+
+/**
+ * Every message id behind the given list rows: the row's own message, plus (when conversations are grouped) the rest of its
+ * conversation in the same mailbox. One pass over the mailbox, whatever the number of rows. (The right-click menu used to work this
+ * out with a search through the whole mailbox for every mail it looked at: seconds on a big mailbox, so the menu opened late.)
+ */
+export function midsOfRows(messages: readonly Message[], rowIds: readonly string[], threaded: boolean): string[] {
+  const key = (m: Message): string => (threaded ? `t\u0000${m.accountId}\u0000${m.threadId}` : `m\u0000${m.accountId}\u0000${m.id}`)
+  const want = new Set(rowIds)
+  const keys = new Set<string>()
+  for (const m of messages) if (want.has(m.id)) keys.add(key(m))
+  if (keys.size === 0) return []
+  const out: string[] = []
+  for (const m of messages) if (keys.has(key(m))) out.push(m.id)
+  return out
+}

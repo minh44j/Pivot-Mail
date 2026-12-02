@@ -1,5 +1,5 @@
 /* oxlint-disable react/preserve-manual-memoization -- the React Compiler is not part of this build; the rule only notes that it would skip this large component */
-import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
 import type { OsSignaturePerson } from './auth'
 import type { CSSProperties } from 'react'
 import type { Account, Attachment, Colour, ComposeInit, Density, FolderId, MobileView, Message, PaneLayout, Person, Row, Signature } from './types'
@@ -42,7 +42,7 @@ import { COMPANIES } from './data/companies'
 import { FolderDialog } from './components/FolderDialog'
 import type { FolderDialogState } from './components/FolderDialog'
 import { platform } from './platform'
-import { matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSearchText } from './util'
+import { midsOfRows, matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSearchText } from './util'
 import { Welcome } from './components/Welcome'
 import { fetchWeather } from './weather'
 import type { Weather } from './weather'
@@ -71,6 +71,7 @@ import { Composer } from './components/Composer'
 import { Icon } from './components/Icon'
 import { refGeneratorOn } from './features'
 import { fixMojibake, fixMojibakeHtml } from './mojibake'
+import { fixArabicGarbled, fixArabicGarbledHtml, looksArabicGarbled } from './arabicFix'
 import { warmMailView } from './components/MessageBody'
 import { ContextMenu } from './components/ContextMenu'
 import type { MenuEntry } from './components/ContextMenu'
@@ -138,6 +139,7 @@ async function forgetPersonalData(): Promise<void> {
   for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats']) platform.storage.remove(k)
 }
 
+const EMPTY_SET: ReadonlySet<string> = new Set<string>()
 const EMPTY_PERF = { staff: [] as StaffMember[], days: new Map<string, DayStat[]>() }
 
 function usePersisted<T extends string | boolean>(key: string, initial: T, valid: (v: string) => boolean): [T, (v: T) => void] {
@@ -591,7 +593,10 @@ export default function App() {
    * always stay as they are on screen (a change made a second ago may not be stored yet).
    */
   const addStored = useCallback((stored: Message[]) => {
-    const usable = stored.filter((m) => !goneIds.current.has(m.id))
+    const usable = stored
+      .filter((m) => !goneIds.current.has(m.id))
+      // Copies made before the Arabic fix: the garbled letters are put right at once (and the mail is read again from Gmail when opened).
+      .map((m) => (looksArabicGarbled(m.body) ? { ...m, body: fixArabicGarbled(m.body).text, html: m.html ? fixArabicGarbledHtml(m.html).html : m.html } : m))
     if (usable.length === 0) return
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.id, m]))
@@ -2379,8 +2384,6 @@ export default function App() {
     }, 900)
   }
 
-  const idsOf = (m: Message): string[] => messages.filter((x) => x.accountId === m.accountId && (threaded ? x.threadId === m.threadId : x.id === m.id)).map((x) => x.id)
-
   type BulkOp =
     | { kind: 'delete' }
     | { kind: 'archive' }
@@ -2397,14 +2400,9 @@ export default function App() {
   /** Rows a row-level action (hover bar, right-click, drag) acts on. */
   const rowsFor = (id: string): string[] => (multi && pickedRows.includes(id) ? pickedRows : [id])
 
-  const rowsToMids = (rowIds: string[]): string[] => {
-    const out = new Set<string>()
-    for (const id of rowIds) {
-      const m = messages.find((x) => x.id === id)
-      if (m) for (const x of idsOf(m)) out.add(x)
-    }
-    return [...out]
-  }
+  const rowsToMids = (rowIds: string[]): string[] => midsOfRows(messages, rowIds, threaded)
+  /** Every message behind the ticked rows, worked out once per render (it was worked out again for every message). */
+  const pickedMidSet = multi ? new Set(rowsToMids(pickedRows)) : EMPTY_SET
 
   /** The row to open after these rows leave the list. */
   const nextRowAfter = (rowIds: string[]): Row | undefined => {
@@ -2657,7 +2655,8 @@ export default function App() {
     if (!m) return []
     const rowIds = rowsFor(ctx.id)
     const bulkMode = rowIds.length > 1
-    const group = messages.filter((x) => rowsToMids(rowIds).includes(x.id))
+    const mids = new Set(rowsToMids(rowIds))
+    const group = messages.filter((x) => mids.has(x.id))
     const anyUnread = group.some((x) => x.unread)
     const allFlagged = group.every((x) => x.flagged)
     const targets = (['inbox', 'archive', 'deleted'] as const).filter((f) => f !== m.folder)
@@ -3152,8 +3151,9 @@ export default function App() {
           onToggle={toggleRow}
           onBack={() => setView('folders')}
           onContext={(id, x, y) => {
-            if (!(multi && pickedRows.includes(id))) select(id)
+            // The menu comes first; opening the mail behind it (it can be a heavy one) waits its turn instead of delaying the menu.
             setCtx({ id, x, y })
+            if (!(multi && pickedRows.includes(id))) startTransition(() => select(id))
           }}
           onRowAction={rowAction}
           emptyText={emptyText}
@@ -3180,8 +3180,8 @@ export default function App() {
           <BulkPanel
             count={pickedRows.length}
             subjects={pickedRows.map((id) => rows.find((r) => r.msg.id === id)?.msg.subject ?? '')}
-            anyUnread={messages.some((m) => rowsToMids(pickedRows).includes(m.id) && m.unread)}
-            allFlagged={messages.filter((m) => rowsToMids(pickedRows).includes(m.id)).every((m) => m.flagged)}
+            anyUnread={pickedMidSet.size > 0 && messages.some((m) => pickedMidSet.has(m.id) && m.unread)}
+            allFlagged={messages.filter((m) => pickedMidSet.has(m.id)).every((m) => m.flagged)}
             onDelete={() => runOp(pickedRows, { kind: 'delete' })}
             onArchive={() => runOp(pickedRows, { kind: 'archive' })}
             onMove={() => setJump('move')}
