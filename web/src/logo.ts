@@ -69,4 +69,4 @@ export const logoState = {
 }
 // v: bump to drop every remembered answer (a "no logo" is kept by the browser and the server cache for a while). 2 = the first
 // release asked Google in a form that found nothing on the live site, 3 = the first fix; wrong answers must not outlive a fix.
-export const logoUrl = (d: string): string => `/api/logo?d=${encodeURIComponent(d)}&v=3`
+export const logoUrl = (d: string): string => `/api/logo?d=${encodeURIComponent(d)}&v=4`
