@@ -218,6 +218,12 @@ function composerExit(kind: 'send' | 'close'): void {
     const live = el.querySelectorAll<HTMLInputElement>('input, textarea, select')
     g.querySelectorAll<HTMLInputElement>('input, textarea, select').forEach((c, i) => c.setAttribute('value', live[i]?.value ?? ''))
     g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
+    // The copy is a picture only: nothing in it keeps a name, a role or an editable box that could be found or reached.
+    g.querySelectorAll('[aria-label], [contenteditable], [role="textbox"]').forEach((n) => {
+      n.removeAttribute('aria-label')
+      n.removeAttribute('contenteditable')
+      n.removeAttribute('role')
+    })
     g.classList.add('composer-ghost', kind)
     g.setAttribute('aria-hidden', 'true')
     g.removeAttribute('aria-label')
