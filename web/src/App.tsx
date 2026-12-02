@@ -277,6 +277,16 @@ export default function App() {
   const [weather, setWeather] = useState<Weather | null>(null)
   const [detailsOpen, setDetailsOpen] = usePersisted<boolean>('pm.details', true, (v) => v === 'true' || v === 'false')
   const [foldersOpen, setFoldersOpen] = usePersisted<boolean>('pm.folders', true, (v) => v === 'true' || v === 'false')
+  /** True for a moment after the folder pane is shown or hidden: only then do the panes glide (dragging a divider must stay instant). */
+  const [foldersMoving, setFoldersMoving] = useState(false)
+  const movingTimer = useRef(0)
+  const toggleFolders = () => {
+    // Marked in the same render as the change, so the columns glide (a mark added afterwards is too late to count).
+    setFoldersMoving(true)
+    window.clearTimeout(movingTimer.current)
+    movingTimer.current = window.setTimeout(() => setFoldersMoving(false), 360)
+    setFoldersOpen(!foldersOpen)
+  }
   const [notif, setNotif] = useState(platform.notificationState())
   const noticeSeq = useRef(0)
   // Nobody is offered a preview any more: the sign-in screen has no such door, and a "stay in the preview" choice remembered by an older
@@ -3031,25 +3041,6 @@ export default function App() {
           if (authUser) void forgetPersonalData().then(() => signOut()).then(() => { setAuthUser(null); setAuthError(null); setMessages([]); setRealAccounts(null); restartClean() })
           setEntered(false)
         }}
-        onSignOutAll={
-          authUser
-            ? () => {
-                if (outboxRef.current.some((j) => j.stage === 'send')) {
-                  showToast('A message is still sending. Try again in a moment.')
-                  return
-                }
-                // Everywhere: the other devices are signed out first; if that fails, nothing is cleared and the person is told.
-                void signOut(true).then((ok) => {
-                  if (!ok) {
-                    showToast('Could not sign out other devices. Try again.')
-                    return
-                  }
-                  void forgetPersonalData().then(() => { setAuthUser(null); setAuthError(null); setMessages([]); setRealAccounts(null); restartClean() })
-                })
-                setEntered(false)
-              }
-            : undefined
-        }
         role={role}
         onRole={setRole}
         onPerformance={openPerformance}
@@ -3065,12 +3056,12 @@ export default function App() {
         onSeen={() => setSeenLog(noticeLog[0]?.id ?? seenLog)}
         onClearHistory={() => setNoticeLog([])}
         foldersOpen={foldersOpen}
-        onToggleFolders={() => setFoldersOpen(!foldersOpen)}
+        onToggleFolders={toggleFolders}
       />
       {(!online || sim === 'syncfail' || sim === 'ratelimit') && (
         <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
       )}
-      <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"}>
+      <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined}>
         <FolderPane
           accounts={accountList}
           onMoveAccount={moveAccount}

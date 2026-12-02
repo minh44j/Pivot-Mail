@@ -6040,3 +6040,39 @@ button.ref-chip:hover { background: #cdeee1; }
   .deep-dots i { animation: none; opacity: 0.6; }
   .empty-searching .empty-badge { animation: none; }
 }
+
+/* ---- Menus open and close with a short fade-rise; the folder pane slides in and out (Minhaj 2026-12-02) ---- */
+.popover, .ctx, .suggest, .recip-pop {
+  transform-origin: top center;
+  animation: ctx-in 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.popover.leaving {
+  animation: menu-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+@keyframes menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@media (min-width: 900px) {
+  /* The folder pane stays in the layout at width 0 (so the columns can glide) and is hidden for good once it has shrunk. */
+  .workspace[data-folders='off']:not([data-view='welcome']) > .folders {
+    display: flex;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    padding-left: 0;
+    padding-right: 0;
+    border-right-width: 0;
+  }
+  .workspace[data-folders='off']:not([data-view='welcome']) { grid-template-columns: 0px var(--list-w, 400px) minmax(0, 1fr); }
+  .workspace[data-folders='off'][data-pane='off']:not([data-view='welcome']) { grid-template-columns: 0px minmax(0, 1fr); }
+  .workspace[data-folders='off'][data-pane='bottom']:not([data-view='welcome']) { grid-template-columns: 0px minmax(0, 1fr); }
+  .workspace > .folders { overflow-x: hidden; }
+  .workspace[data-moving] { transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .workspace[data-moving] > .folders {
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), padding 300ms cubic-bezier(0.22, 1, 0.36, 1), border-width 300ms, visibility 0s linear 300ms;
+  }
+  .workspace[data-moving][data-folders='on'] > .folders { transition-delay: 0s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover, .ctx, .suggest, .recip-pop, .popover.leaving { animation: none; }
+  .workspace[data-moving], .workspace[data-moving] > .folders { transition: none; }
+}
