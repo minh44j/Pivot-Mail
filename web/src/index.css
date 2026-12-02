@@ -87,7 +87,7 @@
   --fill-2: rgba(235, 235, 245, 0.17);
   --separator: #38383e;
   --label: #f2f2f4;
-  --label-2: #a6a6ae;
+  --label-2: #b4b4bc;
   --accent: #4da3ff;
   --accent-text: #6cb4ff;
   --accent-fill: #1f6fb2;
@@ -6163,3 +6163,37 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
   .folder.drop { transform: none; }
   .folder.received, .row.dragging { animation: none; transition: none; }
 }
+
+/* ---- D3: the mail header in the reading pane (Minhaj 2026-12-02): bigger sender, name and date on one line, address and recipients quieter ---- */
+.msg-head { align-items: flex-start; gap: 14px; padding: 16px 16px 12px; transition: background-color 140ms ease; }
+.msg-head:hover { background: color-mix(in srgb, var(--fill) 55%, transparent); }
+.msg-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.msg-line { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.msg-line strong { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-date { flex: none; font-size: 12px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.msg-mail, .msg-to { display: block; font-size: 12.5px; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-to { opacity: 0.9; }
+.msg-head > .ic, .msg-head > svg { margin-top: 4px; color: var(--label-2); }
+.msg-chev { display: inline-grid; place-items: center; flex: none; margin-top: 4px; color: var(--label-2); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); transform: rotate(-90deg); }
+.msg.open .msg-chev { transform: rotate(0deg); }
+.msg { transition: box-shadow 180ms ease, border-color 180ms ease; }
+.msg.open { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.att { transition: border-color 160ms ease, background-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.att:hover { transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) { .msg-chev, .att, .msg-head { transition: none; } .att:hover { transform: none; } }
+@media (max-width: 599px) { .msg-line { flex-direction: column; gap: 0; } }
+
+/* ---- D1: type and spacing polish, second pass (Minhaj 2026-12-02): one rhythm for headings, folders and floating menus ---- */
+.list-head h2, .reader-head h2 { letter-spacing: -0.02em; text-rendering: optimizeLegibility; }
+.mailbox + .mailbox { margin-top: 10px; }
+.mailbox-head strong, .mailbox-head .mb-name { letter-spacing: -0.005em; }
+.popover, .ctx { border: 1px solid color-mix(in srgb, var(--separator) 80%, transparent); border-radius: var(--r-lg); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06); }
+.menu-item { border-radius: 8px; }
+.menu-sep { margin: 6px 6px; }
+.smart-chip { letter-spacing: 0; }
+.row .from { letter-spacing: -0.005em; }
+.row .subject { letter-spacing: -0.003em; }
+.row .time, .row .count, .count { font-variant-numeric: tabular-nums; }
+.modal-head h2 { letter-spacing: -0.015em; }
+.card-title { letter-spacing: -0.01em; }
+.msg-date, .time { font-feature-settings: 'tnum' 1; }

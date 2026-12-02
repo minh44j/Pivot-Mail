@@ -147,15 +147,22 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   })
                 }
               >
-                <SenderAvatar email={m.from.email} name={m.from.name} size={40} />
-                <span className="grow">
-                  <strong>{m.from.name}</strong> <small>&lt;{m.from.email}&gt;</small>
-                  <small className="block">
+                <SenderAvatar email={m.from.email} name={m.from.name} size={48} />
+                <span className="grow msg-who">
+                  <span className="msg-line">
+                    <strong>{m.from.name}</strong>
+                    <small className="msg-date">{formatFullDate(m.date)}</small>
+                  </span>
+                  <small className="msg-mail">&lt;{m.from.email}&gt;</small>
+                  <small className="msg-to">
                     To: {m.to.map((t) => t.email).join(', ')}
-                    {m.cc && m.cc.length > 0 && <> · Cc: {m.cc.map((t) => t.email).join(', ')}</>} · {formatFullDate(m.date)}
+                    {m.cc && m.cc.length > 0 && <> · Cc: {m.cc.map((t) => t.email).join(', ')}</>}
                   </small>
                 </span>
                 {(m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
+                <span className="msg-chev" aria-hidden="true">
+                  <Icon name="chevron" size={14} />
+                </span>
               </button>
               {expanded && (
                 <>
