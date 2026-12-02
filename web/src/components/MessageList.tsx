@@ -148,12 +148,20 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
     return () => ro.disconnect()
   }, [])
 
-  // Keep the selected row in view (keyboard navigation).
+  // Keep the selected row in view when the SELECTION changes (keyboard navigation, a click). Not on every refresh of the list: a sync,
+  // a new mail or a mail marked as read rebuilds the rows, and that used to pull a list the person had scrolled away from straight back
+  // up to the open mail (Minhaj 2026-12-03: "when I scroll down the inbox, suddenly it comes to the top again").
+  const keptInView = useRef<string | null>(null)
   useEffect(() => {
     const el = scroller.current
-    if (!el || !selectedId) return
+    if (!selectedId) {
+      keptInView.current = null
+      return
+    }
+    if (!el || keptInView.current === selectedId) return
     const idx = items.findIndex((i) => i.type === 'row' && i.row.msg.id === selectedId)
-    if (idx < 0) return
+    if (idx < 0) return // not in the list (yet): try again when it is, still only once for this selection
+    keptInView.current = selectedId
     const top = offsets.o[idx] ?? 0
     if (top < el.scrollTop) el.scrollTop = top - headH
     else if (top + rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + rowH - el.clientHeight
