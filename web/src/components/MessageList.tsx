@@ -39,6 +39,8 @@ interface Props {
   emptyText: string
   /** What the empty list looks like: picks the picture and the short hint */
   emptyKind?: EmptyKind
+  /** Gmail is still being asked: a slim moving bar and a "Searching deeper" line, so more arriving later is no surprise */
+  searchingMore?: boolean
   accountNames?: Record<string, string>
   /** Client name for a reference number, when known (shown next to the number in the row) */
   refClient?: (ref: string) => string | undefined
@@ -73,7 +75,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
+export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', searchingMore = false, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -415,6 +417,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
           })}
         </div>
       )}
+      {searchingMore && <div className="deep-bar" aria-hidden="true" />}
       <div className="scroller" id="message-list" ref={scroller} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} role="list" aria-label="Messages" tabIndex={0}>
         {error ? (
           <div className="empty list-error" role="alert">
@@ -443,6 +446,12 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
           <div style={{ height: offsets.total, position: 'relative' }}>
             {items.slice(start, end).map((it, i) => drawItem(it, offsets.o[start + i] ?? 0))}
             {ghosts.map((g) => drawItem(g.item, g.y, true))}
+          </div>
+        )}
+        {searchingMore && rows.length > 0 && (
+          <div className="deep-note" role="status">
+            <span className="deep-dots" aria-hidden="true"><i /><i /><i /></span>
+            Searching deeper for more…
           </div>
         )}
       </div>

@@ -517,6 +517,8 @@ export default function App() {
   const runId = useRef(0)
   /** Search results for one search (key: the words + where it searches). Local hits (desktop app) and Gmail's hits add up. */
   const [liveSearch, setLiveSearch] = useState<{ key: string; ids: Set<string> } | null>(null)
+  /** The search (its key) Gmail is still being asked about: the list says "Searching deeper" until it has answered. */
+  const [deepFor, setDeepFor] = useState<string | null>(null)
 
   /** Everything fetched from Gmail goes through here: into the list and into this device's local copy. */
   const mergeIn = useCallback((msgs: Message[]) => {
@@ -1377,7 +1379,11 @@ export default function App() {
   /** Real mail: Gmail's own search (any age). Results appear as they arrive; until then the loaded mail is filtered locally. */
   const lastTick = useRef(0)
   useEffect(() => {
-    if (!realMode || liveQuery === '') return
+    if (!realMode || liveQuery === '') {
+      setDeepFor(null)
+      return
+    }
+    setDeepFor(liveKey)
     // A search for words typed earlier stops fetching as soon as the words change (it used to keep fetching up to 100
     // messages' headers, spending Gmail's speed budget, for a search nobody was waiting for — audit 2026-11-23).
     let cancelled = false
@@ -1422,6 +1428,9 @@ export default function App() {
         })
         .catch(() => {
           if (!cancelled) showToast('Gmail search is not available right now. Showing mail already loaded.')
+        })
+        .finally(() => {
+          if (!cancelled) setDeepFor((k) => (k === liveKey ? null : k))
         })
     }, now ? 0 : 300)
     return () => {
@@ -2960,9 +2969,10 @@ export default function App() {
         : realAccounts?.find((x) => x.id === accountId)?.status === 'needs_reconnect'
           ? 'This mailbox needs to be reconnected. Use the ⋯ menu next to its name.'
           : `Nothing here from the last ${windowDays} days.${gi && gi !== 'error' ? ` Search to look further back: Gmail holds ${gi.total.toLocaleString()} messages in total.` : ''}`
-  const emptyText = realMode && (!query.trim() || syncing) ? realEmpty : query.trim() ? `No results for “${query.trim()}”` : smart.length > 0 ? 'No messages match these filters' : 'Nothing in this folder'
+  const searchingDeep = realMode && deepFor !== null && deepFor === liveKey && liveQuery !== ''
+  const emptyText = searchingDeep ? 'Searching all your mail…' : realMode && (!query.trim() || syncing) ? realEmpty : query.trim() ? `No results for “${query.trim()}”` : smart.length > 0 ? 'No messages match these filters' : 'Nothing in this folder'
 
-  const emptyKind: EmptyKind = realMode && (!query.trim() || syncing) ? 'folder' : query.trim() ? 'search' : smart.length > 0 ? 'filter' : sel.kind === 'folder' && sel.id === 'inbox' ? 'zero' : 'folder'
+  const emptyKind: EmptyKind = searchingDeep ? 'searching' : realMode && (!query.trim() || syncing) ? 'folder' : query.trim() ? 'search' : smart.length > 0 ? 'filter' : sel.kind === 'folder' && sel.id === 'inbox' ? 'zero' : 'folder'
 
   /** Signed in, but no mailbox connected yet: the usual screen, with a welcome in place of the mail. */
   const noMailbox = Boolean(authUser) && accountsTried && realAccounts !== null && realAccounts.length === 0
@@ -3132,6 +3142,7 @@ export default function App() {
           onRowAction={rowAction}
           emptyText={emptyText}
           emptyKind={emptyKind}
+          searchingMore={searchingDeep}
           onOpen={openMessage}
           sample={!realMode}
           actions={[
