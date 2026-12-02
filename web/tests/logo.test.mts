@@ -1,6 +1,7 @@
 // Sender logos (Minhaj 2026-12-02): which address gets a logo, and what the server will and will not fetch.
 import { GET as logo } from '../api/logo.js'
 import { signToken } from '../api/_lib/crypto.js'
+import { setSiteDeps } from '../api/_lib/siteIcon.js'
 import { logoDomain, registrableDomain, setOwnDomains } from '../src/logo.js'
 
 let pass = 0, fail = 0
@@ -26,6 +27,8 @@ process.env.SESSION_SECRET = SECRET
 const H = 'https://mail.pivotscl.com'
 const authed = { cookie: `__Host-pm_session=${encodeURIComponent(signToken({ typ: 'session', email: 'ann@pivotscl.com', name: 'Ann', company: 'scl' }, SECRET, 3600))}` }
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13])
+// The company's own website is out of reach in these checks (siteicon.test.mts covers it): only Google's answer is looked at here.
+setSiteDeps({ fetch: async () => new Response('no', { status: 404 }), lookup: async () => { throw new Error('no network in this test') } })
 let seen: { url: string; init?: RequestInit }[] = []
 let reply: () => Response | Promise<Response> = () => new Response(PNG, { status: 200, headers: { 'content-type': 'image/png' } })
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => { seen.push({ url: String(input instanceof Request ? input.url : input), init }); return reply() }) as typeof fetch
