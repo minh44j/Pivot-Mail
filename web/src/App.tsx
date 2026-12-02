@@ -2902,61 +2902,58 @@ export default function App() {
     )
   }
 
-  if (screen === 'settings') {
-    return (
-      <SettingsContext.Provider value={settingsValue}>
-        <SettingsPage
-          role={role}
-          accounts={accounts}
-          onSignatures={(id, list, newId, replyId) => setSigStore({ ...sigStore, [id]: { list, newId, replyId } })}
-          templates={settingsValue.templates}
-          onSaveTemplate={(t) => setCustomTemplates(customTemplates.some((x) => x.id === t.id) ? customTemplates.map((x) => (x.id === t.id ? t : x)) : [...customTemplates, t])}
-          onDeleteTemplate={(id) => setCustomTemplates(customTemplates.filter((x) => x.id !== id))}
-          colourNames={colourNames as Partial<Record<Colour, string>>}
-          onColourName={(c, name) => setColourNames({ ...colourNames, [c]: name })}
-          onResetColours={() => setColourNames({})}
-          threaded={threaded}
-          onThreaded={setThreaded}
-          pane={pane}
-          onPane={setPane}
-          density={density}
-          onDensity={setDensity}
-          logos={logos}
-          onLogos={setLogos}
-          font={{ family: fontFamily, size: fontSize }}
-          onFont={(f) => {
-            setFontFamily(f.family)
-            setFontSize(f.size)
-          }}
-          showSmart={showSmart}
-          onShowSmart={(v) => {
-            setShowSmart(v)
-            if (!v) setSmart([])
-          }}
-          notifications={notif}
-          onEnableNotifications={() => void platform.requestNotifications().then(setNotif)}
-          signedIn={Boolean(authUser)}
-          title={authUser ? (authUser.title ?? '') : undefined}
-          onTitle={async (t) => {
-            const saved = await saveTitle(t)
-            if (saved === null) return false
-            setAuthUser((u) => (u ? { ...u, title: saved } : u))
-            return true
-          }}
-          city={city}
-          onCity={setCity}
-          onBack={() => setScreen('mail')}
-          sim={sim}
-          onSim={(p) => {
-            setSim(p)
-            if (p) setScreen('mail')
-          }}
-          onToast={showToast}
-        />
-        <Notices notices={notices} onDismiss={dismissNotice} />
-      </SettingsContext.Provider>
-    )
-  }
+  /** Settings open as a window over the mail (not a separate screen), so the header and folders stay in view behind it. */
+  const settingsModal =
+    screen === 'settings' ? (
+      <SettingsPage
+        role={role}
+        accounts={accounts}
+        onSignatures={(id, list, newId, replyId) => setSigStore({ ...sigStore, [id]: { list, newId, replyId } })}
+        templates={settingsValue.templates}
+        onSaveTemplate={(t) => setCustomTemplates(customTemplates.some((x) => x.id === t.id) ? customTemplates.map((x) => (x.id === t.id ? t : x)) : [...customTemplates, t])}
+        onDeleteTemplate={(id) => setCustomTemplates(customTemplates.filter((x) => x.id !== id))}
+        colourNames={colourNames as Partial<Record<Colour, string>>}
+        onColourName={(c, name) => setColourNames({ ...colourNames, [c]: name })}
+        onResetColours={() => setColourNames({})}
+        threaded={threaded}
+        onThreaded={setThreaded}
+        pane={pane}
+        onPane={setPane}
+        density={density}
+        onDensity={setDensity}
+        logos={logos}
+        onLogos={setLogos}
+        font={{ family: fontFamily, size: fontSize }}
+        onFont={(f) => {
+          setFontFamily(f.family)
+          setFontSize(f.size)
+        }}
+        showSmart={showSmart}
+        onShowSmart={(v) => {
+          setShowSmart(v)
+          if (!v) setSmart([])
+        }}
+        notifications={notif}
+        onEnableNotifications={() => void platform.requestNotifications().then(setNotif)}
+        signedIn={Boolean(authUser)}
+        title={authUser ? (authUser.title ?? '') : undefined}
+        onTitle={async (t) => {
+          const saved = await saveTitle(t)
+          if (saved === null) return false
+          setAuthUser((u) => (u ? { ...u, title: saved } : u))
+          return true
+        }}
+        city={city}
+        onCity={setCity}
+        onBack={() => setScreen('mail')}
+        sim={sim}
+        onSim={(p) => {
+          setSim(p)
+          if (p) setScreen('mail')
+        }}
+        onToast={showToast}
+      />
+    ) : null
 
   if (screen === 'performance') {
     return (
@@ -3303,6 +3300,7 @@ export default function App() {
         />
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      {settingsModal}
       {jump && (
         <FolderJump
           mode={jump}

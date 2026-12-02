@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Account, Colour, Density, PaneLayout, Signature } from '../types'
 import { COLOURS } from '../data/colours'
@@ -6,7 +6,6 @@ import type { Template } from '../data/templates'
 import { mergeColours } from '../settings'
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeFont'
 import type { ComposeFont } from '../composeFont'
-import { BrandLogo } from './BrandLogo'
 import { Icon } from './Icon'
 
 import { RealUsers } from './RealUsers'
@@ -194,6 +193,18 @@ export function SettingsPage(p: Props) {
   const [editing, setEditing] = useState<Template | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const isAdmin = p.role === 'admin'
+  const dialog = useRef<HTMLDivElement>(null)
+  /** Closing fades the window out first (about 180 ms), unless the person asked for less motion. */
+  const [leaving, setLeaving] = useState(false)
+  const close = () => {
+    if (leaving) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return p.onBack()
+    setLeaving(true)
+    window.setTimeout(p.onBack, 180)
+  }
+  useEffect(() => {
+    dialog.current?.focus()
+  }, [])
   const categories = Array.from(new Set(p.templates.map((t) => t.category)))
   const colourLabels = mergeColours(p.colourNames)
 
@@ -201,15 +212,27 @@ export function SettingsPage(p: Props) {
   const newTemplate = (): Template => ({ id: `custom-${Date.now()}`, category: categories[0] ?? 'General', scope: 'personal', name: '', subject: '', body: '' })
 
   return (
-    <main className="perf settings">
-      <header className="perf-head">
-        <button type="button" className="icon-btn" style={{ display: 'inline-grid' }} onClick={p.onBack} aria-label="Back to mail">
-          <Icon name="back" />
+    <div className={`modal-backdrop settings-backdrop${leaving ? ' leaving' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div
+      ref={dialog}
+      className="modal settings settings-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="set-title"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <div className="modal-head set-head">
+        <h2 id="set-title">Settings</h2>
+        <button type="button" className="icon-btn" style={{ display: 'inline-grid' }} onClick={close} aria-label="Close settings">
+          <Icon name="close" />
         </button>
-        <BrandLogo />
-        <span className="head-divider" aria-hidden="true" />
-        <h1>Settings</h1>
-      </header>
+      </div>
 
       <div className={`settings-body${section === 'users' ? ' wide' : ''}`}>
         <nav className="settings-nav" aria-label="Settings sections">
@@ -466,6 +489,7 @@ export function SettingsPage(p: Props) {
           )}
         </div>
       </div>
-    </main>
+    </div>
+    </div>
   )
 }
