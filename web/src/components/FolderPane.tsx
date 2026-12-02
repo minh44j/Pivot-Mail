@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
@@ -52,6 +52,20 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
   const [slot, setSlot] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [over, setOver] = useState<string | null>(null)
+  /** The folder that has just been given mail: it pulses once (the mail itself slides out of the list). */
+  const [got, setGot] = useState<string | null>(null)
+  // A cancelled drag (Esc) leaves no folder lit.
+  const overNow = over !== null
+  useEffect(() => {
+    if (!overNow) return
+    const clear = () => setOver(null)
+    document.addEventListener('dragend', clear, true)
+    document.addEventListener('keydown', clear, true)
+    return () => {
+      document.removeEventListener('dragend', clear, true)
+      document.removeEventListener('keydown', clear, true)
+    }
+  }, [overNow])
   // Mailboxes in the person's own order: drag one by its name (Minhaj 2026-11-22). `accSlot` is the mailbox it would land before.
   const [accDrag, setAccDrag] = useState<string | null>(null)
   const [accSlot, setAccSlot] = useState<string | null>(null)
@@ -87,7 +101,11 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
       e.preventDefault()
       setOver(null)
       const ids = e.dataTransfer.getData('application/x-pivot-msg').split(',').filter(Boolean)
-      if (ids.length > 0) onDropMessage(ids, target)
+      if (ids.length > 0) {
+        onDropMessage(ids, target)
+        setGot(key)
+        window.setTimeout(() => setGot((g) => (g === key ? null : g)), 700)
+      }
     },
   })
 
@@ -156,7 +174,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                   const on = isActive(a.id, 'folder', f.id)
                   return (
                     <li key={f.id}>
-                      <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/${f.id}` ? ' drop' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'folder', id: f.id })} {...dropProps(`${a.id}/${f.id}`, { accountId: a.id, kind: 'folder', id: f.id })}>
+                      <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/${f.id}` ? ' drop' : ''}${got === `${a.id}/${f.id}` ? ' received' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'folder', id: f.id })} {...dropProps(`${a.id}/${f.id}`, { accountId: a.id, kind: 'folder', id: f.id })}>
                         <Icon name={f.icon} size={15} tone={f.tone} />
                         <span className="grow">{f.label}</span>
                         {count > 0 && <span className="count">{count}</span>}
@@ -201,7 +219,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                         setMenu({ x: e.clientX, y: e.clientY, accountId: a.id, name: l })
                       }}
                     >
-                      <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/label:${l}` ? ' drop' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'label', id: l })} {...dropProps(`${a.id}/label:${l}`, { accountId: a.id, kind: 'label', id: l })}>
+                      <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/label:${l}` ? ' drop' : ''}${got === `${a.id}/label:${l}` ? ' received' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'label', id: l })} {...dropProps(`${a.id}/label:${l}`, { accountId: a.id, kind: 'label', id: l })}>
                         <Icon name="folder" size={15} tone="blue" />
                         <span className="grow">{l}</span>
                         {count > 0 && <span className="count">{count}</span>}

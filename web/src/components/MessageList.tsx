@@ -79,6 +79,24 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
+  /** Mail being dragged right now: the rows dim and shrink a little, and a small card follows the pointer. */
+  const [dragging, setDragging] = useState<Set<string>>(() => new Set())
+  // However a drag ends (dropped anywhere, cancelled with Esc, the row gone from the list), the dimming is taken off.
+  const draggingNow = dragging.size > 0
+  useEffect(() => {
+    if (!draggingNow) return
+    const end = () => setDragging(new Set())
+    document.addEventListener('dragend', end, true)
+    document.addEventListener('drop', end, true)
+    document.addEventListener('keydown', end, true)
+    document.addEventListener('pointerup', end, true)
+    return () => {
+      document.removeEventListener('dragend', end, true)
+      document.removeEventListener('drop', end, true)
+      document.removeEventListener('keydown', end, true)
+      document.removeEventListener('pointerup', end, true)
+    }
+  }, [draggingNow])
   const [height, setHeight] = useState(600)
   const [nowMs] = useState(() => new Date().getTime())
   const rowH = density === 'compact' ? 52 : 72
@@ -241,7 +259,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
         role={ghost ? undefined : 'listitem'}
         aria-hidden={ghost ? true : undefined}
         aria-current={sel ? 'true' : undefined}
-        className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.flagged ? ' flagged' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}${ghost ? ' ghost-out' : fresh.has(it.key) ? ' row-new' : ''}`}
+        className={`row${sel ? ' sel' : ''}${isPicked ? ' picked' : ''}${unread ? ' unread' : ''}${msg.flagged ? ' flagged' : ''}${msg.colour ? ` tint-${msg.colour}` : ''}${dragging.has(msg.id) ? ' dragging' : ''}${ghost ? ' ghost-out' : fresh.has(it.key) ? ' row-new' : ''}`}
         style={slot(y, rowH)}
         onClick={(e) => onRowClick(msg.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
         onPointerEnter={(e) => {
@@ -253,10 +271,20 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
         onDoubleClick={() => onOpen(msg.id)}
         draggable
         onDragStart={(e) => {
-          e.dataTransfer.setData('application/x-pivot-msg', isPicked && picked.length > 1 ? picked.join(',') : msg.id)
+          const ids = isPicked && picked.length > 1 ? picked : [msg.id]
+          e.dataTransfer.setData('application/x-pivot-msg', ids.join(','))
           e.dataTransfer.setData('text/plain', msg.subject)
           e.dataTransfer.effectAllowed = 'move'
+          // A small card under the pointer, not a faded copy of the whole row.
+          const card = document.createElement('div')
+          card.className = 'drag-card'
+          card.textContent = ids.length > 1 ? `${ids.length} messages` : msg.subject || '(no subject)'
+          document.body.appendChild(card)
+          e.dataTransfer.setDragImage(card, 16, 16)
+          window.setTimeout(() => card.remove(), 0)
+          setDragging(new Set(ids))
         }}
+        onDragEnd={() => setDragging(new Set())}
         onContextMenu={(e) => {
           e.preventDefault()
           onContext(msg.id, e.clientX, e.clientY)

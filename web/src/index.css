@@ -6118,3 +6118,48 @@ button.ref-chip:hover { background: #cdeee1; }
   .settings-content > section { animation: none; }
   .settings-nav button, .switch, .switch span { transition: none; }
 }
+
+/* ---- M1: changing the theme, list density or pane layout glides instead of snapping (Minhaj 2026-12-02) ---- */
+html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
+  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease, fill 300ms ease, stroke 300ms ease, box-shadow 300ms ease !important;
+}
+.workspace[data-shift='density'] .row,
+.workspace[data-shift='density'] .kid { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.workspace[data-shift='density'] .row .sav { transition: width 280ms, height 280ms, font-size 280ms; }
+.workspace[data-shift='density'] .row .row-main { animation: empty-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes layout-in { from { opacity: 0.35; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.workspace[data-shift='layout'] > .list,
+.workspace[data-shift='layout'] > .reader { animation: layout-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after { transition: none !important; }
+  .workspace[data-shift] .row, .workspace[data-shift] .kid, .workspace[data-shift] .row .sav, .workspace[data-shift] .row .row-main, .workspace[data-shift] > .list, .workspace[data-shift] > .reader { transition: none; animation: none; }
+}
+
+/* ---- M3: dragging mail to a folder (Minhaj 2026-12-02) ---- */
+.drag-card {
+  position: fixed;
+  top: -200px;
+  left: -200px;
+  max-width: 260px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: #fff;
+  font: 600 13px/1.3 var(--font-ui, system-ui, sans-serif);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.dragging { opacity: 0.4; transition: opacity 160ms ease; }
+.folder { transition: background-color 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.folder.drop { transform: scale(1.03); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-fill) 35%, transparent); }
+.folder.received { animation: folder-got 620ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes folder-got {
+  0% { background-color: color-mix(in srgb, var(--accent-fill) 35%, transparent); transform: scale(1.04); }
+  100% { background-color: transparent; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder.drop { transform: none; }
+  .folder.received, .row.dragging { animation: none; transition: none; }
+}

@@ -255,11 +255,35 @@ export default function App() {
   useEffect(() => {
     desktop()?.setTheme?.(theme)
   }, [theme])
+  const themeSeen = useRef(theme)
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    const root = document.documentElement
+    if (themeSeen.current !== theme) {
+      // The colours glide for a moment instead of snapping (see .theme-fade in index.css).
+      themeSeen.current = theme
+      root.classList.add('theme-fade')
+      window.setTimeout(() => root.classList.remove('theme-fade'), 450)
+    }
+    root.dataset.theme = theme
   }, [theme])
   const [pane, setPane] = usePersisted<PaneLayout>('pm.pane', 'right', (v) => ['right', 'bottom', 'off'].includes(v))
   const [density, setDensity] = usePersisted<Density>('pm.density', 'comfortable', (v) => v === 'comfortable' || v === 'compact')
+  /** 'density' or 'layout' for a moment after the person changes it: the list then glides to its new size / the panes fade into place. Marked in the same render as the change. */
+  const [shifting, setShifting] = useState<'density' | 'layout' | null>(null)
+  const shiftTimer = useRef(0)
+  const shift = (what: 'density' | 'layout') => {
+    setShifting(what)
+    window.clearTimeout(shiftTimer.current)
+    shiftTimer.current = window.setTimeout(() => setShifting(null), 420)
+  }
+  const changeDensity = (d: Density) => {
+    shift('density')
+    setDensity(d)
+  }
+  const changePane = (l: PaneLayout) => {
+    shift('layout')
+    setPane(l)
+  }
   // The font new mail is written and sent in: Calibri 11 unless the person chose another (Minhaj 2026-12-01).
   const [fontFamily, setFontFamily] = usePersisted<string>('pm.font', DEFAULT_FONT, isFont)
   const [fontSize, setFontSize] = usePersisted<string>('pm.fontSize', DEFAULT_SIZE, isSize)
@@ -2918,9 +2942,9 @@ export default function App() {
         threaded={threaded}
         onThreaded={setThreaded}
         pane={pane}
-        onPane={setPane}
+        onPane={changePane}
         density={density}
-        onDensity={setDensity}
+        onDensity={changeDensity}
         logos={logos}
         onLogos={setLogos}
         font={{ family: fontFamily, size: fontSize }}
@@ -3017,8 +3041,8 @@ export default function App() {
         notifications={notif}
         onNew={() => openCompose()}
         onThreaded={setThreaded}
-        onPane={setPane}
-        onDensity={setDensity}
+        onPane={changePane}
+        onDensity={changeDensity}
         onEnableNotifications={() => void platform.requestNotifications().then(setNotif)}
         refOpen={refOpen}
         onRef={(anchor) => {
@@ -3058,7 +3082,7 @@ export default function App() {
       {(!online || sim === 'syncfail' || sim === 'ratelimit') && (
         <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
       )}
-      <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined}>
+      <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined} data-shift={shifting ?? undefined}>
         <FolderPane
           accounts={accountList}
           onMoveAccount={moveAccount}
