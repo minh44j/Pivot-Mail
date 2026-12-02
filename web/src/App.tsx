@@ -43,7 +43,6 @@ import { FolderDialog } from './components/FolderDialog'
 import type { FolderDialogState } from './components/FolderDialog'
 import { platform } from './platform'
 import { matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSearchText } from './util'
-import { DetailsPanel } from './components/DetailsPanel'
 import { Welcome } from './components/Welcome'
 import { fetchWeather } from './weather'
 import type { Weather } from './weather'
@@ -305,7 +304,6 @@ export default function App() {
   const [seenLog, setSeenLog] = useState(0)
   const [city, setCity] = usePersisted<string>('pm.city', 'Riyadh', (v) => v.length <= 60)
   const [weather, setWeather] = useState<Weather | null>(null)
-  const [detailsOpen, setDetailsOpen] = usePersisted<boolean>('pm.details', true, (v) => v === 'true' || v === 'false')
   const [foldersOpen, setFoldersOpen] = usePersisted<boolean>('pm.folders', true, (v) => v === 'true' || v === 'false')
   /** True for a moment after the folder pane is shown or hidden: only then do the panes glide (dragging a divider must stay instant). */
   const [foldersMoving, setFoldersMoving] = useState(false)
@@ -3214,16 +3212,6 @@ export default function App() {
             onMore={(x, y) => selectedRow && setCtx({ id: selectedRow.msg.id, x, y })}
             onPrint={() => selectedRow && printThread(selectedRow.msg)}
             onPopout={() => selectedRow && popOut(selectedRow.msg)}
-            details={
-              <DetailsPanel
-                open={detailsOpen}
-                onToggle={() => setDetailsOpen(!detailsOpen)}
-                thread={thread}
-                cases={realMode ? (casesDb ?? []) : undefined}
-                facts={osFacts}
-                onOpenCase={(ref) => goTo({ accountId: (realMode ? accountList.find((x) => x.company === (ref.startsWith('PT') ? 'tmc' : 'scl'))?.id : undefined) ?? accountId, kind: 'case', id: ref })}
-              />
-            }
             flagged={Boolean(selectedRow?.msg.flagged)}
             unread={Boolean(selectedRow?.unread)}
           />

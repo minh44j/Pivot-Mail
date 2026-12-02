@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Attachment, Message } from '../types'
 import { formatFullDate } from '../util'
 import { SenderAvatar } from './SenderAvatar'
@@ -6,6 +6,8 @@ import { AttachmentBar } from './AttachmentBar'
 import { Icon } from './Icon'
 import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
+import { platform } from '../platform'
+import { cleanZoom, stepZoom, DEFAULT_ZOOM } from '../readerZoom'
 
 interface Props {
   messages: Message[]
@@ -30,16 +32,41 @@ interface Props {
   placeholder?: React.ReactNode
   onPrint?: () => void
   onPopout?: () => void
-  /** Side panel (details of the case), shown next to the conversation */
-  details?: React.ReactNode
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, details }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout }: Props) {
   const lastId = messages[messages.length - 1]?.id ?? ''
   // Reset expansion when the conversation changes, derived during render (no effect).
   const [state, setState] = useState<{ key: string; open: Set<string> }>({ key: lastId, open: new Set([lastId]) })
   if (state.key !== lastId) setState({ key: lastId, open: new Set([lastId]) })
   const open = state.open
+  // Zoom of the whole pane (text, header and mail), remembered on this computer. Buttons, and pinch / Ctrl or Cmd + scroll over the mail.
+  const [zoom, setZoomState] = useState<number>(() => cleanZoom(platform.storage.get('pm.readerZoom')))
+  const setZoom = (z: number) => {
+    setZoomState(z)
+    platform.storage.set('pm.readerZoom', String(z))
+  }
+  const scrollBox = useRef<HTMLDivElement>(null)
+  const zoomRef = useRef(zoom)
+  useEffect(() => {
+    zoomRef.current = zoom
+  }, [zoom])
+  useEffect(() => {
+    const el = scrollBox.current
+    if (!el) return
+    let last = 0
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault() // not the page's own zoom
+      const now = Date.now()
+      if (now - last < 90) return
+      last = now
+      const next = stepZoom(zoomRef.current, e.deltaY < 0 ? 1 : -1)
+      if (next !== zoomRef.current) setZoom(next)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  })
   const setOpen = (fn: (prev: Set<string>) => Set<string>) => setState((s) => ({ ...s, open: fn(s.open) }))
 
   if (messages.length === 0) {
@@ -81,6 +108,17 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               <Icon name="draft" size={16} /> Continue editing
             </button>
           )}
+          <span className="ra-zoom" role="group" aria-label="Zoom the message">
+            <button type="button" onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= 70} aria-label="Zoom out" title="Zoom out">
+              −
+            </button>
+            <button type="button" className="ra-zoom-now" onClick={() => setZoom(DEFAULT_ZOOM)} aria-label={`Zoom ${zoom} percent. Reset to ${DEFAULT_ZOOM}`} title="Reset zoom">
+              {zoom}%
+            </button>
+            <button type="button" onClick={() => setZoom(stepZoom(zoom, 1))} disabled={zoom >= 200} aria-label="Zoom in" title="Zoom in">
+              +
+            </button>
+          </span>
           {onPopout && (
             <button type="button" className="ra-icon" onClick={onPopout} aria-label="Open in a new window">
               <Icon name="popout" size={18} />
@@ -129,7 +167,8 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
         </div>
       )}
       <div className="reader-body">
-      <div className="reader-scroll" tabIndex={-1}>
+      <div className="reader-scroll" tabIndex={-1} ref={scrollBox}>
+      <div className="reader-zoom" style={{ zoom: zoom / 100 }}>
         {messages.map((m) => {
           const expanded = open.has(m.id)
           return (
@@ -147,18 +186,27 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   })
                 }
               >
-                <SenderAvatar email={m.from.email} name={m.from.name} size={48} />
-                <span className="grow msg-who">
-                  <span className="msg-line">
+                <SenderAvatar email={m.from.email} name={m.from.name} size={expanded ? 44 : 32} />
+                {expanded ? (
+                  <span className="grow msg-who">
+                    <span className="msg-line">
+                      <strong>{m.from.name}</strong>
+                      <small className="msg-date">{formatFullDate(m.date)}</small>
+                    </span>
+                    <small className="msg-mail">&lt;{m.from.email}&gt;</small>
+                    <small className="msg-to">
+                      To: {m.to.map((t) => t.email).join(', ')}
+                      {m.cc && m.cc.length > 0 && <> · Cc: {m.cc.map((t) => t.email).join(', ')}</>}
+                    </small>
+                  </span>
+                ) : (
+                  /* Folded: one slim line, like a list row: who, the start of what they wrote, when. */
+                  <span className="grow msg-who msg-folded">
                     <strong>{m.from.name}</strong>
+                    <span className="msg-snip">{m.body.replace(/\s+/g, ' ').slice(0, 140)}</span>
                     <small className="msg-date">{formatFullDate(m.date)}</small>
                   </span>
-                  <small className="msg-mail">&lt;{m.from.email}&gt;</small>
-                  <small className="msg-to">
-                    To: {m.to.map((t) => t.email).join(', ')}
-                    {m.cc && m.cc.length > 0 && <> · Cc: {m.cc.map((t) => t.email).join(', ')}</>}
-                  </small>
-                </span>
+                )}
                 {(m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
                 <span className="msg-chev" aria-hidden="true">
                   <Icon name="chevron" size={14} />
@@ -199,7 +247,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           )
         })}
       </div>
-      {details}
+      </div>
       </div>
     </section>
   )
