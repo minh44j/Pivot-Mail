@@ -5,6 +5,7 @@ import type { Mode, Scope } from '../data/refdata'
 import { platform } from '../platform'
 import type { NewCase, OsPick } from '../cases'
 import { initials } from '../util'
+import { listKeys } from '../listKeys'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 
@@ -426,6 +427,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
                     setClientOpen(true)
                   }}
                   onFocus={() => setClientOpen(true)}
+                  onKeyDown={listKeys}
                   onBlur={() => window.setTimeout(() => setClientOpen(false), 160)}
                   placeholder="Start typing a company…"
                   aria-label="Client"
@@ -514,6 +516,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
                                 setPortFocus(w)
                               }}
                               onFocus={() => setPortFocus(w)}
+                              onKeyDown={listKeys}
                               onBlur={() => window.setTimeout(() => setPortFocus((f) => (f === w ? null : f)), 160)}
                               placeholder={w === 'from' ? 'From' : 'To'}
                               aria-label={w === 'from' ? 'From' : 'To'}
