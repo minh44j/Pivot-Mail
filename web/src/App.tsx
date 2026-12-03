@@ -71,6 +71,7 @@ import { Composer } from './components/Composer'
 import { Icon } from './components/Icon'
 import { refGeneratorOn } from './features'
 import { fixMojibake, fixMojibakeHtml } from './mojibake'
+import { reconcileSel } from './selReconcile'
 import { fixArabicGarbled, fixArabicGarbledHtml, looksArabicGarbled } from './arabicFix'
 import { warmMailView } from './components/MessageBody'
 import { ContextMenu } from './components/ContextMenu'
@@ -778,7 +779,7 @@ export default function App() {
     }
     realAccountsRef.current = list
     setRealAccounts(list)
-    setSel((s) => (list.some((a) => a.id === s.accountId) ? s : list[0] ? { accountId: list[0].id, kind: 'folder', id: 'inbox' } : s))
+    setSel((s) => reconcileSel(s, list))
     for (const a of list) {
       void checkMailbox(a)
       void ensureLabels(a.id).catch(() => undefined)
