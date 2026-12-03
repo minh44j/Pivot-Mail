@@ -475,13 +475,13 @@ small {
     display: flex;
   }
   .workspace {
-    grid-template-columns: var(--folders-w, 240px) var(--list-w, 400px) minmax(0, 1fr);
+    grid-template-columns: var(--folders-w, 248px) var(--list-w, 400px) minmax(0, 1fr);
   }
   .workspace[data-pane='off'] {
-    grid-template-columns: var(--folders-w, 240px) minmax(0, 1fr);
+    grid-template-columns: var(--folders-w, 248px) minmax(0, 1fr);
   }
   .workspace[data-pane='bottom'] {
-    grid-template-columns: var(--folders-w, 240px) minmax(0, 1fr);
+    grid-template-columns: var(--folders-w, 248px) minmax(0, 1fr);
     grid-template-rows: minmax(120px, var(--list-h, 1fr)) minmax(0, 1fr);
   }
   .workspace[data-pane='bottom'] > .folders {
@@ -4569,7 +4569,7 @@ a.btn.google.real:hover {
 .hist-dot.error { background: #e5484d; }
 
 @media (min-width: 900px) {
-  .topbar { grid-template-columns: var(--folders-w, 240px) minmax(0, 1fr); gap: 4px 0; padding: 8px 0 8px; }
+  .topbar { grid-template-columns: var(--folders-w, 248px) minmax(0, 1fr); gap: 4px 0; padding: 8px 0 8px; }
   .tp-brand { grid-area: 1 / 1; padding: 0 var(--gutter); height: 40px; }
   .tp-main { grid-area: 1 / 2; display: flex; align-items: center; gap: 12px; padding: 0 var(--gutter) 0 8px; }
   .tp-right { grid-area: auto; margin-left: auto; }
@@ -4821,7 +4821,7 @@ a.btn.google.real:hover {
 .workspace[data-view='welcome'] > .welcome-main { display: flex; }
 .workspace[data-view='welcome'] > .folders { display: none; }
 @media (min-width: 900px) {
-  .workspace[data-view='welcome'] { grid-template-columns: var(--folders-w, 240px) minmax(0, 1fr); }
+  .workspace[data-view='welcome'] { grid-template-columns: var(--folders-w, 248px) minmax(0, 1fr); }
   .workspace[data-view='welcome'] > .folders { display: flex; }
   .workspace[data-view='welcome'][data-folders='off'] { grid-template-columns: minmax(0, 1fr); }
   .workspace[data-view='welcome'][data-folders='off'] > .folders { display: none; }
@@ -4959,10 +4959,10 @@ a.btn.google.real:hover {
     outline: none;
   }
   .splitter[data-kind='folders'], .splitter[data-kind='list'] { top: 0; bottom: 0; width: 10px; cursor: col-resize; }
-  .splitter[data-kind='folders'] { left: calc(var(--folders-w, 240px) - 5px); }
-  .splitter[data-kind='list'] { left: calc(var(--folders-w, 240px) + var(--list-w, 400px) - 5px); }
+  .splitter[data-kind='folders'] { left: calc(var(--folders-w, 248px) - 5px); }
+  .splitter[data-kind='list'] { left: calc(var(--folders-w, 248px) + var(--list-w, 400px) - 5px); }
   .workspace[data-folders='off'] .splitter[data-kind='list'] { left: calc(var(--list-w, 400px) - 5px); }
-  .splitter[data-kind='height'] { left: var(--folders-w, 240px); right: 0; height: 10px; top: calc(var(--list-h, 50%) - 5px); cursor: row-resize; }
+  .splitter[data-kind='height'] { left: var(--folders-w, 248px); right: 0; height: 10px; top: calc(var(--list-h, 50%) - 5px); cursor: row-resize; }
   .workspace[data-folders='off'] .splitter[data-kind='height'] { left: 0; }
   .splitter::before { content: ''; position: absolute; background: var(--accent); opacity: 0; transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
   .splitter[data-kind='folders']::before, .splitter[data-kind='list']::before { top: 0; bottom: 0; left: 4px; width: 2px; }
@@ -5601,7 +5601,7 @@ a.btn.google.real:hover {
 .tp-brand { gap: 6px; }
 .tp-main .newsplit { flex: none; }
 @media (min-width: 900px) {
-  .topbar { grid-template-columns: var(--folders-w, 240px) minmax(0, 1fr); gap: 0; padding: 6px 0; background: var(--ob); }
+  .topbar { grid-template-columns: var(--folders-w, 248px) minmax(0, 1fr); gap: 0; padding: 6px 0; background: var(--ob); }
   .tp-brand { grid-area: 1 / 1; height: 40px; padding: 0 12px 0 10px; }
   .tp-main { grid-area: 1 / 2; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 8px; min-height: 40px; }
   .tp-main .newsplit { height: 32px; }
@@ -6205,3 +6205,59 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 
 /* Menus are plain solid surfaces: a live blur over the mail behind them (often a heavy HTML mail) made the right-click menu slow to draw. */
 .popover, .ctx, .suggest, .recip-pop { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface); }
+
+/* ======================================================================================================================
+   SIDEBAR, DESIGN E (Minhaj 2026-12-03: "go with design E"): relaxed rows, a coloured tile per mailbox with its unread number on the
+   corner, soft icon squares, the picked line a raised white card, only the mailbox you are in open. One block, overriding what is above.
+   ====================================================================================================================== */
+.folders { padding: 14px 12px 0; background: var(--sidebar); }
+.side-cap { margin: 14px 0 6px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--label-2); opacity: 0.85; }
+.side-cap:first-child { margin-top: 0; }
+.folder {
+  position: relative;
+  min-height: 36px;
+  padding: 0 10px;
+  gap: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 899px) { .folder { min-height: 44px; } }
+.folder:hover:not(:disabled):not(.active) { background: color-mix(in srgb, var(--label) 6%, transparent); }
+.folder.active { background: var(--surface); color: var(--label); font-weight: 650; box-shadow: 0 1px 2px rgba(20, 30, 50, 0.08), 0 3px 10px rgba(20, 30, 50, 0.06); }
+.folder.active::before { content: ''; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+:root[data-theme='dark'] .folder.active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.25); }
+.folder.all-inboxes { width: 100%; margin: 0; padding: 0 10px; font-weight: 500; }
+.folder.all-inboxes:first-child, .folder.all-inboxes + .mailbox { margin-top: 0; }
+.folder.all-inboxes.active { font-weight: 650; }
+.folder .count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fic { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--label-2) 12%, transparent); }
+.fic[data-tone='blue'] { background: color-mix(in srgb, var(--ic-blue) 13%, transparent); }
+.fic[data-tone='green'] { background: color-mix(in srgb, var(--ic-green) 13%, transparent); }
+.fic[data-tone='purple'] { background: color-mix(in srgb, var(--ic-purple) 13%, transparent); }
+.fic[data-tone='red'] { background: color-mix(in srgb, var(--ic-red) 13%, transparent); }
+.fic[data-tone='orange'] { background: color-mix(in srgb, var(--ic-orange) 14%, transparent); }
+.fic[data-tone='teal'] { background: color-mix(in srgb, var(--ic-teal) 13%, transparent); }
+.fic[data-tone='gray'] { background: color-mix(in srgb, var(--ic-gray) 13%, transparent); }
+.mailbox + .mailbox { margin-top: 4px; }
+.mailbox-head { min-height: 52px; padding: 8px 10px; gap: 11px; border-radius: 12px; }
+.mailbox-head:hover { background: color-mix(in srgb, var(--label) 6%, transparent); }
+.mailbox-head strong { font-size: 13.5px; font-weight: 650; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mailbox-head small { font-size: 11.5px; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mailbox-head .grow { min-width: 0; }
+.mailbox-head .reconnect { color: var(--ink-orange, #a85000); font-weight: 600; }
+.mtile { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 700; }
+.mdot { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--ic-green); border: 2px solid var(--sidebar); }
+.mdot.warn { background: var(--ic-orange); }
+.mbadge { position: absolute; right: -8px; top: -8px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border: 2px solid var(--sidebar); border-radius: 10px; background: var(--accent-fill); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.mailbox-head .chev { margin-left: auto; width: 15px; color: var(--label-2); }
+.acc-more { right: 32px; }
+.fold-collapse > .folder-list { margin-left: 15px; padding: 0 0 0 12px; border-left: 1.5px solid var(--separator); }
+.fold-collapse .folder-list > li:first-child { margin-top: 2px; }
+.fold-collapse .folder-list > li:last-child { margin-bottom: 8px; }
+.fold-collapse .folder { padding: 0 10px; }
+.fold-collapse .folder.active::before { left: -13.5px; }
+.folder.add { color: var(--label-2); }
+.add-account { position: sticky; bottom: 0; z-index: 2; width: 100%; margin: auto 0 0; padding: 0 10px 8px; background: var(--sidebar); box-shadow: 0 -8px 8px -6px var(--sidebar), 0 -1px 0 var(--separator); border-radius: 0; min-height: 56px; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .folder { transition: none; } }

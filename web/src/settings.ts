@@ -14,9 +14,11 @@ export interface SettingsValue {
   font: ComposeFont
   /** Company logos as sender avatars (Settings → General) */
   logos: boolean
+  /** Keep every mailbox open in the sidebar (Settings → General); off = only the one you are in */
+  keepOpen: boolean
 }
 
-export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE }, logos: true })
+export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE }, logos: true, keepOpen: false })
 
 export function useSettings(): SettingsValue {
   return useContext(SettingsContext)

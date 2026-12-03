@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
+import { useSettings } from '../settings'
 import type { IconName, Tone } from './Icon'
 
 export type FolderSel = { accountId: string; kind: 'folder'; id: FolderId } | { accountId: string; kind: 'label'; id: string } | { accountId: string; kind: 'case'; id: string } | { accountId: string; kind: 'all'; id: AllFolder }
@@ -22,6 +23,23 @@ const FOLDERS: { id: FolderId; label: string; icon: IconName; tone: Tone }[] = [
   { id: 'snoozed', label: 'Snoozed', icon: 'clock', tone: 'orange' },
   { id: 'scheduled', label: 'Scheduled', icon: 'clock', tone: 'blue' },
 ]
+
+/** A folder's icon in a small soft square of its own colour. */
+function FolderIcon({ name, tone }: { name: IconName; tone: Tone }) {
+  return (
+    <span className="fic" data-tone={tone}>
+      <Icon name={name} size={15} tone={tone} />
+    </span>
+  )
+}
+
+const initialsOf = (name: string): string => {
+  const w = name.trim().split(/\s+/).filter(Boolean)
+  return ((w[0]?.[0] ?? '?') + (w.length > 1 ? (w[w.length - 1]?.[0] ?? '') : (w[0]?.[1] ?? ''))).toUpperCase()
+}
+/** The mailbox's tile colour: Travel gold, Shipping navy, a shared mailbox its own brown, one to reconnect slate. */
+const tileOf = (a: Account): string =>
+  a.status === 'needs_reconnect' ? 'linear-gradient(135deg,#4a5a76,#3b4a63)' : a.shared ? 'linear-gradient(135deg,#8a6a26,#6b4f16)' : a.company === 'tmc' ? 'linear-gradient(135deg,#d4b06a,#b88a2e)' : 'linear-gradient(135deg,#2c5287,#1e3a5f)'
 
 interface Props {
   accounts: Account[]
@@ -50,7 +68,17 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
   const [menu, setMenu] = useState<{ x: number; y: number; accountId: string; name: string } | null>(null)
   const [drag, setDrag] = useState<{ accountId: string; name: string } | null>(null)
   const [slot, setSlot] = useState<string | null>(null)
+  const { keepOpen } = useSettings()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  // Only the mailbox you are in is open (unless "Keep every mailbox open" is on): it follows what is picked, and a click on another
+  // mailbox opens that one and folds the first away.
+  const [openAcc, setOpenAcc] = useState<string | null>(selection.accountId)
+  const seenAcc = useRef(selection.accountId)
+  useEffect(() => {
+    if (seenAcc.current === selection.accountId) return
+    seenAcc.current = selection.accountId
+    setOpenAcc(selection.accountId)
+  }, [selection.accountId])
   const [over, setOver] = useState<string | null>(null)
   /** The folder that has just been given mail: it pulses once (the mail itself slides out of the list). */
   const [got, setGot] = useState<string | null>(null)
@@ -120,20 +148,23 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
 
   return (
     <nav className="folders" aria-label="Mail folders">
+      {accounts.length > 1 && <div className="side-cap">All mailboxes</div>}
       {accounts.length > 1 &&
         ALL_VIEWS.map((v) => {
           const on = selection.kind === 'all' && selection.id === v.id
           const count = v.id === 'inbox' ? allUnread : v.id === 'drafts' ? accounts.reduce((n, x) => n + drafts(x.id), 0) : 0
           return (
             <button key={v.id} type="button" className={`folder all-inboxes${on ? ' active' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: selection.accountId, kind: 'all', id: v.id })}>
-              <Icon name={v.icon} size={15} tone={v.tone} />
+              <FolderIcon name={v.icon} tone={v.tone} />
               <span className="grow">{v.label}</span>
               {count > 0 && <span className="count">{count}</span>}
             </button>
           )
         })}
+      {accounts.length > 1 && <div className="side-cap">Mailboxes</div>}
       {accounts.map((a) => {
-        const open = !collapsed[a.id]
+        const open = keepOpen || accounts.length === 1 ? !collapsed[a.id] : openAcc === a.id
+        const inboxUnread = unread(a.id, 'inbox')
         return (
           <section key={a.id} className={`mailbox${accDrag === a.id ? ' dragging' : ''}${accSlot === a.id && accDrag !== a.id ? ' acc-slot' : ''}`} aria-label={a.name} {...accDrop(a.id)}>
             <div
@@ -150,13 +181,24 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                 setAccSlot(null)
               }}
             >
-            <button type="button" className="mailbox-head" aria-expanded={open} onClick={() => setCollapsed((c) => ({ ...c, [a.id]: open }))}>
-              <span className={`chev${open ? ' open' : ''}`}>
-                <Icon name="chevron" size={12} />
+            <button
+              type="button"
+              className="mailbox-head"
+              title={a.shared ? `${a.email} (shared mailbox)` : undefined}
+              aria-expanded={open}
+              onClick={() => (keepOpen || accounts.length === 1 ? setCollapsed((c) => ({ ...c, [a.id]: open })) : setOpenAcc(open ? null : a.id))}
+            >
+              <span className="mtile" style={{ background: tileOf(a) }} aria-hidden="true">
+                {initialsOf(a.name)}
+                <span className={`mdot${a.status === 'needs_reconnect' ? ' warn' : ''}`} />
+                {inboxUnread > 0 && <span className="mbadge">{inboxUnread > 99 ? '99+' : inboxUnread}</span>}
               </span>
               <span className="grow">
                 <strong>{a.name}</strong>
                 <small>{a.status === 'needs_reconnect' ? <span className="reconnect">Reconnect needed · {a.email}</span> : a.email}</small>
+              </span>
+              <span className={`chev${open ? ' open' : ''}`}>
+                <Icon name="chevron" size={14} />
               </span>
             </button>
             <button type="button" className="folder-more acc-more" aria-label={`Account options: ${a.name}`} aria-haspopup="menu" onClick={(e) => {
@@ -175,7 +217,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                   return (
                     <li key={f.id}>
                       <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/${f.id}` ? ' drop' : ''}${got === `${a.id}/${f.id}` ? ' received' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'folder', id: f.id })} {...dropProps(`${a.id}/${f.id}`, { accountId: a.id, kind: 'folder', id: f.id })}>
-                        <Icon name={f.icon} size={15} tone={f.tone} />
+                        <FolderIcon name={f.icon} tone={f.tone} />
                         <span className="grow">{f.label}</span>
                         {count > 0 && <span className="count">{count}</span>}
                       </button>
@@ -220,7 +262,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                       }}
                     >
                       <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/label:${l}` ? ' drop' : ''}${got === `${a.id}/label:${l}` ? ' received' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'label', id: l })} {...dropProps(`${a.id}/label:${l}`, { accountId: a.id, kind: 'label', id: l })}>
-                        <Icon name="folder" size={15} tone="blue" />
+                        <FolderIcon name="folder" tone="orange" />
                         <span className="grow">{l}</span>
                         {count > 0 && <span className="count">{count}</span>}
                       </button>
@@ -252,7 +294,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
                 )}
                 <li>
                   <button type="button" className="folder add" onClick={() => onFolderAction(a.id, 'new')}>
-                    <Icon name="plus" size={15} tone="green" />
+                    <FolderIcon name="plus" tone="green" />
                     <span className="grow">New folder</span>
                   </button>
                 </li>
@@ -262,28 +304,8 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
         )
       })}
       {accDrag && <div className={`acc-slot-end${accSlot === '\u0000end' ? ' acc-slot' : ''}`} {...accDrop(null)} />}
-      <section className="workspace-group" aria-label="Business Workspace">
-        <button type="button" className="fold-head wide" aria-expanded={!collapsed['biz']} onClick={() => setCollapsed((c) => ({ ...c, biz: !c.biz }))}>
-          <Icon name="chevron" size={12} />
-          Business Workspace
-        </button>
-        <div className={`fold-collapse${collapsed['biz'] ? '' : ' open'}`} aria-hidden={collapsed['biz'] || undefined} inert={collapsed['biz'] || undefined}>
-          <ul className="folder-list">
-            {accounts
-              .filter((x) => x.shared)
-              .map((x) => (
-                <li key={x.id}>
-                  <button type="button" className="folder" onClick={() => onSelect({ accountId: x.id, kind: 'folder', id: 'inbox' })}>
-                    <Icon name="users" size={15} tone="blue" />
-                    <span className="grow">{x.name}</span>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </div>
-      </section>
       <button type="button" className="folder add add-account" onClick={onAddAccount}>
-        <Icon name="plus" size={15} tone="green" />
+        <FolderIcon name="plus" tone="green" />
         <span className="grow">Add account</span>
       </button>
       {accMenu && (

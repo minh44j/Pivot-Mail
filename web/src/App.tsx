@@ -297,6 +297,8 @@ export default function App() {
   const [fontSize, setFontSize] = usePersisted<string>('pm.fontSize', DEFAULT_SIZE, isSize)
   // Company logos as sender avatars, as in Spark (Minhaj 2026-12-02). On unless a person turns it off.
   const [logos, setLogos] = usePersisted<boolean>('pm.logos', true, (v) => v === 'true' || v === 'false')
+  // Sidebar: only the mailbox you are in is open, unless a person asks for every one to stay open (Minhaj 2026-12-03, design E).
+  const [keepOpen, setKeepOpen] = usePersisted<boolean>('pm.keepOpen', false, (v) => v === 'true' || v === 'false')
   const [view, setView] = useState<MobileView>('list')
   const [compose, setCompose] = useState<ComposeInit | null>(null)
   const [composeKey, setComposeKey] = useState(0)
@@ -1260,8 +1262,9 @@ export default function App() {
       colours: mergeColours(colourNames as Partial<Record<Colour, string>>),
       font: { family: fontFamily, size: fontSize },
       logos,
+      keepOpen,
     }),
-    [customTemplates, colourNames, fontFamily, fontSize, logos],
+    [customTemplates, colourNames, fontFamily, fontSize, logos, keepOpen],
   )
 
   /** Enter in the search box: Gmail's search runs at once (no waiting for the typing pause). */
@@ -2950,6 +2953,8 @@ export default function App() {
         density={density}
         onDensity={changeDensity}
         logos={logos}
+        keepOpen={keepOpen}
+        onKeepOpen={setKeepOpen}
         onLogos={setLogos}
         font={{ family: fontFamily, size: fontSize }}
         onFont={(f) => {
