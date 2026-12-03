@@ -24,22 +24,10 @@ const FOLDERS: { id: FolderId; label: string; icon: IconName; tone: Tone }[] = [
   { id: 'scheduled', label: 'Scheduled', icon: 'clock', tone: 'blue' },
 ]
 
-/** A folder's icon in a small soft square of its own colour. */
+/** A folder's icon: just the coloured glyph, no box. */
 function FolderIcon({ name, tone }: { name: IconName; tone: Tone }) {
-  return (
-    <span className="fic" data-tone={tone}>
-      <Icon name={name} size={15} tone={tone} />
-    </span>
-  )
+  return <Icon name={name} size={15} tone={tone} />
 }
-
-const initialsOf = (name: string): string => {
-  const w = name.trim().split(/\s+/).filter(Boolean)
-  return ((w[0]?.[0] ?? '?') + (w.length > 1 ? (w[w.length - 1]?.[0] ?? '') : (w[0]?.[1] ?? ''))).toUpperCase()
-}
-/** The mailbox's tile colour: Travel gold, Shipping navy, a shared mailbox its own brown, one to reconnect slate. */
-const tileOf = (a: Account): string =>
-  a.status === 'needs_reconnect' ? 'linear-gradient(135deg,#4a5a76,#3b4a63)' : a.shared ? 'linear-gradient(135deg,#8a6a26,#6b4f16)' : a.company === 'tmc' ? 'linear-gradient(135deg,#d4b06a,#b88a2e)' : 'linear-gradient(135deg,#2c5287,#1e3a5f)'
 
 interface Props {
   accounts: Account[]
@@ -170,7 +158,6 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
             <div
               className="mailbox-row"
               draggable={accounts.length > 1}
-              title={accounts.length > 1 ? 'Drag to reorder' : undefined}
               onDragStart={(e) => {
                 e.dataTransfer.setData(ACC, a.id)
                 e.dataTransfer.effectAllowed = 'move'
@@ -188,18 +175,14 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
               aria-expanded={open}
               onClick={() => (keepOpen || accounts.length === 1 ? setCollapsed((c) => ({ ...c, [a.id]: open })) : setOpenAcc(open ? null : a.id))}
             >
-              <span className="mtile" style={{ background: tileOf(a) }} aria-hidden="true">
-                {initialsOf(a.name)}
-                <span className={`mdot${a.status === 'needs_reconnect' ? ' warn' : ''}`} />
-                {inboxUnread > 0 && <span className="mbadge">{inboxUnread > 99 ? '99+' : inboxUnread}</span>}
+              <span className={`chev${open ? ' open' : ''}`}>
+                <Icon name="chevron" size={12} />
               </span>
               <span className="grow">
                 <strong>{a.name}</strong>
                 <small>{a.status === 'needs_reconnect' ? <span className="reconnect">Reconnect needed · {a.email}</span> : a.email}</small>
               </span>
-              <span className={`chev${open ? ' open' : ''}`}>
-                <Icon name="chevron" size={14} />
-              </span>
+              {!open && inboxUnread > 0 && <span className="count">{inboxUnread}</span>}
             </button>
             <button type="button" className="folder-more acc-more" aria-label={`Account options: ${a.name}`} aria-haspopup="menu" onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect()
