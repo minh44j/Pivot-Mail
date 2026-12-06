@@ -11,6 +11,7 @@ const CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'
 
 const FRAME_CSS = `
 html,body{margin:0;padding:0;height:auto!important;min-height:0!important}
+html{overflow-y:hidden}
 #pm-mail{display:flow-root}
 body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;overflow-wrap:anywhere;word-break:break-word}
 img{max-width:100%;height:auto}
@@ -84,13 +85,31 @@ function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
    * instead (scrollHeight) can never come out smaller than the frame itself, so the frame only ever grew: after "Show trimmed
    * content" and "Hide" it kept the long height, a large blank space before Reply (regression test: scratchpad gap.js).
    */
+  // Guard against a see-saw: if the height keeps flipping between two values (a scroll bar toggling and re-wrapping the text), keep the taller one.
+  const seen = useRef<{ list: number[]; lock: number }>({ list: [], lock: 0 })
+  useEffect(() => {
+    seen.current = { list: [], lock: 0 }
+  }, [html])
   const measure = () => {
     const d = ref.current?.contentDocument
     const wrap = d?.getElementById('pm-mail')
     if (!d?.body || !wrap) return
     const cs = d.defaultView?.getComputedStyle(d.body)
     const pad = cs ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) : 0
-    setH(Math.max(40, Math.ceil(wrap.getBoundingClientRect().height + (Number.isFinite(pad) ? pad : 0))))
+    let next = Math.max(40, Math.ceil(wrap.getBoundingClientRect().height + (Number.isFinite(pad) ? pad : 0)))
+    const s = seen.current
+    if (s.lock) next = Math.max(next, s.lock)
+    else {
+      s.list.push(next)
+      if (s.list.length > 6) s.list.shift()
+      const l = s.list
+      // A, B, A, B, A: two values taking turns.
+      if (l.length >= 5 && l[l.length - 1] === l[l.length - 3] && l[l.length - 3] === l[l.length - 5] && l[l.length - 2] === l[l.length - 4] && l[l.length - 1] !== l[l.length - 2]) {
+        s.lock = Math.max(l[l.length - 1] ?? 0, l[l.length - 2] ?? 0)
+        next = s.lock
+      }
+    }
+    setH(next)
   }
   // Measured while the mail settles (as before), and again whenever a picture inside finishes loading, however late.
   useEffect(() => {

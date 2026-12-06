@@ -861,6 +861,8 @@ small {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* The scroll bar's room is always kept, so it appearing or leaving never narrows the mail and re-wraps its lines (that made long Arabic mail jitter on Windows). */
+  scrollbar-gutter: stable;
   /* Scrolling past the end of a mail stops here; it is never handed on to the page around it. */
   overscroll-behavior: contain;
   padding: 8px var(--gutter) 24px;
