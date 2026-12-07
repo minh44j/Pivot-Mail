@@ -125,6 +125,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
 
   return (
     <nav className="folders" aria-label="Mail folders">
+      <div className="folders-scroll">
       {accounts.length > 1 && <div className="side-cap">All mailboxes</div>}
       {accounts.length > 1 &&
         ALL_VIEWS.map((v) => {
@@ -276,6 +277,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
         )
       })}
       {accDrag && <div className={`acc-slot-end${accSlot === '\u0000end' ? ' acc-slot' : ''}`} {...accDrop(null)} />}
+      </div>
       <button type="button" className="folder add add-account" onClick={onAddAccount}>
         <FolderIcon name="plus" tone="green" />
         <span className="grow">Add account</span>
