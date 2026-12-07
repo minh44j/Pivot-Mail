@@ -6250,3 +6250,46 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 .ctb-tsw { display: flex; gap: 6px; padding: 4px 12px 6px; align-items: center; }
 .ctb-tsw button:not(.ctb-tsw-none) { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.18); cursor: pointer; }
 .ctb-tsw-none { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.18); background: transparent; color: inherit; cursor: pointer; }
+
+/* Table tools: the Table design and Layout tabs that show while the caret is in a table (like Outlook) */
+.table-tools { margin: 0 0 6px; padding: 4px 8px 6px; border: 1px solid var(--separator); border-radius: 10px; background: var(--surface); animation: tt-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes tt-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .table-tools { animation: none; } }
+.tt-tabs { display: flex; gap: 2px; margin-bottom: 4px; }
+.tt-tabs button { padding: 3px 12px; border: 0; background: transparent; color: var(--label-2); font-weight: 600; font-size: 13px; border-radius: 7px; cursor: pointer; }
+.tt-tabs button.on { background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); color: var(--accent, #2563eb); }
+.tt-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.tt-group { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.tt-sep { width: 1px; height: 22px; background: var(--separator); margin: 0 4px; }
+.tt-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tt-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 9%, transparent); }
+.tt-btn:disabled { opacity: 0.4; cursor: default; }
+.tt-btn.on { background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); }
+.tt-caret { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: 0.7; }
+.tt-pen { display: inline-block; width: 18px; border-radius: 2px; }
+.tt-check { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 0 6px; cursor: pointer; white-space: nowrap; }
+.tt-num { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.tt-num input { width: 52px; height: 26px; padding: 0 6px; border: 1px solid var(--separator); border-radius: 6px; background: var(--content, #fff); color: inherit; font-size: 13px; }
+.tt-style { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; font-size: 12px; }
+.tt-style:hover { border-color: var(--separator); background: color-mix(in srgb, currentColor 6%, transparent); }
+.tt-thumb { display: grid; grid-template-columns: repeat(4, 11px); grid-auto-rows: 7px; width: 44px; background: #fff; }
+.tt-thumb i { display: block; box-sizing: border-box; }
+.tt-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; width: 290px; }
+.tt-style.big span:last-child { max-width: 66px; text-align: center; }
+.tt-swatches { display: grid; grid-template-columns: repeat(5, 24px); gap: 6px; padding: 8px; }
+.tt-swatches button { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.2); cursor: pointer; }
+.tt-swatches button.on { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; }
+.tt-sec { padding: 6px 12px 0; font-size: 12px; font-weight: 600; color: var(--label-2); }
+.tt-line { display: inline-block; width: 28px; border-top-style: solid; vertical-align: middle; margin-right: 6px; }
+.ctx-item.on { font-weight: 600; }
+.tt-align { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; padding: 8px; }
+.tt-align button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 6px; border: 1px solid var(--separator); background: transparent; cursor: pointer; display: flex; }
+.tt-align i { display: block; width: 12px; height: 8px; margin: 4px; background: currentColor; opacity: 0.7; border-radius: 1px; }
+.tt-align .tt-a-center { margin-left: auto; margin-right: auto; }
+.tt-align .tt-a-right { margin-left: auto; }
+.tt-align .tt-v-middle { margin-top: auto; margin-bottom: auto; }
+.tt-align .tt-v-bottom { margin-top: auto; }
+.tt-move { position: fixed; z-index: 45; width: 14px; height: 14px; padding: 0; border: 1px solid #6b7280; border-radius: 3px; background: #fff; cursor: pointer; opacity: 0.85; }
+.tt-move::after { content: ''; position: absolute; inset: 3px; border: 1px solid #6b7280; border-width: 1px 0 0 1px; }
+.tt-move:hover { opacity: 1; background: #eef2ff; }
+.tt-corner { position: fixed; z-index: 45; width: 9px; height: 9px; border: 1px solid #6b7280; background: #fff; cursor: nwse-resize; }

@@ -18,6 +18,8 @@ import { ensureBytes, mockBlob, mockBytes } from '../data/mockfile'
 import { desktop } from '../desktop'
 import { RecipientField } from './RecipientField'
 import { ComposeToolbar } from './ComposeToolbar'
+import { TableTools } from './TableTools'
+import { tableKey } from '../compose/tableOps'
 import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { Icon } from './Icon'
 import { WhenDialog } from './WhenDialog'
@@ -748,6 +750,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
             }}
           />
         </div>
+        <TableTools editor={ed} onChange={sync} />
         {linkOpen && (
           <div className="link-row">
             <input
@@ -855,6 +858,10 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
               else if (e.key === 'ArrowUp') setMentionActive((i) => (i - 1 + n) % n)
               else if (e.key === 'Escape') setMention(null)
               else pickMention(mentionList[Math.min(mentionActive, n - 1)]!)
+              return
+            }
+            if (ed.current && tableKey(ed.current, e)) {
+              sync()
               return
             }
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
