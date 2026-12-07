@@ -34,11 +34,15 @@ export function threadsOf(msgs: Message[]): ThreadRef[] {
   }
   return [...by.values()].map((g) => {
     const sorted = [...g].sort((a, b) => a.date.localeCompare(b.date))
-    const newest = sorted[sorted.length - 1] as Message
+    const last = sorted[sorted.length - 1] as Message
+    const folder = g.some((m) => m.folder === 'inbox') ? 'inbox' : last.folder
+    // "Unread" and the flag go on the newest mail of the folder the list shows, not on my own sent reply at the end of the conversation
+    // (which no list row stands for: marking it did nothing visible).
+    const newest = [...sorted].reverse().find((m) => m.folder === folder) ?? last
     return {
       accountId: newest.accountId,
       threadId: newest.threadId,
-      folder: g.some((m) => m.folder === 'inbox') ? 'inbox' : newest.folder,
+      folder,
       gids: g.map(gid),
       newestGid: gid(newest),
     }
