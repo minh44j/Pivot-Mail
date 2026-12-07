@@ -6244,3 +6244,9 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
   background-clip: content-box;
 }
 .scroller::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, currentColor 45%, transparent); background-clip: content-box; }
+
+/* Table design menu in the compose toolbar */
+.ctb-tsec { padding: 8px 12px 2px; font-size: 12px; font-weight: 600; color: var(--muted, #627087); }
+.ctb-tsw { display: flex; gap: 6px; padding: 4px 12px 6px; align-items: center; }
+.ctb-tsw button:not(.ctb-tsw-none) { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.18); cursor: pointer; }
+.ctb-tsw-none { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.18); background: transparent; color: inherit; cursor: pointer; }

@@ -161,3 +161,99 @@ export function setFontSize(editor: HTMLElement, pt: number): void {
     sel?.addRange(r)
   }
 }
+
+/** Table design, as in Outlook's Table Design tab: lines, a header row, banded rows and a colour, kept on the table so toggles combine. */
+export type TableLook = { borders: 'all' | 'none' | 'rows' | 'outer'; header: boolean; banded: boolean; accent: string }
+export const TABLE_ACCENTS = [
+  { name: 'Grey', v: '#e7e9ee', ink: '#1f2937' },
+  { name: 'Blue', v: '#1f4e79', ink: '#ffffff' },
+  { name: 'Green', v: '#2f6b4f', ink: '#ffffff' },
+  { name: 'Gold', v: '#c39b45', ink: '#ffffff' },
+  { name: 'Red', v: '#b42318', ink: '#ffffff' },
+]
+export const TABLE_PRESETS: { name: string; look: TableLook }[] = [
+  { name: 'Grid', look: { borders: 'all', header: false, banded: false, accent: '#e7e9ee' } },
+  { name: 'Grid with header', look: { borders: 'all', header: true, banded: false, accent: '#e7e9ee' } },
+  { name: 'Banded rows', look: { borders: 'all', header: true, banded: true, accent: '#e7e9ee' } },
+  { name: 'Navy header', look: { borders: 'all', header: true, banded: true, accent: '#1f4e79' } },
+  { name: 'Clean lines', look: { borders: 'rows', header: true, banded: false, accent: '#e7e9ee' } },
+  { name: 'No borders', look: { borders: 'none', header: false, banded: false, accent: '#e7e9ee' } },
+]
+const GREY = '#b4b4b4'
+
+export function lookOf(table: HTMLTableElement): TableLook {
+  try {
+    const l = JSON.parse(table.getAttribute('data-look') ?? '') as TableLook
+    if (l && typeof l.borders === 'string') return l
+  } catch {
+    /* none stored */
+  }
+  return { borders: 'all', header: false, banded: false, accent: '#e7e9ee' }
+}
+
+const inkOn = (bg: string) => TABLE_ACCENTS.find((a) => a.v === bg)?.ink ?? '#1f2937'
+const lightOf = (bg: string) => (bg === '#e7e9ee' ? '#f6f7f9' : `${bg}1a`)
+
+export function applyLook(table: HTMLTableElement, look: TableLook): void {
+  table.setAttribute('data-look', JSON.stringify(look))
+  const keep = (c: HTMLElement) => {
+    // Padding, width, alignment and any custom shading the person set on one cell survive; the design's own parts are rewritten.
+    for (const k of ['border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'font-weight', 'color']) c.style.removeProperty(k)
+    if (c.getAttribute('data-shade') !== '1') c.style.removeProperty('background')
+  }
+  const rows = Array.from(table.rows)
+  rows.forEach((r, ri) => {
+    for (const c of Array.from(r.cells)) {
+      keep(c)
+      const b = `1px solid ${GREY}`
+      if (look.borders === 'all') c.style.border = b
+      else if (look.borders === 'rows') c.style.borderBottom = b
+      else if (look.borders === 'outer') {
+        if (ri === 0) c.style.borderTop = b
+        if (ri === rows.length - 1) c.style.borderBottom = b
+        if (c.cellIndex === 0) c.style.borderLeft = b
+        if (c.cellIndex === r.cells.length - 1) c.style.borderRight = b
+      }
+      if (!c.style.padding) c.style.padding = '4px 8px'
+      if (look.header && ri === 0) {
+        if (c.getAttribute('data-shade') !== '1') c.style.background = look.accent
+        c.style.color = inkOn(look.accent)
+        c.style.fontWeight = '700'
+      } else if (look.banded && (ri - (look.header ? 1 : 0)) % 2 === 1 && c.getAttribute('data-shade') !== '1') c.style.background = lightOf(look.accent)
+    }
+  })
+  table.style.borderCollapse = 'collapse'
+}
+
+/** A colour (or none) behind the cell at the caret. */
+export function shadeCell(editor: HTMLElement, colour: string | null): boolean {
+  const cell = cellAtCaret(editor)
+  if (!cell) return false
+  if (colour) {
+    cell.style.background = colour
+    cell.setAttribute('data-shade', '1')
+  } else {
+    cell.style.removeProperty('background')
+    cell.removeAttribute('data-shade')
+    const t = cell.closest('table') as HTMLTableElement
+    applyLook(t, lookOf(t))
+  }
+  return true
+}
+
+export function alignCell(editor: HTMLElement, a: 'left' | 'center' | 'right'): boolean {
+  const cell = cellAtCaret(editor)
+  if (!cell) return false
+  cell.style.textAlign = a
+  return true
+}
+
+/** Table width: fill the line, or only as wide as its content. */
+export function fitTable(editor: HTMLElement, fill: boolean): boolean {
+  const cell = cellAtCaret(editor)
+  if (!cell) return false
+  const t = cell.closest('table') as HTMLTableElement
+  if (fill) t.style.width = '100%'
+  else t.style.removeProperty('width')
+  return true
+}

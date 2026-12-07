@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { combo } from '../shortcuts'
-import { cellAtCaret, directionAtCaret, setDirection, setFontSize, tableAction, tableHtml } from '../compose/editorOps'
+import { alignCell, applyLook, cellAtCaret, directionAtCaret, fitTable, lookOf, shadeCell, TABLE_ACCENTS, TABLE_PRESETS, setDirection, setFontSize, tableAction, tableHtml } from '../compose/editorOps'
 import type { TableAction } from '../compose/editorOps'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
@@ -531,6 +531,54 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
                 <p className="ctb-grid-label">
                   {grid.r} × {grid.c} table
                 </p>
+              </div>
+            )}
+            {pop.kind === 'tableEdit' && (
+              <div className="ctb-tdesign" role="group" aria-label="Table design">
+                <div className="ctb-tsec">Table design</div>
+                {TABLE_PRESETS.map((t) => (
+                  <button key={t.name} type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => { const c = cellAtCaret(el); if (c) applyLook(c.closest('table') as HTMLTableElement, t.look) }); setPop(null) }}>
+                    {t.name}
+                  </button>
+                ))}
+                {(
+                  [
+                    ['Header row', 'header'],
+                    ['Banded rows', 'banded'],
+                  ] as const
+                ).map(([label, key]) => (
+                  <button key={key} type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => { const c = cellAtCaret(el); if (!c) return; const t = c.closest('table') as HTMLTableElement; const l = lookOf(t); applyLook(t, { ...l, [key]: !l[key] }) }); setPop(null) }}>
+                    Toggle {label.toLowerCase()}
+                  </button>
+                ))}
+                <div className="ctb-tsec">Colour</div>
+                <div className="ctb-tsw">
+                  {TABLE_ACCENTS.map((a) => (
+                    <button key={a.v} type="button" title={`${a.name} header and stripes`} aria-label={`${a.name} header and stripes`} style={{ background: a.v }} onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => { const c = cellAtCaret(el); if (!c) return; const t = c.closest('table') as HTMLTableElement; applyLook(t, { ...lookOf(t), accent: a.v }) }); setPop(null) }} />
+                  ))}
+                </div>
+                <div className="ctb-tsec">Shade this cell</div>
+                <div className="ctb-tsw">
+                  {['#fff3bf', '#d3f9d8', '#d0ebff', '#ffe3e3', '#e7e9ee'].map((c) => (
+                    <button key={c} type="button" title="Shade cell" aria-label={`Shade cell ${c}`} style={{ background: c }} onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => shadeCell(el, c)); setPop(null) }} />
+                  ))}
+                  <button type="button" className="ctb-tsw-none" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => shadeCell(el, null)); setPop(null) }}>
+                    None
+                  </button>
+                </div>
+                <div className="ctb-tsec">Cell text and width</div>
+                {(['left', 'center', 'right'] as const).map((a) => (
+                  <button key={a} type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => alignCell(el, a)); setPop(null) }}>
+                    Align {a}
+                  </button>
+                ))}
+                <button type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => fitTable(el, true)); setPop(null) }}>
+                  Fill the width
+                </button>
+                <button type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => fitTable(el, false)); setPop(null) }}>
+                  Fit to content
+                </button>
+                <div className="ctb-tsec">Rows and columns</div>
               </div>
             )}
             {pop.kind === 'tableEdit' &&
