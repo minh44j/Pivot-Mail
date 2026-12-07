@@ -32,6 +32,7 @@ import { createLabel, createDraft, deleteDraft, deleteLabel, getRawMessage, list
 import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } from './gmail/compose'
 import { inlineImageUri } from './gmail/inline'
 import type { OutAttachment } from './gmail/compose'
+import { playSound, soundPrefs } from './sounds'
 import { forThreads, gid, labelsOn, moveThread, threadsOf } from './gmail/ops'
 import { ensureBytes, mockBytes } from './data/mockfile'
 import type { Target } from './gmail/sync'
@@ -916,16 +917,18 @@ export default function App() {
   const notifyNewMail = useCallback(async (accountId: string, fresh: Message[], mailbox: string) => {
     const one = fresh[0]
     if (!one) return
+    // Our own chime stands in for the system sound (the alert is then made silent so the two never play together).
+    const chime = soundPrefs().mail && playSound('mail')
     const app = desktop()
     if (app?.notifyMail) {
       const shown =
         fresh.length === 1
-          ? await app.notifyMail({ kind: 'one', accountId, messageId: one.id, sender: one.from.name || one.from.email, subject: one.subject, preview: (one.body || '').replace(/\s+/g, ' ').slice(0, 200), mailbox }, { name: one.from.name, email: one.from.email })
-          : await app.notifyMail({ kind: 'many', accountId, count: fresh.length, mailbox, lines: fresh.slice(0, 3).map((m) => ({ sender: m.from.name || m.from.email, subject: m.subject })) }, { name: mailbox, email: mailbox })
+          ? await app.notifyMail({ kind: 'one', accountId, messageId: one.id, sender: one.from.name || one.from.email, subject: one.subject, preview: (one.body || '').replace(/\s+/g, ' ').slice(0, 200), mailbox, silent: chime }, { name: one.from.name, email: one.from.email })
+          : await app.notifyMail({ kind: 'many', accountId, count: fresh.length, mailbox, silent: chime, lines: fresh.slice(0, 3).map((m) => ({ sender: m.from.name || m.from.email, subject: m.subject })) }, { name: mailbox, email: mailbox })
       if (shown) return
     }
-    if (fresh.length === 1) platform.notify(one.from.name || one.from.email || 'New mail', one.subject || '(no subject)', () => alertOpen.current(one))
-    else platform.notify(`${fresh.length} new messages`, fresh.map((m) => m.from.name || m.from.email).slice(0, 3).join(', '), () => alertOpen.current({ ...one, id: '' }))
+    if (fresh.length === 1) platform.notify(one.from.name || one.from.email || 'New mail', one.subject || '(no subject)', () => alertOpen.current(one), chime)
+    else platform.notify(`${fresh.length} new messages`, fresh.map((m) => m.from.name || m.from.email).slice(0, 3).join(', '), () => alertOpen.current({ ...one, id: '' }), chime)
   }, [])
 
   const applyChanges = useCallback(
@@ -1966,6 +1969,7 @@ export default function App() {
    * it opens again exactly as it was.
    */
   const sendNow = (dIn: ComposeInit) => {
+    playSound('send')
     let d = dIn
     // Last check: garbled characters ("youâ€™re") never go to a client. Repaired and said (typed into the subject, or in a
     // template or an older draft, they would have gone as they were).
@@ -2534,6 +2538,7 @@ export default function App() {
   }
 
   const runOp = (rowIds: string[], op: BulkOp) => {
+    if ((op.kind === 'delete' || (op.kind === 'move' && op.target.kind === 'folder' && op.target.id === 'deleted')) && (online || !realMode)) playSound('delete')
     if (realMode) {
       void runReal(rowIds, op)
       return

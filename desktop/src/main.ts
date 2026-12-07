@@ -265,7 +265,7 @@ function showMacAlert(payload: unknown): boolean {
   const c = macAlert(t)
   ;(global as unknown as { __pmLastMacAlert?: unknown }).__pmLastMacAlert = c // read by the Mac test
   try {
-    const n = new Notification({ ...c, silent: false, actions: t.kind === 'one' ? [{ type: 'button', text: 'Mark as read' }] : [] })
+    const n = new Notification({ ...c, silent: t.silent === true, actions: t.kind === 'one' ? [{ type: 'button', text: 'Mark as read' }] : [] })
     const act = (action: 'open' | 'read' | 'inbox') => {
       const item = { action, accountId: t.accountId, messageId: t.kind === 'one' ? t.messageId : '' }
       if (action !== 'read') showWindow()

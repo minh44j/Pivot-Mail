@@ -6,6 +6,7 @@ import type { Template } from '../data/templates'
 import { mergeColours } from '../settings'
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeFont'
 import type { ComposeFont } from '../composeFont'
+import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
 import { Icon } from './Icon'
 
 import { RealUsers } from './RealUsers'
@@ -67,6 +68,37 @@ function Switch(props: { checked: boolean; onChange: (v: boolean) => void; label
     <button type="button" role="switch" aria-checked={props.checked} aria-label={props.label} className={`switch${props.checked ? ' on' : ''}`} onClick={() => props.onChange(!props.checked)}>
       <span />
     </button>
+  )
+}
+
+function SoundSwitches() {
+  const [prefs, setPrefs] = useState(soundPrefs)
+  const items: { k: SoundKind; label: string }[] = [
+    { k: 'mail', label: 'New mail' },
+    { k: 'send', label: 'Send' },
+    { k: 'delete', label: 'Delete' },
+  ]
+  return (
+    <div className="sound-set">
+      {items.map(({ k, label }) => (
+        <label key={k} className="sound-row">
+          <span>{label}</span>
+          <button type="button" className="link" onClick={() => playSound(k, true)} aria-label={`Play the ${label} sound`}>
+            Play
+          </button>
+          <Switch
+            checked={prefs[k]}
+            label={`${label} sound`}
+            onChange={(v) => {
+              const next = { ...prefs, [k]: v }
+              setPrefs(next)
+              setSoundPrefs(next)
+              if (v) playSound(k, true)
+            }}
+          />
+        </label>
+      ))}
+    </div>
   )
 }
 
@@ -301,6 +333,9 @@ export function SettingsPage(p: Props) {
               </Row>
               <Row title="Company logos" hint="Show the sender's company logo next to each mail. Only the company's web name (flynas.com) is looked up, through Pivot's server; never the address or the mail.">
                 <Switch checked={p.logos} onChange={p.onLogos} label="Company logos" />
+              </Row>
+              <Row title="Sounds" hint="Short, soft tones. New mail plays this chime instead of the system sound.">
+                <SoundSwitches />
               </Row>
               <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
                 <div className="font-set">

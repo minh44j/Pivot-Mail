@@ -20,7 +20,7 @@ export interface MailToastMany {
   mailbox: string
   lines: { sender: string; subject: string }[]
 }
-export type MailToast = MailToastOne | MailToastMany
+export type MailToast = (MailToastOne | MailToastMany) & { silent?: boolean }
 
 /**
  * Text Windows can put in an alert: characters XML forbids (control codes, U+FFFE/U+FFFF, half of an emoji) become spaces,
@@ -41,6 +41,10 @@ const isId = (s: unknown) => typeof s === 'string' && /^[A-Za-z0-9:_-]{1,200}$/.
 
 /** Accepts only what a new-mail alert can contain, trimmed to sensible lengths (the page is never trusted with markup). */
 export function cleanToast(x: unknown): MailToast | null {
+  const r = cleanToastBody(x)
+  return r && x && (x as { silent?: unknown }).silent === true ? { ...r, silent: true } : r
+}
+function cleanToastBody(x: unknown): MailToast | null {
   if (!x || typeof x !== 'object') return null
   const t = x as Record<string, unknown>
   if (!isId(t.accountId)) return null
@@ -76,7 +80,7 @@ export function toastXml(t: MailToast, link: (action: 'open' | 'read' | 'inbox',
       `<action content="Open" activationType="protocol" arguments="${x(link('open', t.messageId))}"/>` +
       `<action content="Mark as read" activationType="protocol" arguments="${x(link('read', t.messageId))}"/>` +
       `</actions>` +
-      `<audio src="ms-winsoundevent:Notification.Mail"/>` +
+      (t.silent ? `<audio silent="true"/>` : `<audio src="ms-winsoundevent:Notification.Mail"/>`) +
       `</toast>`
     )
   }
@@ -91,7 +95,7 @@ export function toastXml(t: MailToast, link: (action: 'open' | 'read' | 'inbox',
     attribution +
     `</binding></visual>` +
     `<actions><action content="Open Inbox" activationType="protocol" arguments="${x(link('inbox'))}"/></actions>` +
-    `<audio src="ms-winsoundevent:Notification.Mail"/>` +
+    (t.silent ? `<audio silent="true"/>` : `<audio src="ms-winsoundevent:Notification.Mail"/>`) +
     `</toast>`
   )
 }
