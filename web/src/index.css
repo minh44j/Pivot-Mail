@@ -6305,3 +6305,7 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 .sound-set { display: flex; flex-direction: column; gap: 6px; min-width: 220px; }
 .sound-row { display: flex; align-items: center; gap: 12px; }
 .sound-row > span { flex: 1; font-size: 14px; }
+
+/* "Add account" is a solid bar at the very bottom of the folder list: nothing scrolls underneath or around it. */
+nav.folders { padding-bottom: 0; }
+.add-account { bottom: 0; margin: 0; width: 100%; min-height: 40px; background: var(--sidebar); box-shadow: 0 -1px 0 var(--separator), 0 -10px 12px -6px var(--sidebar); z-index: 5; }
