@@ -50,6 +50,10 @@ export function cleanPastedHtml(html: string): string {
   for (const t of Array.from(doc.querySelectorAll('table'))) {
     const s = t.getAttribute('style') ?? ''
     if (!/border-collapse/i.test(s)) t.setAttribute('style', `border-collapse: collapse${s ? `; ${s}` : ''}`)
+    // A table that arrives with no lines at all (it reads as loose text) gets thin grey ones, as Outlook shows it.
+    const cells = Array.from(t.querySelectorAll('td, th'))
+    const lined = cells.some((c) => /border[^;]*:\s*(?!none|0)[^;]*\d/i.test(c.getAttribute('style') ?? '') || c.hasAttribute('border')) || /border[^;]*:\s*(?!none|0)[^;]*\d/i.test(s) || Number(t.getAttribute('border')) > 0
+    if (!lined) for (const c of cells) c.setAttribute('style', `border: 1px solid #b4b4b4; padding: 4px 8px; ${c.getAttribute('style') ?? ''}`)
   }
   return doc.body.innerHTML
 }
@@ -67,4 +71,15 @@ export async function pictureHtml(f: File): Promise<string> {
   })
   if (!/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(data)) throw new Error('unsupported picture')
   return `<img src="${data}" alt="" style="max-width: 100%">`
+}
+
+/** Text copied from a spreadsheet or a grid with no formatting (cells separated by tabs, rows by lines) as a table. */
+export function tabTextToTable(text: string): string | null {
+  const rows = text.replace(/\r/g, '').split('\n').filter((l) => l.trim() !== '')
+  if (rows.length < 1 || !rows.every((r) => r.includes('\t'))) return null
+  if (rows.length === 1 && rows[0]!.split('\t').length < 2) return null
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const cell = 'border: 1px solid #b4b4b4; padding: 4px 8px; vertical-align: top'
+  const body = rows.map((r) => `<tr>${r.split('\t').map((c) => `<td style="${cell}">${esc(c.trim())}</td>`).join('')}</tr>`).join('')
+  return `<table style="border-collapse: collapse"><tbody>${body}</tbody></table><div><br></div>`
 }

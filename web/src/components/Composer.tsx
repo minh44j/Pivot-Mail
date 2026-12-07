@@ -22,7 +22,7 @@ import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { Icon } from './Icon'
 import { WhenDialog } from './WhenDialog'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
-import { cleanPastedHtml, isClipboardPicture, pictureHtml } from '../compose/paste'
+import { cleanPastedHtml, isClipboardPicture, pictureHtml, tabTextToTable } from '../compose/paste'
 import { saysAttached } from '../compose/attachReminder'
 
 interface Props {
@@ -836,6 +836,8 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
               const r = fixMojibakeHtml(dropDefaultInk(cleanPastedHtml(html)))
               fixed = r.fixed
               document.execCommand('insertHTML', false, r.html)
+            } else if (tabTextToTable(pasted)) {
+              document.execCommand('insertHTML', false, tabTextToTable(pasted)!)
             } else {
               const r = fixMojibake(pasted)
               fixed = r.fixed
