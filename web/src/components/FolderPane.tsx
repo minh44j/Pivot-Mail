@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
-import { useSettings } from '../settings'
 import type { IconName, Tone } from './Icon'
 
 export type FolderSel = { accountId: string; kind: 'folder'; id: FolderId } | { accountId: string; kind: 'label'; id: string } | { accountId: string; kind: 'case'; id: string } | { accountId: string; kind: 'all'; id: AllFolder }
@@ -56,17 +55,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
   const [menu, setMenu] = useState<{ x: number; y: number; accountId: string; name: string } | null>(null)
   const [drag, setDrag] = useState<{ accountId: string; name: string } | null>(null)
   const [slot, setSlot] = useState<string | null>(null)
-  const { keepOpen } = useSettings()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  // Only the mailbox you are in is open (unless "Keep every mailbox open" is on): it follows what is picked, and a click on another
-  // mailbox opens that one and folds the first away.
-  const [openAcc, setOpenAcc] = useState<string | null>(selection.accountId)
-  const seenAcc = useRef(selection.accountId)
-  useEffect(() => {
-    if (seenAcc.current === selection.accountId) return
-    seenAcc.current = selection.accountId
-    setOpenAcc(selection.accountId)
-  }, [selection.accountId])
   const [over, setOver] = useState<string | null>(null)
   /** The folder that has just been given mail: it pulses once (the mail itself slides out of the list). */
   const [got, setGot] = useState<string | null>(null)
@@ -151,7 +140,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
         })}
       {accounts.length > 1 && <div className="side-cap">Mailboxes</div>}
       {accounts.map((a) => {
-        const open = keepOpen || accounts.length === 1 ? !collapsed[a.id] : openAcc === a.id
+        const open = !collapsed[a.id]
         const inboxUnread = unread(a.id, 'inbox')
         return (
           <section key={a.id} className={`mailbox${accDrag === a.id ? ' dragging' : ''}${accSlot === a.id && accDrag !== a.id ? ' acc-slot' : ''}`} aria-label={a.name} {...accDrop(a.id)}>
@@ -173,7 +162,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
               className="mailbox-head"
               title={a.shared ? `${a.email} (shared mailbox)` : undefined}
               aria-expanded={open}
-              onClick={() => (keepOpen || accounts.length === 1 ? setCollapsed((c) => ({ ...c, [a.id]: open })) : setOpenAcc(open ? null : a.id))}
+              onClick={() => setCollapsed((c) => ({ ...c, [a.id]: open }))}
             >
               <span className={`chev${open ? ' open' : ''}`}>
                 <Icon name="chevron" size={12} />

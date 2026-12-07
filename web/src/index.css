@@ -6228,3 +6228,19 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 .fold-collapse > .folder-list { margin-left: 14px; padding-left: 8px; border-left: 1.5px solid var(--separator); }
 .folder.add { color: var(--label-2); }
 .add-account { position: sticky; bottom: 0; z-index: 2; width: 100%; background: var(--sidebar); box-shadow: 0 -1px 0 var(--separator); border-radius: 0; }
+
+/* Message list: a slim scrollbar that has its own lane, so it never sits on top of the rows or their chips. */
+.scroller {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 28%, transparent) transparent;
+}
+.scroller::-webkit-scrollbar { width: 10px; }
+.scroller::-webkit-scrollbar-track { background: transparent; }
+.scroller::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 26%, transparent);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.scroller::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, currentColor 45%, transparent); background-clip: content-box; }

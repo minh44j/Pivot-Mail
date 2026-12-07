@@ -36,8 +36,6 @@ interface Props {
   onFont: (f: ComposeFont) => void
   logos: boolean
   onLogos: (v: boolean) => void
-  keepOpen: boolean
-  onKeepOpen: (v: boolean) => void
   showSmart: boolean
   onShowSmart: (v: boolean) => void
   notifications: NotificationPermission | 'unsupported'
@@ -300,9 +298,6 @@ export function SettingsPage(p: Props) {
                     { id: 'compact', label: 'Compact' },
                   ]}
                 />
-              </Row>
-              <Row title="Keep every mailbox open" hint="In the sidebar. Off: only the mailbox you are in shows its folders.">
-                <Switch checked={p.keepOpen} onChange={p.onKeepOpen} label="Keep every mailbox open" />
               </Row>
               <Row title="Company logos" hint="Show the sender's company logo next to each mail. Only the company's web name (flynas.com) is looked up, through Pivot's server; never the address or the mail.">
                 <Switch checked={p.logos} onChange={p.onLogos} label="Company logos" />
