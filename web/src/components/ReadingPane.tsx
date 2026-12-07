@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Attachment, Message } from '../types'
 import { formatFullDate } from '../util'
 import { SenderAvatar } from './SenderAvatar'
@@ -36,6 +37,23 @@ interface Props {
 
 export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout }: Props) {
   const lastId = messages[messages.length - 1]?.id ?? ''
+  // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
+  const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
+  useEffect(() => {
+    if (!addrMenu) return
+    const close = () => setAddrMenu(null)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('mousedown', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', key)
+    }
+  }, [addrMenu])
   // Reset expansion when the conversation changes, derived during render (no effect).
   const [state, setState] = useState<{ key: string; open: Set<string> }>({ key: lastId, open: new Set([lastId]) })
   if (state.key !== lastId) setState({ key: lastId, open: new Set([lastId]) })
@@ -75,6 +93,37 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
         {placeholder ?? <EmptyState kind="reader" text="Select a message to read" />}
       </section>
     )
+  }
+
+  const toggle = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const addr = (email: string, name = '') => (
+    <span
+      className="addr"
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        setAddrMenu({ x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 140), email, name })
+      }}
+    >
+      {email}
+    </span>
+  )
+  const list = (xs: { name?: string; email: string }[]) =>
+    xs.map((t, i) => (
+      <span key={`${t.email}${i}`}>
+        {i > 0 && ', '}
+        {addr(t.email, t.name ?? '')}
+      </span>
+    ))
+  const copy = (text: string) => {
+    setAddrMenu(null)
+    void platform.copyText(text).then((ok) => onToast(ok ? 'Copied.' : "Couldn't copy."))
   }
 
   const subject = messages[messages.length - 1]?.subject ?? ''
@@ -173,18 +222,23 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           const expanded = open.has(m.id)
           return (
             <article key={m.id} className={`msg${expanded ? ' open' : ''}`}>
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 className="msg-head"
                 aria-expanded={expanded}
-                onClick={() =>
-                  setOpen((prev) => {
-                    const next = new Set(prev)
-                    if (next.has(m.id)) next.delete(m.id)
-                    else next.add(m.id)
-                    return next
-                  })
-                }
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    toggle(m.id)
+                  }
+                }}
+                onClick={(e) => {
+                  // Picking or copying an address or words from the header must not fold the mail.
+                  if ((e.target as HTMLElement).closest('.addr')) return
+                  if (!document.getSelection()?.isCollapsed) return
+                  toggle(m.id)
+                }}
               >
                 <SenderAvatar email={m.from.email} name={m.from.name} size={expanded ? 44 : 32} />
                 {expanded ? (
@@ -193,10 +247,12 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                       <strong>{m.from.name}</strong>
                       <small className="msg-date">{formatFullDate(m.date)}</small>
                     </span>
-                    <small className="msg-mail">&lt;{m.from.email}&gt;</small>
+                    <small className="msg-mail">
+                      &lt;{addr(m.from.email, m.from.name)}&gt;
+                    </small>
                     <small className="msg-to">
-                      To: {m.to.map((t) => t.email).join(', ')}
-                      {m.cc && m.cc.length > 0 && <> · Cc: {m.cc.map((t) => t.email).join(', ')}</>}
+                      To: {list(m.to)}
+                      {m.cc && m.cc.length > 0 && <> · Cc: {list(m.cc)}</>}
                     </small>
                   </span>
                 ) : (
@@ -211,7 +267,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                 <span className="msg-chev" aria-hidden="true">
                   <Icon name="chevron" size={14} />
                 </span>
-              </button>
+              </div>
               {expanded && (
                 <>
                   {messages.length > 1 && !isDraft && (
@@ -249,6 +305,32 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       </div>
       </div>
       </div>
+      {addrMenu &&
+        createPortal(
+          <div className="ctx addr-menu" role="menu" style={{ left: addrMenu.x, top: addrMenu.y, zIndex: 90 }} onMouseDown={(e) => e.stopPropagation()}>
+            <button type="button" role="menuitem" onClick={() => copy(addrMenu.email)}>
+              Copy
+            </button>
+            {addrMenu.name && addrMenu.name !== addrMenu.email && (
+              <button type="button" role="menuitem" onClick={() => copy(`${addrMenu.name} <${addrMenu.email}>`)}>
+                Copy name and address
+              </button>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAddrMenu(null)
+                const sel = document.getSelection()
+                const el = document.querySelector('.msg.open .msg-head')
+                if (sel && el) sel.selectAllChildren(el)
+              }}
+            >
+              Select all
+            </button>
+          </div>,
+          document.body,
+        )}
     </section>
   )
 }
