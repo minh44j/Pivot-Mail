@@ -6454,7 +6454,7 @@ body.compose-only .notices, body.compose-only .modal-backdrop, body.compose-only
 @keyframes sc-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sender-card { animation: none; } }
 /* Inline reply (Composer readerBox(inline)): the conversation shows under the reply, in the reading pane. */
-body.reply-inline .workspace > .reader { padding-top: var(--inline-reply-h, 0px); transition: padding-top 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+body.reply-inline .workspace > .reader { padding-top: var(--inline-reply-h, 0px); }
 body.reply-inline .composer.expanded { box-shadow: -1px 0 0 var(--separator), 0 6px 18px rgba(0, 0, 0, 0.12); border-bottom: 1px solid var(--separator); }
 @media (prefers-reduced-motion: reduce) { body.reply-inline .workspace > .reader { transition: none; } }
 /* Reactions and meeting card (MailExtras.tsx) */
@@ -6518,3 +6518,8 @@ body.reply-inline .composer.expanded { box-shadow: -1px 0 0 var(--separator), 0 
 .imm-s.now { background: color-mix(in srgb, #f5c518 45%, transparent); }
 @keyframes imm-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .translation, .read-aloud-bar, .immersive { animation: none; } .ra-wave i { animation: none; } }
+/* Inline reply: the mail's own title bar is hidden (the subject is in the reply), and a divider shares the space. */
+body.reply-inline .workspace > .reader > .reader-head { display: none; }
+.inline-split { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; z-index: 5; cursor: row-resize; touch-action: none; }
+.inline-split::after { content: ''; position: absolute; left: 50%; top: 3px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: color-mix(in srgb, currentColor 28%, transparent); transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), width 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.inline-split:hover::after, .inline-split:active::after { width: 72px; margin-left: -36px; background: var(--accent); }
