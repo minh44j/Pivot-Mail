@@ -122,8 +122,8 @@ function PicturesPick() {
   useTrust()
   return (
     <select className="input" aria-label="Pictures in mail" value={picturePref()} onChange={(e) => setPicturePref(e.target.value as PicturePref)}>
-      <option value="ask">Ask for new senders</option>
       <option value="always">Always show</option>
+      <option value="ask">Ask for new senders</option>
     </select>
   )
 }
@@ -402,7 +402,7 @@ export function SettingsPage(p: Props) {
               <Row title="Undo send" hint="Hold each mail a few seconds after Send, so you can take it back.">
                 <UndoSendPick />
               </Row>
-              <Row title="Pictures in mail" hint="Pictures from the internet tell the sender you opened the mail. Pivot addresses, people you have written to and safe senders always show.">
+              <Row title="Pictures in mail" hint="Pictures load at once. Choose 'Ask for new senders' to hold them until you press Show pictures (pictures from the internet tell the sender you opened the mail). Never in Junk Email.">
                 <PicturesPick />
               </Row>
               <Row title="Safe senders" hint="Their pictures always show.">

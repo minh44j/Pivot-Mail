@@ -99,7 +99,9 @@ export function setKnownFrom(messages: Message[]): void {
 }
 
 export type PicturePref = 'ask' | 'always'
-export const picturePref = (): PicturePref => (localStorage.getItem(PICS_KEY) === 'always' ? 'always' : 'ask')
+// Pictures load straight away by default (Minhaj 2026-12-08: "inline images should always download, no separate button").
+// "Ask for new senders" stays a choice in Settings. Junk Email never loads them.
+export const picturePref = (): PicturePref => (localStorage.getItem(PICS_KEY) === 'ask' ? 'ask' : 'always')
 export function setPicturePref(p: PicturePref): void {
   try {
     localStorage.setItem(PICS_KEY, p)
