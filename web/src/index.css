@@ -6483,3 +6483,38 @@ body.reply-inline .composer.expanded { box-shadow: -1px 0 0 var(--separator), 0 
 @media (prefers-reduced-motion: reduce) { .reaction, .react-pick, .invite-card { animation: none; } .react-pick button:hover { transform: none; } }
 /* The compose zoom (− 100% +) is a row: "only-desktop" would make it a one-column grid, stacking the three. */
 @media (min-width: 900px) { .cz-zoom.only-desktop { display: inline-flex !important; } }
+/* Translate, Read aloud, Immersive reader (ReadTools.tsx) */
+.translation { margin: 10px 0 4px; padding: 10px 14px; border-radius: 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: 14px; animation: pm-note-in 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.tr-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--label-2); margin-bottom: 6px; }
+.tr-head span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.tr-head .grow { flex: 1; }
+.tr-body { white-space: pre-wrap; line-height: 1.55; overflow-wrap: anywhere; }
+.read-aloud-bar { position: fixed; z-index: 88; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(520px, calc(100vw - 24px)); padding: 8px 8px 8px 16px; border-radius: 24px; background: var(--surface); border: 1px solid color-mix(in srgb, currentColor 12%, transparent); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18); font-size: 13px; animation: ra-in 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+.read-aloud-bar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.ra-wave i { width: 3px; height: 100%; border-radius: 2px; background: var(--accent); animation: ra-wave 0.9s ease-in-out infinite; }
+.ra-wave i:nth-child(2) { animation-delay: 0.15s; }
+.ra-wave i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ra-wave { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@keyframes ra-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
+.immersive { position: fixed; inset: 0; z-index: 86; display: flex; flex-direction: column; background: #fbfaf7; color: #1d1d1f; animation: imm-in 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.immersive.page-sepia { background: #f4ecd8; color: #3b2f1e; }
+.immersive.page-dark { background: #161618; color: #e9e9ec; }
+.imm-bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); flex-wrap: wrap; }
+.imm-bar .grow { flex: 1; }
+.imm-bar .icon-btn { color: inherit; }
+.imm-group { display: inline-flex; gap: 4px; }
+.imm-group button { min-width: 36px; height: 32px; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: transparent; color: inherit; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
+.imm-page { width: 32px; min-width: 32px !important; border-radius: 16px !important; }
+.imm-page.light { background: #fbfaf7 !important; }
+.imm-page.sepia { background: #f4ecd8 !important; }
+.imm-page.dark { background: #161618 !important; }
+.imm-page[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.imm-rate { height: 32px; width: auto; }
+.imm-page-body { flex: 1; overflow: auto; width: 100%; max-width: 760px; margin: 0 auto; padding: 32px 24px 80px; line-height: 1.75; font-family: Georgia, 'Noto Kufi Arabic', serif; }
+.imm-page-body h1 { font-size: 1.35em; line-height: 1.3; margin: 0 0 4px; }
+.imm-from { font-size: 0.7em; opacity: 0.7; margin: 0 0 1.2em; }
+.imm-s { border-radius: 4px; transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.imm-s.now { background: color-mix(in srgb, #f5c518 45%, transparent); }
+@keyframes imm-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .translation, .read-aloud-bar, .immersive { animation: none; } .ra-wave i { animation: none; } }

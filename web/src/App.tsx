@@ -54,7 +54,8 @@ import type { Weather } from './weather'
 import { Notices } from './components/Notices'
 import type { HistoryItem } from './components/Toolbar'
 import type { Notice, NoticeKind } from './components/Notices'
-import { sanitizeEmailHtml } from './mailhtml'
+import { sanitizeEmailHtml, splitQuotedText } from './mailhtml'
+import { ImmersiveReader, ReadAloudBar, canSpeak, detectLang, googleTranslateUrl, langName, sentences, speak, targetFor, translateHere } from './components/ReadTools'
 import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from './richtext'
 import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import { isWhole, usableFile } from './whole'
@@ -1797,6 +1798,44 @@ export default function App() {
 
   const [unsub, setUnsub] = useState<Message | null>(null)
 
+  /* ---------- Translate, Read aloud, Immersive reader (ReadTools.tsx) ---------- */
+  const [translations, setTranslations] = useState<Record<string, { text: string; from: string; to: string } | 'busy'>>({})
+  const [reading, setReading] = useState<{ title: string; stop: () => void } | null>(null)
+  const [immersive, setImmersive] = useState<Message | null>(null)
+  /** What a mail says, without the quoted history below it. */
+  const readableText = (m: Message) => (splitQuotedText(m.body).main || m.body).trim()
+  const translateMsg = async (m: Message, to?: string) => {
+    const text = readableText(m)
+    if (!text) return showToast('Nothing to translate in this mail.')
+    setTranslations((t) => ({ ...t, [m.id]: 'busy' }))
+    const from = await detectLang(text)
+    const target = to ?? targetFor(from)
+    const out = await translateHere(text, from, target)
+    if (out !== null) {
+      setTranslations((t) => ({ ...t, [m.id]: { text: out, from, to: target } }))
+      return
+    }
+    setTranslations((t) => {
+      const n = { ...t }
+      delete n[m.id]
+      return n
+    })
+    showToast(`This computer has no built-in ${langName(target)} translator.`, {
+      kind: 'info',
+      sticky: true,
+      action: { label: 'Open Google Translate', onClick: () => window.open(googleTranslateUrl(text, target), '_blank', 'noopener,noreferrer') },
+    })
+  }
+  const readAloud = async (m: Message) => {
+    reading?.stop()
+    const text = readableText(m)
+    if (!text) return
+    const lang = await detectLang(text)
+    let stopFn = () => undefined as void
+    stopFn = speak(sentences(`${m.from.name || m.from.email}. ${m.subject}. ${text}`), lang, 1, () => undefined, () => setReading(null))
+    setReading({ title: m.subject, stop: stopFn })
+  }
+
   /**
    * Send something small in answer to a mail, straight away (no composer): a Gmail emoji reaction, or a meeting answer.
    * Real mailboxes only; the conversation is reloaded so the answer shows.
@@ -3100,6 +3139,9 @@ export default function App() {
         { type: 'item', label: 'Print or save as PDF…', icon: 'download', tone: 'teal', onSelect: () => printThread(m) },
         { type: 'item', label: 'Open in new window', icon: 'expand', onSelect: () => popOut(m) },
         { type: 'item', label: 'Show original', icon: 'draft', onSelect: () => setOriginal(m) },
+        { type: 'item', label: 'Translate', icon: 'sparkle', tone: 'blue', onSelect: () => void translateMsg(m) },
+        ...(canSpeak() ? [{ type: 'item', label: reading ? 'Stop reading aloud' : 'Read aloud', icon: 'bell', tone: 'teal', onSelect: () => (reading ? reading.stop() : void readAloud(m)) } as MenuEntry] : []),
+        { type: 'item', label: 'Immersive reader', icon: 'eye', tone: 'purple', onSelect: () => setImmersive(m) },
         { type: 'sep' },
       )
     out.push(
@@ -3650,6 +3692,8 @@ export default function App() {
             onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
             onUnsubscribe={(m) => setUnsub(m)}
             personInfo={personInfo}
+            translations={translations}
+            onTranslation={(m, act) => (act === 'close' ? setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n }) : void translateMsg(m, act))}
             onReact={(m, e) => void reactTo(m, e)}
             invite={invite}
             onMailTo={(e) => openCompose({ to: e })}
@@ -3725,6 +3769,8 @@ export default function App() {
           }}
         />
       )}
+      {reading && <ReadAloudBar title={reading.title} onStop={() => reading.stop()} />}
+      {immersive && <ImmersiveReader title={immersive.subject} from={`${immersive.from.name} <${immersive.from.email}>`} text={readableText(immersive)} onClose={() => setImmersive(null)} />}
       {unsub && (
         <ConfirmDialog
           title="Unsubscribe"

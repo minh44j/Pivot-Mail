@@ -10,6 +10,7 @@ import { MessageBody } from './MessageBody'
 import { ReaderFind } from './ReaderFind'
 import { SenderCard } from './SenderCard'
 import { InviteCard, ReactionRow } from './MailExtras'
+import { TranslationBox } from './ReadTools'
 import type { Reaction } from './MailExtras'
 import type { Answer, Invite } from '../ics'
 import type { PersonInfo } from './SenderCard'
@@ -48,11 +49,14 @@ interface Props {
   onMailTo?: (email: string) => void
   onSearchFor?: (q: string) => void
   onReact?: (m: Message, emoji: string) => void
+  translations?: Record<string, { text: string; from: string; to: string } | 'busy'>
+  /** 'close' hides the translation; a language code translates again into it */
+  onTranslation?: (m: Message, act: string) => void
   /** Meeting invitations: read the invitation, send the answer, save it as a calendar file */
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
@@ -431,6 +435,16 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   <AttachmentBar attachments={m.attachments} zipName={`${m.subject} attachments`} onToast={onToast} onForwardWith={onForwardWith} />
                   {m.calendar && invite && <InviteCard m={m} load={invite.load} onAnswer={invite.answer} onSave={invite.save} />}
                   <MessageBody msg={m} darkMail={darkMail} />
+                  {translations?.[m.id] && (
+                    <TranslationBox
+                      t={translations[m.id] as NonNullable<Props['translations']>[string]}
+                      onClose={() => onTranslation?.(m, 'close')}
+                      onOriginalLang={(() => {
+                        const t = translations[m.id]
+                        return t && t !== 'busy' ? () => onTranslation?.(m, t.to === 'en' ? 'ar' : 'en') : undefined
+                      })()}
+                    />
+                  )}
                   {!isDraft && m.folder !== 'drafts' && <ReactionRow list={reactionsOf.get(m.id) ?? []} onReact={onReact ? (e) => onReact(m, e) : undefined} />}
                 </>
               )}
