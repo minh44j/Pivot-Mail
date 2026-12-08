@@ -19,7 +19,7 @@ import type { DayStat, StaffMember } from './data/performance'
 import { CASE_ERRORS, fetchCasesInfo, fetchOsFacts, fetchPicks, openCase, updateCase } from './cases'
 import type { OsFacts } from './cases'
 import type { CaseRecord, NewCase } from './cases'
-import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findSentByMessageId, getLabel, listMessageIds, getMetadataMany, getProfile, getThreadFull, listLabels } from './gmail/client'
+import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findSentByMessageId, getAttachmentBytes, getLabel, listMessageIds, getMetadataMany, getProfile, getThreadFull, listLabels } from './gmail/client'
 import type { GLabel } from './gmail/client'
 import { toMessage } from './gmail/map'
 import { mergeMessages, queryFor, syncQuery } from './gmail/sync'
@@ -63,6 +63,8 @@ import { setOwnDomains } from './logo'
 import type { Contact } from './data/contacts'
 import { WhenDialog } from './components/WhenDialog'
 import type { PersonInfo } from './components/SenderCard'
+import { ANSWER_WORD, buildReply } from './ics'
+import type { Answer, Invite } from './ics'
 import { fmtWhen } from './when'
 import type { WhenMode } from './when'
 import { OriginalDialog } from './components/OriginalDialog'
@@ -1794,6 +1796,97 @@ export default function App() {
   }
 
   const [unsub, setUnsub] = useState<Message | null>(null)
+
+  /**
+   * Send something small in answer to a mail, straight away (no composer): a Gmail emoji reaction, or a meeting answer.
+   * Real mailboxes only; the conversation is reloaded so the answer shows.
+   */
+  const sendSmall = async (m: Message, build: (acc: AuthAccount) => Parameters<typeof buildMime>[0]): Promise<boolean> => {
+    const acc = realAccountsRef.current.find((a) => a.id === m.accountId)
+    if (!acc) return false
+    if (!online) {
+      showToast('You are offline. Try again when you are back online.')
+      return false
+    }
+    try {
+      await sendRaw(acc.id, toRaw(buildMime(build(acc))), m.threadId)
+      void loadThread(m, true, true)
+      return true
+    } catch {
+      showToast("Couldn't send. Try again.")
+      return false
+    }
+  }
+  const replyHeaders = (m: Message) => ({ inReplyTo: m.rfcId || undefined, references: [m.rfcRefs, m.rfcId].filter(Boolean).join(' ') || undefined })
+  const reSubject = (s: string) => (/^re:/i.test(s) ? s : `Re: ${s}`)
+
+  const reactTo = async (m: Message, emoji: string) => {
+    if (!realMode) {
+      setMessages((prev) => [...prev, { ...m, id: `react-${stamp()}`, folder: 'sent', from: { name: 'You', email: m.to[0]?.email ?? '' }, to: [m.from], cc: [], reaction: emoji, rfcId: undefined, rfcInReplyTo: m.rfcId, date: new Date().toISOString(), unread: false, attachments: [], calendar: undefined }])
+      return
+    }
+    const ok = await sendSmall(m, (acc) => ({
+      from: { name: acc.name, email: acc.email },
+      to: [m.from],
+      cc: [],
+      bcc: [],
+      subject: reSubject(m.subject),
+      text: `${emoji}\n\n${acc.name || acc.email} reacted to your message.`,
+      html: `<p style="font-size:24px;margin:0">${emoji}</p><p>${escapeHtml(acc.name || acc.email)} reacted to your message.</p>`,
+      attachments: [],
+      reaction: emoji,
+      ...replyHeaders(m),
+    }))
+    if (ok) showToast(`Reacted ${emoji}`)
+  }
+
+  const invite = {
+    load: async (m: Message): Promise<string | null> => {
+      const c = m.calendar
+      if (!c) return null
+      if (c.text) return c.text
+      if (!c.attachmentId || !realMode) return null
+      try {
+        const bytes = await getAttachmentBytes(m.accountId, m.id.slice(m.accountId.length + 1), c.attachmentId)
+        return new TextDecoder().decode(bytes)
+      } catch {
+        return null
+      }
+    },
+    answer: async (m: Message, inv: Invite, a: Answer): Promise<boolean> => {
+      if (!inv.organizer) {
+        showToast('This invitation names no organiser to answer.')
+        return false
+      }
+      if (!realMode) {
+        showToast(`${ANSWER_WORD[a]} · answer sent`)
+        return true
+      }
+      const org = inv.organizer
+      const ok = await sendSmall(m, (acc) => {
+        const ics = buildReply(inv, { email: acc.email, name: acc.name }, a)
+        const word = ANSWER_WORD[a]
+        return {
+          from: { name: acc.name, email: acc.email },
+          to: [{ name: org.name, email: org.email }],
+          cc: [],
+          bcc: [],
+          subject: `${word}: ${inv.summary}`,
+          text: `${acc.name || acc.email} has ${word.toLowerCase()} this meeting${a === 'TENTATIVE' ? ' tentatively' : ''}.`,
+          html: `<p>${escapeHtml(acc.name || acc.email)} has ${a === 'TENTATIVE' ? 'tentatively accepted' : word.toLowerCase()} this meeting.</p>`,
+          attachments: [],
+          calendarReply: ics,
+          ...replyHeaders(m),
+        }
+      })
+      if (ok) showToast(`${ANSWER_WORD[a]} · answer sent to ${org.name || org.email}`)
+      return ok
+    },
+    save: (_m: Message, text: string, inv: Invite) => {
+      platform.saveBlob(new Blob([text], { type: 'text/calendar' }), `${inv.summary.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'meeting'}.ics`)
+      showToast('Saved. Open the file to add it to your calendar.')
+    },
+  }
   /** For the sender card: the mail held here with a person, and the reference numbers it is about. */
   const personInfo = (email: string): PersonInfo => {
     const e = email.toLowerCase()
@@ -2476,7 +2569,8 @@ export default function App() {
     const ok = await platform.copyRich(html, text)
     showToast(ok ? `Email copied. Paste it into a message with ${combo('V')}.` : 'Copy was blocked by the browser')
   }
-  const last = thread[thread.length - 1]
+  // The mail Reply / Forward answer: the newest one that is not an emoji reaction.
+  const last = [...thread].reverse().find((m) => !m.reaction) ?? thread[thread.length - 1]
   /** Reply to a specific message (default: the last one in the open conversation). Replying to your own message writes to its recipients. */
   const reply = async (all: boolean, target?: Message) => {
     const t = target ?? last
@@ -3556,6 +3650,8 @@ export default function App() {
             onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
             onUnsubscribe={(m) => setUnsub(m)}
             personInfo={personInfo}
+            onReact={(m, e) => void reactTo(m, e)}
+            invite={invite}
             onMailTo={(e) => openCompose({ to: e })}
             onSearchFor={(q) => {
               setQuery(q)

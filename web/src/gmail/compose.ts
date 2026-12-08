@@ -42,6 +42,10 @@ export interface OutMessage {
   readReceiptTo?: Addr
   /** Replies go here instead of to the sender */
   replyTo?: Addr[]
+  /** Gmail emoji reaction (sent between the plain and HTML parts, as Gmail does) */
+  reaction?: string
+  /** A meeting answer: the iCalendar text, sent as text/calendar; method=REPLY */
+  calendarReply?: string
 }
 
 const CRLF = '\r\n'
@@ -173,7 +177,11 @@ export function buildMime(m: OutMessage): string {
     )
     htmlPart = [`Content-Type: multipart/related; boundary="${relB}"`, '', `--${relB}`, part('text/html', m.html), ...pics, `--${relB}--`].join(CRLF)
   }
-  const alternative = [`--${altB}`, part('text/plain', m.text), `--${altB}`, htmlPart, `--${altB}--`].join(CRLF)
+  const extra: string[] = []
+  if (m.reaction) extra.push(`--${altB}`, part('text/vnd.google.email-reaction+json', JSON.stringify({ emoji: m.reaction, version: 1 })))
+  // A meeting answer goes last: calendar programs read it, mail programs show the HTML.
+  const cal = m.calendarReply ? [`--${altB}`, part('text/calendar; method=REPLY', m.calendarReply)] : []
+  const alternative = [`--${altB}`, part('text/plain', m.text), ...extra, `--${altB}`, htmlPart, ...cal, `--${altB}--`].join(CRLF)
 
   if (m.attachments.length === 0) return [...headers, `Content-Type: multipart/alternative; boundary="${altB}"`, '', alternative, ''].join(CRLF)
 

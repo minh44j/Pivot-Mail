@@ -77,6 +77,9 @@ export function toMessage(accountId: string, g: GMessage, labelNames: Record<str
     rfcId: header(p, 'message-id'),
     rfcRefs: header(p, 'references'),
     unsubscribe: full ? unsubscribeOf(header(p, 'list-unsubscribe')) : undefined,
+    reaction: bodies?.reaction,
+    calendar: bodies?.calendar,
+    rfcInReplyTo: header(p, 'in-reply-to'),
   }
 }
 

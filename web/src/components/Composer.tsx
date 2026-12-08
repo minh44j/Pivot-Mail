@@ -68,11 +68,14 @@ interface Box {
 }
 
 /** The reading pane's box (or the list pane when the reader is hidden). Null on phones, where the composer is already full screen. */
-function readerBox(): Box | null {
+function readerBox(inline = false): Box | null {
   if (!window.matchMedia('(min-width: 900px)').matches) return null
-  const el = document.querySelector<HTMLElement>('.workspace > .reader') ?? document.querySelector<HTMLElement>('.workspace > .list')
+  const reader = document.querySelector<HTMLElement>('.workspace > .reader')
+  const el = reader ?? document.querySelector<HTMLElement>('.workspace > .list')
   if (!el) return null
   const r = el.getBoundingClientRect()
+  // A reply written in the reading pane (Outlook's inline reply): the top part of the pane, the conversation stays readable below it.
+  if (inline && reader && r.height > 560) return { top: r.top, left: r.left, width: r.width, height: Math.round(Math.max(380, Math.min(r.height * 0.62, r.height - 170))) }
   return { top: r.top, left: r.left, width: r.width, height: r.height }
 }
 
@@ -133,8 +136,20 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const [find, setFind] = useState<{ replace: boolean; n: number } | null>(null)
   const [dragging, setDragging] = useState<null | { zone: 'top' | 'text'; box: { left: number; top: number; width: number; height: number } }>(null)
   // The new message window opens at the size of the reading pane. The corner button switches to a small floating window.
-  const [rect, setRect] = useState<Box | null>(readerBox)
+  const inlineReply = isReplyLike(init) && !init.draftId && !init.gmailDraftId
+  const [rect, setRect] = useState<Box | null>(() => readerBox(inlineReply))
   const [expanded, setExpanded] = useState(() => readerBox() !== null)
+  // Inline reply: the reading pane makes room above the conversation for the reply (index.css body.reply-inline).
+  useEffect(() => {
+    const full = readerBox()
+    const on = inlineReply && expanded && !!rect && !!full && rect.height < full.height
+    document.body.classList.toggle('reply-inline', on)
+    if (on && rect) document.body.style.setProperty('--inline-reply-h', `${rect.height}px`)
+    return () => {
+      document.body.classList.remove('reply-inline')
+      document.body.style.removeProperty('--inline-reply-h')
+    }
+  }, [inlineReply, expanded, rect])
   const dockedRef = useRef(onDocked)
   useEffect(() => {
     dockedRef.current = onDocked
@@ -619,7 +634,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     onSend(d, sendAt ? { sendAt } : undefined)
   }
 
-  const measure = () => setRect(readerBox())
+  const measure = () => setRect(readerBox(inlineReply))
   const toggleExpanded = () => {
     if (expanded) {
       setExpanded(false)

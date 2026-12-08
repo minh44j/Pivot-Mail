@@ -9,6 +9,9 @@ import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
 import { ReaderFind } from './ReaderFind'
 import { SenderCard } from './SenderCard'
+import { InviteCard, ReactionRow } from './MailExtras'
+import type { Reaction } from './MailExtras'
+import type { Answer, Invite } from '../ics'
 import type { PersonInfo } from './SenderCard'
 import { platform } from '../platform'
 import { isBlockedSender, isOwnDomain, looksLikeUs, useTrust } from '../trust'
@@ -44,11 +47,14 @@ interface Props {
   personInfo?: (email: string) => PersonInfo
   onMailTo?: (email: string) => void
   onSearchFor?: (q: string) => void
+  onReact?: (m: Message, emoji: string) => void
+  /** Meeting invitations: read the invitation, send the answer, save it as a calendar file */
+  invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite }: Props) {
   useTrust()
-  const lastId = messages[messages.length - 1]?.id ?? ''
+  const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
   const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
   useEffect(() => {
@@ -177,6 +183,16 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     void platform.copyText(text).then((ok) => onToast(ok ? 'Copied.' : "Couldn't copy."))
   }
 
+  // Gmail emoji reactions are small mails of their own: shown as chips on the mail they answer, not as mails.
+  const shown = messages.filter((m) => !m.reaction)
+  const reactionsOf = new Map<string, Reaction[]>()
+  messages.forEach((r, i) => {
+    if (!r.reaction) return
+    const id = r.rfcInReplyTo?.replace(/[<>\s]/g, '')
+    const parent = (id && shown.find((x) => x.rfcId?.replace(/[<>\s]/g, '') === id)) || [...messages.slice(0, i)].reverse().find((x) => !x.reaction)
+    if (!parent) return
+    reactionsOf.set(parent.id, [...(reactionsOf.get(parent.id) ?? []), { emoji: r.reaction, who: r.from.name || r.from.email, mine: r.folder === 'sent' }])
+  })
   const subject = messages[messages.length - 1]?.subject ?? ''
   const isDraft = messages[messages.length - 1]?.folder === 'drafts'
   return (
@@ -298,7 +314,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       <div className="reader-body">
       <div className="reader-scroll" tabIndex={-1} ref={scrollBox}>
       <div className="reader-zoom" style={{ zoom: zoom / 100 }}>
-        {messages.map((m) => {
+        {shown.map((m) => {
           const expanded = open.has(m.id)
           return (
             <article key={m.id} className={`msg${expanded ? ' open' : ''}`}>
@@ -413,7 +429,9 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                     </div>
                   )}
                   <AttachmentBar attachments={m.attachments} zipName={`${m.subject} attachments`} onToast={onToast} onForwardWith={onForwardWith} />
+                  {m.calendar && invite && <InviteCard m={m} load={invite.load} onAnswer={invite.answer} onSave={invite.save} />}
                   <MessageBody msg={m} darkMail={darkMail} />
+                  {!isDraft && m.folder !== 'drafts' && <ReactionRow list={reactionsOf.get(m.id) ?? []} onReact={onReact ? (e) => onReact(m, e) : undefined} />}
                 </>
               )}
             </article>

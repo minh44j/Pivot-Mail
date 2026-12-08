@@ -106,6 +106,47 @@ export function AttachmentBar({ attachments, zipName, onToast, onForwardWith }: 
     onToast(`Downloaded ${files.length} files as a zip`)
   }
 
+  /**
+   * Save all to a folder (Outlook's "Save all attachments"): the person picks a folder once and every file is written into it,
+   * no zip. Needs the browser's folder picker (Chrome, Edge and the Pivot Mail app have it); elsewhere the button is not shown.
+   */
+  type DirHandle = { getFileHandle: (n: string, o: { create: boolean }) => Promise<{ createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> }
+  const pickDir = (window as unknown as { showDirectoryPicker?: (o?: { mode?: string }) => Promise<DirHandle> }).showDirectoryPicker
+  const saveToFolder = async (files: Attachment[]) => {
+    const pick = (window as unknown as { showDirectoryPicker?: (o?: { mode?: string }) => Promise<DirHandle> }).showDirectoryPicker
+    if (!pick || files.length === 0) return
+    let dir: DirHandle
+    try {
+      dir = await pick({ mode: 'readwrite' })
+    } catch {
+      return // closed without choosing
+    }
+    try {
+      await Promise.all(files.map(ensureBytes))
+    } catch {
+      onToast('Could not fetch the attachment from Gmail. Please try again.')
+      return
+    }
+    const used = new Set<string>()
+    let done = 0
+    for (const f of files) {
+      const base = safeName(f.name) || 'file'
+      let name = base
+      for (let i = 2; used.has(name.toLowerCase()); i++) name = base.replace(/(\.[^.]*)?$/, (ext) => ` (${i})${ext}`)
+      used.add(name.toLowerCase())
+      try {
+        const fh = await dir.getFileHandle(name, { create: true })
+        const w = await fh.createWritable()
+        await w.write(mockBlob(f))
+        await w.close()
+        done++
+      } catch {
+        /* counted below */
+      }
+    }
+    onToast(done === files.length ? `Saved ${done} file${done === 1 ? '' : 's'} to the folder` : `Saved ${done} of ${files.length} files. The others could not be written.`)
+  }
+
   /** Windows app: the files themselves go on the clipboard. A browser can only copy pictures, otherwise the file names. */
   const canCopyFiles = typeof desktop()?.copyFiles === 'function'
   const copyFiles = async (files: Attachment[]) => {
@@ -285,6 +326,11 @@ export function AttachmentBar({ attachments, zipName, onToast, onForwardWith }: 
         <button type="button" className="att-btn" onClick={() => download(attachments)}>
           <Icon name="download" size={16} /> Download all ({attachments.length})
         </button>
+        {pickDir && attachments.length > 1 && (
+          <button type="button" className="att-btn" onClick={() => void saveToFolder(files.length > 0 ? files : attachments)}>
+            <Icon name="folder" size={15} /> {files.length > 0 && files.length < attachments.length ? 'Save selected to folder…' : 'Save all to folder…'}
+          </button>
+        )}
       </div>
       <div className="chips" ref={wrap}>
         {attachments.map((a, i) => (

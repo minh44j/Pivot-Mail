@@ -131,6 +131,10 @@ export interface Bodies {
   html: string
   attachments: RealAttachment[]
   inline: Record<string, InlineImage>
+  /** Gmail emoji reaction (text/vnd.google.email-reaction+json) */
+  reaction?: string
+  /** A meeting invitation or answer (text/calendar): its text, or where to fetch it */
+  calendar?: { text?: string; attachmentId?: string }
 }
 
 /** Walks the MIME tree: the readable bodies and the real attachments (not inline body parts). Depth-limited. */
@@ -145,6 +149,19 @@ export function extractBodies(payload: GPart | undefined): Bodies {
       out.inline[cid.toLowerCase()] = { mime, data: p.body.data, attachmentId: p.body.attachmentId }
       if (p.filename && p.body.attachmentId) all.push({ cid: cid.toLowerCase(), att: { attachmentId: p.body.attachmentId, name: decodeWords(p.filename), mime, size: p.body.size ?? 0 } })
       return
+    }
+    if (mime === 'text/vnd.google.email-reaction+json' && p.body?.data) {
+      try {
+        const j = JSON.parse(decodeBytes(b64urlToBytes(p.body.data), 'utf-8')) as { emoji?: unknown }
+        if (typeof j.emoji === 'string' && j.emoji.length <= 16) out.reaction = j.emoji
+      } catch {
+        /* not a reaction after all */
+      }
+      return
+    }
+    if ((mime === 'text/calendar' || mime === 'application/ics') && !out.calendar && (p.body?.data || p.body?.attachmentId)) {
+      out.calendar = p.body.data ? { text: decodeBytes(b64urlToBytes(p.body.data), charsetOf(p)) } : { attachmentId: p.body.attachmentId }
+      if (!p.filename) return // the invitation itself, not a file the sender attached
     }
     if (p.filename && p.body?.attachmentId) {
       out.attachments.push({ attachmentId: p.body.attachmentId, name: decodeWords(p.filename), mime: mime || 'application/octet-stream', size: p.body.size ?? 0 })

@@ -84,6 +84,12 @@ export interface Message {
   rfcRefs?: string
   /** The sender's own way to stop the mailing (List-Unsubscribe): a web page and / or an address to write to. */
   unsubscribe?: { url?: string; mailto?: string }
+  /** A Gmail emoji reaction to the mail it answers (shown as a chip on that mail, not as a mail of its own) */
+  reaction?: string
+  /** A meeting invitation in the mail (text/calendar) */
+  calendar?: { text?: string; attachmentId?: string }
+  /** In-Reply-To: the mail this one answers */
+  rfcInReplyTo?: string
   /** Real mail: id of the Gmail draft, when known */
   gmailDraftId?: string
 }
