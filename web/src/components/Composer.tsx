@@ -19,6 +19,8 @@ import { desktop } from '../desktop'
 import { RecipientField } from './RecipientField'
 import { ComposeToolbar } from './ComposeToolbar'
 import { TableTools } from './TableTools'
+import { ContextMenu } from './ContextMenu'
+import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
 import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { Icon } from './Icon'
@@ -539,12 +541,116 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
     }
   }
 
+  /** The text and formatting of a paste (from Ctrl+V or from the right-click menu) put into the mail. */
+  const pasteContent = (pasted: string, html: string) => {
+      const mine = matchCopiedEmail(pasted)
+      // An email copied with "Copy email" keeps its header block. Anything else keeps its formatting (tables, colours,
+      // bold, links, pictures), cleaned of anything unsafe; Ctrl+Shift+V still pastes plain text.
+      // Text that arrives garbled ("youâ€™re" for "you’re") is repaired as it lands, and the person is told.
+      let fixed = 0
+      if (mine) document.execCommand('insertHTML', false, sanitizeHtml(mine, { rich: true }))
+      else if (html.trim()) {
+        const r = fixMojibakeHtml(dropDefaultInk(cleanPastedHtml(html)))
+        fixed = r.fixed
+        document.execCommand('insertHTML', false, r.html)
+      } else if (tabTextToTable(pasted)) {
+        document.execCommand('insertHTML', false, tabTextToTable(pasted)!)
+      } else {
+        const r = fixMojibake(pasted)
+        fixed = r.fixed
+        document.execCommand('insertText', false, r.text)
+      }
+      if (fixed > 0) onToast(`Fixed ${fixed} garbled character${fixed === 1 ? '' : 's'} (like â€™ → ’).`)
+    sync()
+  }
+
+  /** "Paste" from the right-click menu: a picture on the clipboard goes into the text; anything else as Ctrl+V would. */
+  const pasteFromMenu = async (plain: boolean) => {
+    const el = ed.current
+    if (!el) return
+    el.focus()
+    try {
+      const items = await navigator.clipboard.read()
+      const files: File[] = []
+      let html = ''
+      let text = ''
+      for (const it of items) {
+        for (const t of it.types) {
+          if (t.startsWith('image/') && /^image\/(png|jpe?g|gif|webp)$/.test(t)) files.push(new File([await it.getType(t)], `image.${t.split('/')[1]!.replace('jpeg', 'jpg')}`, { type: t }))
+          else if (t === 'text/html') html = await (await it.getType(t)).text()
+          else if (t === 'text/plain') text = await (await it.getType(t)).text()
+        }
+      }
+      el.focus()
+      if (plain) {
+        if (text) document.execCommand('insertText', false, text)
+      } else if (files.length > 0 && !html.trim()) await insertPictures(files)
+      else pasteContent(text, html)
+      sync()
+    } catch {
+      // The browser refused to read the clipboard: let the editor paste by itself (Ctrl+V does the same).
+      el.focus()
+      if (!document.execCommand(plain ? 'pasteAndMatchStyle' : 'paste')) onToast('Press Ctrl+V to paste.')
+    }
+  }
+
+  // Right-click in the message body and in the address and subject boxes: Cut, Copy, Paste (pictures too), Select all.
+  const [editMenu, setEditMenu] = useState<{ x: number; y: number; field: HTMLInputElement | HTMLTextAreaElement | null } | null>(null)
+  const editEntries = (): MenuEntry[] => {
+    if (!editMenu) return []
+    const f = editMenu.field
+    const hasSel = f ? (f.selectionStart ?? 0) !== (f.selectionEnd ?? 0) : !(document.getSelection()?.isCollapsed ?? true)
+    const focus = () => (f ?? ed.current)?.focus()
+    const cmd = (c: 'cut' | 'copy') => () => {
+      focus()
+      document.execCommand(c)
+      if (c === 'cut') sync()
+    }
+    const paste = (plain: boolean) => () => {
+      if (!f) return void pasteFromMenu(plain)
+      focus()
+      void navigator.clipboard.readText().then((t) => {
+        focus()
+        document.execCommand('insertText', false, f.tagName === 'INPUT' ? t.replace(/\s*\n\s*/g, ' ') : t)
+      }, () => void document.execCommand('paste'))
+    }
+    const all = () => {
+      focus()
+      if (f) f.select()
+      else {
+        const r = document.createRange()
+        r.selectNodeContents(ed.current!)
+        const sel = document.getSelection()
+        sel?.removeAllRanges()
+        sel?.addRange(r)
+      }
+    }
+    return [
+      { type: 'item', label: 'Cut', icon: 'trash', disabled: !hasSel, onSelect: cmd('cut') },
+      { type: 'item', label: 'Copy', icon: 'copy', disabled: !hasSel, onSelect: cmd('copy') },
+      { type: 'item', label: 'Paste', icon: 'clip', onSelect: paste(false) },
+      { type: 'item', label: 'Paste as plain text', icon: 'draft', onSelect: paste(true) },
+      { type: 'sep' },
+      { type: 'item', label: 'Select all', icon: 'check', onSelect: all },
+    ]
+  }
+
   return (
     <div
       className={`composer${dragging ? ' drag' : ''}${expanded && rect ? ' expanded' : ''}`}
       style={expanded && rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height, right: 'auto', bottom: 'auto' } : undefined}
       role="dialog"
       aria-label="New message"
+      onContextMenu={(e) => {
+        const t = e.target as HTMLElement
+        if (t.closest('[data-sig], [data-quote]') && !t.closest('[contenteditable="true"]')) return
+        const field = t.closest('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null
+        if (field && (field.type === 'file' || field.readOnly || field.disabled || ['checkbox', 'radio', 'button'].includes(field.type))) return
+        if (!field && !t.closest('[aria-label="Message body"]')) return
+        e.preventDefault()
+        e.stopPropagation()
+        setEditMenu({ x: e.clientX, y: e.clientY, field })
+      }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
@@ -827,27 +933,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
               return
             }
             e.preventDefault()
-            const pasted = e.clipboardData.getData('text/plain')
-            const html = e.clipboardData.getData('text/html')
-            const mine = matchCopiedEmail(pasted)
-            // An email copied with "Copy email" keeps its header block. Anything else keeps its formatting (tables, colours,
-            // bold, links, pictures), cleaned of anything unsafe; Ctrl+Shift+V still pastes plain text.
-            // Text that arrives garbled ("youâ€™re" for "you’re") is repaired as it lands, and the person is told.
-            let fixed = 0
-            if (mine) document.execCommand('insertHTML', false, sanitizeHtml(mine, { rich: true }))
-            else if (html.trim()) {
-              const r = fixMojibakeHtml(dropDefaultInk(cleanPastedHtml(html)))
-              fixed = r.fixed
-              document.execCommand('insertHTML', false, r.html)
-            } else if (tabTextToTable(pasted)) {
-              document.execCommand('insertHTML', false, tabTextToTable(pasted)!)
-            } else {
-              const r = fixMojibake(pasted)
-              fixed = r.fixed
-              document.execCommand('insertText', false, r.text)
-            }
-            if (fixed > 0) onToast(`Fixed ${fixed} garbled character${fixed === 1 ? '' : 's'} (like â€™ → ’).`)
-            sync()
+            pasteContent(e.clipboardData.getData('text/plain'), e.clipboardData.getData('text/html'))
           }}
           onKeyDown={(e) => {
             if (mention && mentionList.length > 0 && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
@@ -975,6 +1061,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
           }}
         />
       )}
+      {editMenu && <ContextMenu x={editMenu.x} y={editMenu.y} entries={editEntries()} onClose={() => setEditMenu(null)} />}
     </div>
   )
 }
