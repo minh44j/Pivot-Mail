@@ -6426,3 +6426,30 @@ body.compose-only .notices, body.compose-only .modal-backdrop, body.compose-only
 .sender-list .grow { flex: 1; min-width: 0; }
 .sender-add { display: flex; gap: 6px; }
 .sender-add .input { flex: 1; min-width: 0; }
+/* Find in this mail (ReaderFind.tsx) */
+.reader-find { display: flex; align-items: center; gap: 6px; margin: 0 16px 8px; padding: 6px 8px 6px 12px; border-radius: 10px; background: color-mix(in srgb, #8e8e93 10%, transparent); animation: pm-note-in 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.reader-find .input { flex: 1; min-width: 0; height: 30px; }
+.reader-find .rf-count { min-width: 64px; font-size: 12px; color: var(--label-2); text-align: right; white-space: nowrap; }
+.reader-find .rf-up { transform: rotate(180deg); }
+::highlight(pm-rfind) { background: #ffe58a; color: inherit; }
+::highlight(pm-rfind-cur) { background: #ff9632; color: #000; }
+@media (prefers-reduced-motion: reduce) { .reader-find { animation: none; } }
+/* Sender card (SenderCard.tsx) */
+.sc-hover { cursor: default; }
+.sender-card { position: fixed; z-index: 90; width: min(340px, calc(100vw - 16px)); padding: 14px; border-radius: 14px; background: var(--surface); color: inherit; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); animation: sc-in 0.2s cubic-bezier(0.22, 1, 0.36, 1); font-size: 13px; }
+.sc-top { display: flex; gap: 12px; align-items: center; }
+.sc-who { display: grid; min-width: 0; gap: 1px; }
+.sc-who strong { font-size: 15px; overflow-wrap: anywhere; }
+.sc-who small { color: var(--label-2); }
+.sc-mail { border: 0; background: none; padding: 0; color: var(--accent-text, var(--accent)); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.sc-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; color: var(--label-2); }
+.sc-facts b { color: var(--label); }
+.sc-refs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sc-ref { height: 24px; padding: 0 9px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); font: 600 12px/1 inherit; font-family: inherit; cursor: pointer; }
+.sc-actions, .sc-trust { display: flex; gap: 6px; margin-top: 12px; }
+.sc-trust { margin-top: 6px; }
+.sc-actions button, .sc-trust button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.sc-actions button:hover, .sc-trust button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.sc-trust button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 9%, transparent); }
+@keyframes sc-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sender-card { animation: none; } }

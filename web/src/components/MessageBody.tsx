@@ -70,7 +70,7 @@ export function warmMailView(msg: Message): void {
 }
 
 /** Sanitised HTML in a sandboxed iframe: no scripts, no forms, no top navigation, strict CSP. */
-function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
+function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: string; darkMail?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [h, setH] = useState(60)
   // Mail is written for a white page. In the dark theme it is shown on a white sheet (with some room around the text) rather than guessed into dark colours.
@@ -79,7 +79,10 @@ function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
   const safe = html
   // The mail's own (cleaned) style sheet comes after the base look so it wins, as in Gmail; the white sheet in dark mode last.
   const own = css ? `<style>${css}</style>` : ''
-  const sheet = dark ? '<style>html{background:#fff!important}body{padding:12px 14px!important}</style>' : ''
+  // "Dark background" (the reading pane's sun / moon): the mail's colours are turned over, pictures turned back.
+  const sheet = darkMail
+    ? '<style>html{background:#fff!important;filter:invert(.9) hue-rotate(180deg)}body{padding:12px 14px!important}img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}</style>'
+    : dark ? '<style>html{background:#fff!important}body{padding:12px 14px!important}</style>' : ''
   const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><base target="_blank"><style>${FRAME_CSS}</style>${own}${sheet}</head><body><div id="pm-mail">${safe}</div></body></html>`
 
   /**
@@ -144,6 +147,13 @@ function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
       setMenu({ x: r.left + e.clientX, y: r.top + e.clientY, href: a?.href ?? '', linkText: (a?.textContent ?? '').trim(), sel, img: /^https?:/.test(img) ? img : '', flagged: !!a?.hasAttribute('data-mismatch'), doc: d })
     })
     d.addEventListener('pointerdown', () => setMenu(null))
+    // F4, or Ctrl/Cmd+F while reading inside the mail: find in this mail (the frame's keys do not reach the app).
+    d.addEventListener('keydown', (e) => {
+      if (e.key === 'F4' || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f')) {
+        e.preventDefault()
+        window.dispatchEvent(new CustomEvent('pm-reader-find'))
+      }
+    })
     d.addEventListener('mouseover', (e) => {
       const a = linkOf(e.target)
       if (!a) return
@@ -209,7 +219,7 @@ function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="no-referrer"
       srcDoc={doc}
-      style={dark ? { height: h, background: '#fff', borderRadius: 10 } : { height: h }}
+      style={darkMail ? { height: h, background: '#1a1a1a', borderRadius: 10 } : dark ? { height: h, background: '#fff', borderRadius: 10 } : { height: h }}
       onLoad={onLoad}
     />
     {menu && createPortal(<ContextMenu x={menu.x} y={menu.y} entries={entries()} onClose={() => setMenu(null)} />, document.body)}
@@ -231,7 +241,7 @@ function HtmlFrame({ html, css = '' }: { html: string; css?: string }) {
   )
 }
 
-export function MessageBody({ msg }: { msg: Message }) {
+export function MessageBody({ msg, darkMail = false }: { msg: Message; darkMail?: boolean }) {
   // Real mail: the list only has the first lines until the whole message has been fetched.
   if (msg.loaded === false) {
     return (
@@ -243,10 +253,10 @@ export function MessageBody({ msg }: { msg: Message }) {
       </div>
     )
   }
-  return <FullBody key={msg.id} msg={msg} />
+  return <FullBody key={msg.id} msg={msg} darkMail={darkMail} />
 }
 
-function FullBody({ msg }: { msg: Message }) {
+function FullBody({ msg, darkMail }: { msg: Message; darkMail: boolean }) {
   const [showQuote, setShowQuote] = useState(false)
 
   // Images placed inside the message (cid:) are fetched from Gmail and drawn in place. They are gathered and applied together (once
@@ -315,7 +325,7 @@ function FullBody({ msg }: { msg: Message }) {
         </div>
       )}
       {view.kind === 'html' ? (
-        <HtmlFrame html={full} css={view.css} />
+        <HtmlFrame html={full} css={view.css} darkMail={darkMail} />
       ) : (
         <div className="msg-body">
           {view.main}

@@ -7,6 +7,9 @@ import { AttachmentBar } from './AttachmentBar'
 import { Icon } from './Icon'
 import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
+import { ReaderFind } from './ReaderFind'
+import { SenderCard } from './SenderCard'
+import type { PersonInfo } from './SenderCard'
 import { platform } from '../platform'
 import { isBlockedSender, isOwnDomain, looksLikeUs, useTrust } from '../trust'
 import { cleanZoom, stepZoom, DEFAULT_ZOOM } from '../readerZoom'
@@ -37,9 +40,13 @@ interface Props {
   /** Junk Email: move the conversation back to the Inbox */
   onNotJunk?: (m: Message) => void
   onUnsubscribe?: (m: Message) => void
+  /** The sender card: what is known about a person, and its actions */
+  personInfo?: (email: string) => PersonInfo
+  onMailTo?: (email: string) => void
+  onSearchFor?: (q: string) => void
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor }: Props) {
   useTrust()
   const lastId = messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
@@ -70,6 +77,45 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     platform.storage.set('pm.readerZoom', String(z))
   }
   const scrollBox = useRef<HTMLDivElement>(null)
+  // Find in this mail (F4; Ctrl/Cmd+F while the reading pane has the focus).
+  const [finding, setFinding] = useState(false)
+  useEffect(() => {
+    const open = () => setFinding(true)
+    const key = (e: KeyboardEvent) => {
+      const inReader = !!(document.activeElement as HTMLElement | null)?.closest?.('.reader')
+      if (e.key === 'F4' || (inReader && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f')) {
+        e.preventDefault()
+        e.stopPropagation()
+        setFinding(true)
+      }
+    }
+    window.addEventListener('pm-reader-find', open)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('pm-reader-find', open)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [])
+  // The sender card: opens when the pointer rests on a sender a moment, stays while the pointer is on the card.
+  const [card, setCard] = useState<{ name: string; email: string; anchor: DOMRect } | null>(null)
+  const cardTimer = useRef(0)
+  const hoverOn = (p: { name: string; email: string }) => (e: React.MouseEvent) => {
+    if (!personInfo || !p.email) return
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    window.clearTimeout(cardTimer.current)
+    cardTimer.current = window.setTimeout(() => setCard({ ...p, anchor: r }), 380)
+  }
+  const hoverOff = () => {
+    window.clearTimeout(cardTimer.current)
+    cardTimer.current = window.setTimeout(() => setCard(null), 220)
+  }
+  useEffect(() => () => window.clearTimeout(cardTimer.current), [])
+  // Dark background for mail (Outlook's sun / moon), remembered on this computer.
+  const [darkMail, setDarkMailState] = useState(() => platform.storage.get('pm.darkMail') === '1')
+  const setDarkMail = (v: boolean) => {
+    setDarkMailState(v)
+    platform.storage.set('pm.darkMail', v ? '1' : '0')
+  }
   const zoomRef = useRef(zoom)
   useEffect(() => {
     zoomRef.current = zoom
@@ -173,6 +219,12 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               +
             </button>
           </span>
+          <button type="button" className={`ra-icon${finding ? ' on' : ''}`} onClick={() => setFinding((v) => !v)} aria-label="Find in this mail" aria-pressed={finding} title="Find in this mail (F4)">
+            <Icon name="findReplace" size={18} />
+          </button>
+          <button type="button" className="ra-icon" onClick={() => setDarkMail(!darkMail)} aria-label={darkMail ? 'Light background for mail' : 'Dark background for mail'} aria-pressed={darkMail} title={darkMail ? 'Light background for mail' : 'Dark background for mail'}>
+            <Icon name={darkMail ? 'sun' : 'moon'} size={18} />
+          </button>
           {onPopout && (
             <button type="button" className="ra-icon" onClick={onPopout} aria-label="Open in a new window">
               <Icon name="popout" size={18} />
@@ -220,6 +272,29 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           ))}
         </div>
       )}
+      {card && personInfo && (
+        <SenderCard
+          person={card}
+          anchor={card.anchor}
+          info={personInfo(card.email)}
+          onEnter={() => window.clearTimeout(cardTimer.current)}
+          onLeave={() => setCard(null)}
+          onCopy={(t) => copy(t)}
+          onMail={(e) => {
+            setCard(null)
+            onMailTo?.(e)
+          }}
+          onSearch={(e) => {
+            setCard(null)
+            onSearchFor?.(`from:${e}`)
+          }}
+          onRef={(r) => {
+            setCard(null)
+            onSearchFor?.(r)
+          }}
+        />
+      )}
+      {finding && <ReaderFind root={scrollBox} watch={`${lastId}|${[...open].join(',')}|${darkMail}`} onClose={() => setFinding(false)} />}
       <div className="reader-body">
       <div className="reader-scroll" tabIndex={-1} ref={scrollBox}>
       <div className="reader-zoom" style={{ zoom: zoom / 100 }}>
@@ -245,11 +320,13 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   toggle(m.id)
                 }}
               >
-                <SenderAvatar email={m.from.email} name={m.from.name} size={expanded ? 44 : 32} />
+                <span className="sc-hover" onMouseEnter={hoverOn(m.from)} onMouseLeave={hoverOff}>
+                  <SenderAvatar email={m.from.email} name={m.from.name} size={expanded ? 44 : 32} />
+                </span>
                 {expanded ? (
                   <span className="grow msg-who">
                     <span className="msg-line">
-                      <strong>{m.from.name}</strong>
+                      <strong className="sc-hover" onMouseEnter={hoverOn(m.from)} onMouseLeave={hoverOff}>{m.from.name}</strong>
                       {m.from.email && !isOwnDomain(m.from.email) && m.folder !== 'sent' && m.folder !== 'drafts' && (
                         <span className="tag-outside" title={`From outside Pivot: ${m.from.email}`}>
                           Outside
@@ -336,7 +413,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                     </div>
                   )}
                   <AttachmentBar attachments={m.attachments} zipName={`${m.subject} attachments`} onToast={onToast} onForwardWith={onForwardWith} />
-                  <MessageBody msg={m} />
+                  <MessageBody msg={m} darkMail={darkMail} />
                 </>
               )}
             </article>

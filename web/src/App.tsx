@@ -62,6 +62,7 @@ import { DEFAULT_FONT, DEFAULT_SIZE, isFont, isSize, withFont } from './composeF
 import { setOwnDomains } from './logo'
 import type { Contact } from './data/contacts'
 import { WhenDialog } from './components/WhenDialog'
+import type { PersonInfo } from './components/SenderCard'
 import { fmtWhen } from './when'
 import type { WhenMode } from './when'
 import { OriginalDialog } from './components/OriginalDialog'
@@ -1793,6 +1794,15 @@ export default function App() {
   }
 
   const [unsub, setUnsub] = useState<Message | null>(null)
+  /** For the sender card: the mail held here with a person, and the reference numbers it is about. */
+  const personInfo = (email: string): PersonInfo => {
+    const e = email.toLowerCase()
+    const withThem = messagesRef.current.filter((m) => m.from.email.toLowerCase() === e || m.to.some((p) => p.email.toLowerCase() === e) || (m.cc ?? []).some((p) => p.email.toLowerCase() === e))
+    const sorted = [...withThem].sort((a, b) => b.date.localeCompare(a.date))
+    const refs: string[] = []
+    for (const m of sorted) for (const r of m.subject.match(/\bP[ST]\d{7}\b/g) ?? []) if (!refs.includes(r)) refs.push(r)
+    return { count: new Set(withThem.map((m) => m.id)).size, last: sorted.find((m) => m.from.email.toLowerCase() === e)?.date, refs }
+  }
   const m_name = (m: Message) => m.from.name || m.from.email
   const [when, setWhen] = useState<{ mode: WhenMode; rowIds: string[] } | null>(null)
   /** Messages on their way to Gmail right now ("Sending…" shows while there are any). Sending is instant: no undo wait (Minhaj, 2026-11-22). */
@@ -3545,6 +3555,12 @@ export default function App() {
             onPopout={() => selectedRow && popOut(selectedRow.msg)}
             onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
             onUnsubscribe={(m) => setUnsub(m)}
+            personInfo={personInfo}
+            onMailTo={(e) => openCompose({ to: e })}
+            onSearchFor={(q) => {
+              setQuery(q)
+              window.setTimeout(() => searchEl.current?.focus(), 0)
+            }}
             flagged={Boolean(selectedRow?.msg.flagged)}
             unread={Boolean(selectedRow?.unread)}
           />

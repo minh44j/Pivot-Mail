@@ -28,6 +28,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       { keys: ['Ctrl+F', 'Ctrl+E', 'F3', '/'], desc: 'Search mail' },
       { keys: ['Esc'], desc: 'Clear search, then return to the list' },
+      { keys: ['F4'], desc: 'Find in the open mail (Ctrl+F too, while reading it)' },
       { keys: ['↓', '↑', 'Enter'], desc: 'In the search box: pick a suggestion (↓ goes to the results when there are none)' },
       { keys: ['Ctrl+Y', 'Ctrl+G'], desc: 'Go to folder' },
       { keys: ['Ctrl+Shift+I'], desc: 'Go to Inbox' },
