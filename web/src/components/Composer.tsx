@@ -22,6 +22,8 @@ import { TableTools } from './TableTools'
 import { ImageTools } from './ImageTools'
 import { FindReplace } from './FindReplace'
 import { outsiders } from '../sendPrefs'
+import { htmlToPlain } from '../richtext'
+import { buildMime, parseRecipients } from '../gmail/compose'
 import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
@@ -44,6 +46,8 @@ interface Props {
   mailsToAttach?: (q: string) => Message[]
   /** A mail as a .eml file */
   mailAsFile?: (m: Message) => Promise<File | null>
+  /** Move this mail to a window of its own */
+  onPopOut?: (d: ComposeInit) => void
   onSend: (d: ComposeInit, opts?: { sendAt?: string }) => void
   /** draft: what was typed (kept in Drafts); discarded: delete the open draft */
   onClose: (draft?: ComposeInit, discarded?: boolean) => void
@@ -118,7 +122,7 @@ function keepLocally(d: ComposeInit): 'saved' | 'nopics' | 'failed' {
   return platform.storage.set(DRAFT_KEY, JSON.stringify(forStorage({ ...d, body }))) ? 'nopics' : 'failed'
 }
 
-export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
+export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, onPopOut, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
   const { templates, font } = useSettings()
   const [initialHtml] = useState(() => initialBody(init, accounts))
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
@@ -168,6 +172,38 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const [optMenu, setOptMenu] = useState<{ x: number; y: number } | null>(null)
   const [showReplyTo, setShowReplyTo] = useState(() => !!init.replyTo)
   const [a11y, setA11y] = useState<string[] | null>(null)
+  const [zoom, setZoom] = useState(100)
+  /** Plain text (Outlook: Format Text > Plain Text): the formatting goes, the words stay. */
+  const togglePlain = () => {
+    const el = ed.current
+    if (!d.plainText && el) {
+      const keep = Array.from(el.querySelectorAll<HTMLElement>('[data-sig], [data-quote]'))
+      const writing = el.cloneNode(true) as HTMLElement
+      for (const k of Array.from(writing.querySelectorAll('[data-sig], [data-quote]'))) k.remove()
+      const text = htmlToPlain(writing.innerHTML, true)
+      el.innerHTML = text.split('\n').map((l) => `<div>${l ? escapeHtml(l) : '<br>'}</div>`).join('')
+      for (const k of keep) el.appendChild(k)
+      sync()
+    }
+    setD((p) => ({ ...p, plainText: !p.plainText, body: ed.current?.innerHTML ?? p.body }))
+  }
+  /** The mail as it stands, as a .eml file (opens in Outlook, Apple Mail, Thunderbird). */
+  const saveAsFile = async () => {
+    const acc = accounts.find((a) => a.id === d.accountId)
+    const files = []
+    for (const a of d.attachments) if (a.file instanceof File) files.push({ name: a.name, mime: a.mime || 'application/octet-stream', bytes: new Uint8Array(await a.file.arrayBuffer()) })
+    const html = ed.current?.innerHTML ?? d.body
+    const mime = buildMime({ from: { name: acc?.name ?? '', email: acc?.email ?? '' }, to: parseRecipients(d.to), cc: parseRecipients(d.cc), bcc: [], subject: d.subject || '(no subject)', html, text: htmlToPlain(html, true), attachments: files })
+    const name = `${(d.subject || 'Message').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 80) || 'Message'}.eml`
+    platform.saveBlob(new Blob([mime], { type: 'message/rfc822' }), name)
+  }
+  const printDraft = () => {
+    const acc = accounts.find((a) => a.id === d.accountId)
+    const row = (k: string, v: string) => (v.trim() ? `<tr><th>${k}</th><td>${escapeHtml(v)}</td></tr>` : '')
+    platform.printHtml(
+      `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(d.subject || 'Message')}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;margin:24px}table.h{border-collapse:collapse;margin-bottom:16px}table.h th{text-align:left;padding:2px 12px 2px 0;color:#555;font-weight:600}h1{font-size:16pt;margin:0 0 12px}</style></head><body><h1>${escapeHtml(d.subject || '(no subject)')}</h1><table class="h">${row('From', acc ? `${acc.name} <${acc.email}>` : '')}${row('To', d.to)}${row('Cc', d.cc)}</table>${ed.current?.innerHTML ?? d.body}</body></html>`,
+    )
+  }
   /** Accessibility check (Outlook: Check Accessibility): pictures with no alt text, links that only say "click here", text too pale. */
   const checkAccessibility = () => {
     const el = ed.current
@@ -729,7 +765,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
 
   return (
     <div
-      className={`composer${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}`}
+      className={`composer${d.plainText ? ' plain' : ''}${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}`}
       style={expanded && rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height, right: 'auto', bottom: 'auto' } : undefined}
       role="dialog"
       aria-label="New message"
@@ -835,6 +871,22 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             </>
           ) : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : ''}
         </span>
+        <span className="cz-zoom only-desktop" role="group" aria-label="Zoom">
+          <button type="button" className="icon-btn" aria-label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom((z) => Math.max(50, z - 10))}>
+            −
+          </button>
+          <button type="button" className="cz-pct" aria-label="Reset zoom" title="Reset zoom" onClick={() => setZoom(100)}>
+            {zoom}%
+          </button>
+          <button type="button" className="icon-btn" aria-label="Zoom in" disabled={zoom >= 200} onClick={() => setZoom((z) => Math.min(200, z + 10))}>
+            +
+          </button>
+        </span>
+        {onPopOut && (
+          <button type="button" className="icon-btn only-desktop" onClick={() => onPopOut({ ...latest.current, body: ed.current?.innerHTML ?? latest.current.body })} aria-label="Open in new window" title="Open in new window">
+            <Icon name="popout" />
+          </button>
+        )}
         <button type="button" className="icon-btn only-desktop" onClick={toggleExpanded} aria-label={expanded ? 'Restore size' : 'Expand to reading pane size'}>
           <Icon name={expanded ? 'collapse' : 'expand'} />
         </button>
@@ -1074,7 +1126,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           ref={ed}
           className="editor"
           // Written in the font it is sent in (Settings → General → Default font).
-          style={{ fontFamily: fontStack(font.family), fontSize: `${font.size}pt` }}
+          style={{ fontFamily: fontStack(font.family), fontSize: `${font.size}pt`, zoom: zoom === 100 ? undefined : zoom / 100 }}
           contentEditable
           suppressContentEditableWarning
           role="textbox"
@@ -1269,6 +1321,10 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
               ...[1, 2, 3, 7].map((n): MenuEntry => ({ type: 'item', label: n === 7 ? 'In a week' : `In ${n} day${n === 1 ? '' : 's'}`, icon: d.followUpDays === n ? 'check' : undefined, onSelect: () => setD((p) => ({ ...p, followUpDays: p.followUpDays === n ? undefined : n })) })),
               { type: 'sep' },
               { type: 'item', label: 'Check accessibility', icon: 'eye', onSelect: checkAccessibility },
+              { type: 'sep' },
+              { type: 'item', label: d.plainText ? 'Switch to formatted text' : 'Plain text (no formatting)', icon: d.plainText ? 'check' : undefined, onSelect: togglePlain },
+              { type: 'item', label: 'Print', icon: 'print', onSelect: printDraft },
+              { type: 'item', label: 'Save as file (.eml)', icon: 'download', onSelect: () => void saveAsFile() },
             ]}
             onClose={() => setOptMenu(null)}
           />,

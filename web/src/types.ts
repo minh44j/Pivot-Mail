@@ -118,6 +118,8 @@ export interface ComposeInit {
   replyTo?: string
   /** Remind me if nobody replies within this many days */
   followUpDays?: number
+  /** Written as plain text: no formatting toolbar, sent without styling */
+  plainText?: boolean
   /** Opened again after a send that did not go: counts as written (closing keeps it), never as a blank new mail */
   unsent?: boolean
 }

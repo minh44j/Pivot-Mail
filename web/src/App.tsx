@@ -1691,6 +1691,55 @@ export default function App() {
     [accountId],
   )
 
+  /* ---------- "Open in new window": a mail being written moves to a window of its own (Outlook's pop-out) ---------- */
+  const popKey = useMemo(() => (typeof location !== 'undefined' ? (location.hash.match(/^#compose=([\w-]+)$/)?.[1] ?? null) : null), [])
+  const popOpened = useRef(false)
+  useEffect(() => {
+    if (!popKey) return
+    document.body.classList.add('compose-only')
+    document.title = 'New message'
+    return () => document.body.classList.remove('compose-only')
+  }, [popKey])
+  useEffect(() => {
+    if (!popKey || popOpened.current || accountList.length === 0) return
+    popOpened.current = true
+    let init: ComposeInit | null = null
+    try {
+      init = JSON.parse(localStorage.getItem(`pm.popout.${popKey}`) ?? 'null') as ComposeInit | null
+      localStorage.removeItem(`pm.popout.${popKey}`)
+    } catch {
+      init = null
+    }
+    openCompose(init ?? {})
+  }, [popKey, accountList.length, openCompose])
+  // The mail was sent or closed: the window has done its job.
+  useEffect(() => {
+    if (!popKey || !popOpened.current || compose !== null) return
+    const t = window.setTimeout(() => window.close(), 1500)
+    return () => window.clearTimeout(t)
+  }, [popKey, compose])
+  const popOutCompose = (d: ComposeInit) => {
+    if (d.attachments.some((a) => a.file instanceof File)) {
+      showToast('Open in a new window before adding files from this computer.')
+      return
+    }
+    const key = `p${stamp()}`
+    try {
+      localStorage.setItem(`pm.popout.${key}`, JSON.stringify(d))
+    } catch {
+      showToast('This mail is too large to move to a new window.')
+      return
+    }
+    const w = window.open(`${location.pathname}${location.search}#compose=${key}`, '_blank', 'popup=yes,width=980,height=800')
+    if (!w) {
+      localStorage.removeItem(`pm.popout.${key}`)
+      showToast('The browser blocked the new window. Allow pop-ups for this site.')
+      return
+    }
+    composerExit('close')
+    setCompose(null)
+  }
+
   const [when, setWhen] = useState<{ mode: WhenMode; rowIds: string[] } | null>(null)
   /** Messages on their way to Gmail right now ("Sending…" shows while there are any). Sending is instant: no undo wait (Minhaj, 2026-11-22). */
   const [sendingCount, setSendingCount] = useState(0)
@@ -1919,10 +1968,15 @@ export default function App() {
       if (outboxRef.current.length > 0) void drainRef.current()
     }, 5_000)
     const kick = () => void drainRef.current()
+    const ping = (e: StorageEvent) => {
+      if (e.key === 'pm.outbox.ping') void refreshOutbox().then(() => drainRef.current())
+    }
+    window.addEventListener('storage', ping)
     window.addEventListener('online', kick)
     document.addEventListener('visibilitychange', kick)
     return () => {
       window.clearInterval(tick)
+      window.removeEventListener('storage', ping)
       window.removeEventListener('online', kick)
       document.removeEventListener('visibilitychange', kick)
     }
@@ -2059,6 +2113,12 @@ export default function App() {
         // The copy kept while writing is no longer needed: the outbox holds the message now.
         platform.storage.remove('pm.draft')
         await refreshOutbox()
+        // Another Pivot Mail window (the main one, when this mail was written in its own window) picks it up too.
+        try {
+          localStorage.setItem('pm.outbox.ping', String(Date.now()))
+        } catch {
+          /* storage blocked */
+        }
         if (sendAt) showToast(`Scheduled for ${fmtWhen(sendAt)}. Sends while Pivot Mail is open, or when you next open it.`)
         else if (hold > 0)
           showToast('Sending…', {
@@ -3331,6 +3391,7 @@ export default function App() {
           noSchedule={false}
           mailsToAttach={mailsToAttach}
           mailAsFile={mailAsFile}
+          onPopOut={popKey ? undefined : popOutCompose}
           pendingTemplate={pendingTemplate}
           onTemplateUsed={() => setPendingTemplate(null)}
           onSend={(d, opts) => (opts?.sendAt ? scheduleSend(d, opts.sendAt) : sendNow(d))}

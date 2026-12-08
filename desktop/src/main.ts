@@ -408,6 +408,18 @@ function guard(contents: WebContents): void {
     if (u.protocol === 'https:' || u.protocol === 'http:') void shell.openExternal(u.href)
   })
   contents.setWindowOpenHandler(({ url }) => {
+    // "Open in new window" on a mail being written: Pivot Mail itself in a second window, showing only that mail.
+    try {
+      const u = new URL(url)
+      if (isSameSite(u) && u.hash.startsWith('#compose=')) {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: { width: 980, height: 800, minWidth: 560, minHeight: 480, autoHideMenuBar: true, title: 'New message', webPreferences: { preload: asset('dist', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } },
+        }
+      }
+    } catch {
+      /* not a URL */
+    }
     // Print and file previews open as blob: windows of this app; everything else goes to the normal browser.
     if (url.startsWith('blob:') || url === 'about:blank') {
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } } }
