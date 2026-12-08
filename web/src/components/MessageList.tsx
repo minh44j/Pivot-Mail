@@ -383,6 +383,11 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
                 <Icon name="important" size={14} tone="red" />
               </span>
             )}
+            {msg.pinned && (
+              <span className="icon-inline" role="img" aria-label="Pinned">
+                <Icon name="pin" size={14} tone="blue" />
+              </span>
+            )}
             {msg.flagged && (
               <span className="icon-inline" role="img" aria-label="Flagged">
                 <Icon name="flag" size={14} tone="orange" />

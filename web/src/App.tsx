@@ -28,6 +28,8 @@ import type { Changes } from './gmail/history'
 import { applyLabelIds } from './gmail/map'
 import { allJobs, exclusively, putJob, removeJob, retryDelay, clearOutbox, isHeld } from './outbox'
 import { followUps, setFollowUps, undoSeconds } from './sendPrefs'
+import { loadIgnored, loadMeta, saveIgnored, saveMeta, setMeta, withMeta } from './localMeta'
+import type { MetaMap } from './localMeta'
 import type { OutJob } from './outbox'
 import { createLabel, createDraft, deleteDraft, deleteLabel, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameLabel, sendRaw, updateDraft } from './gmail/client'
 import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } from './gmail/compose'
@@ -436,6 +438,17 @@ export default function App() {
     setMessages((prev) => prev.map((m) => (set.has(m.id) ? { ...m, ...change } : m)))
   }, [])
 
+  /* ---------- real mailboxes: colour, follow-up date, pin, snooze and ignore, kept on this device (localMeta.ts) ---------- */
+  const [meta, setMetaState] = useState<MetaMap>(loadMeta)
+  const updateMeta = useCallback((ids: string[], change: Parameters<typeof setMeta>[2]) => {
+    setMetaState((m) => {
+      const next = setMeta(m, ids, change)
+      saveMeta(next)
+      return next
+    })
+  }, [])
+  const [ignored, setIgnored] = useState<Record<string, number>>(loadIgnored)
+
   const pushUndo = useCallback((group: Message[]) => {
     undoStack.current.push(group)
   }, [])
@@ -466,6 +479,8 @@ export default function App() {
   const [removedIds, setRemovedIds] = useStored<string[]>('pm.accounts.removed', [], isStrings)
   // Real mailboxes come from the server once someone has signed in; the preview keeps its sample mailboxes.
   const realMode = authUser !== null
+  const realModeRef = useRef(realMode)
+  realModeRef.current = realMode
 
   // Every change made here (delete, move, read, flag...) is also written to this device's copy, so the next visit
   // starts from what you left, not from an older picture. Compared one second after the last change.
@@ -487,6 +502,22 @@ export default function App() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [messages, realMode])
+
+  // The local entries laid over the mail from Gmail, again whenever either changes.
+  useEffect(() => {
+    if (!realMode) return
+    setMessages((prev) => {
+      let changed = false
+      const out = prev.map((m) => {
+        const e = meta[m.id]
+        if (!e && !m.colour && !m.dueAt && !m.pinned && !m.snoozedUntil && m.folder !== 'snoozed') return m
+        const n = withMeta(m, e)
+        if (n) changed = true
+        return n ?? m
+      })
+      return changed ? out : prev
+    })
+  }, [messages, meta, realMode])
 
   const [realAccounts, setRealAccounts] = useState<AuthAccount[] | null>(null)
   const [gmailInfo, setGmailInfo] = useState<Record<string, { total: number } | 'error'>>({})
@@ -984,7 +1015,14 @@ export default function App() {
 
       // Alert for new unread mail in the Inbox, not for what we sent ourselves.
       const me = realAccountsRef.current.find((x) => x.id === accountId)?.email
-      const fresh2 = added.filter((m) => m.folder === 'inbox' && m.unread && m.from.email !== me && !known.has(m.id))
+      // Ignored conversations: new mail in them goes straight to Deleted Items, with no alert.
+      const ign = loadIgnored()
+      const muted = [...new Set(added.filter((m) => m.folder === 'inbox' && ign[`${accountId}/${m.threadId}`]).map((m) => m.threadId))]
+      if (muted.length > 0) {
+        setMessages((prev) => prev.map((m) => (m.accountId === accountId && muted.includes(m.threadId) && m.folder === 'inbox' ? { ...m, folder: 'deleted' } : m)))
+        void Promise.all(muted.map((t) => moveThread(accountId, t, 'inbox', 'deleted').catch(() => undefined)))
+      }
+      const fresh2 = added.filter((m) => m.folder === 'inbox' && m.unread && m.from.email !== me && !known.has(m.id) && !muted.includes(m.threadId))
       if (fresh2.length > 0) void notifyNewMail(accountId, fresh2, me ?? '')
     },
     [ensureLabels, mergeIn, loadThread, notifyNewMail],
@@ -1534,7 +1572,7 @@ export default function App() {
     prepareMemo(rowsMemo.current, parsed)
     const active = new Set(smart)
     const inScope = scope.filter((m) => (liveOn || matchesMemo(m, parsed, rowsMemo.current)) && smartMatches(m, active, now))
-    inScope.sort((a, b) => b.date.localeCompare(a.date))
+    inScope.sort((a, b) => (!!a.pinned === !!b.pinned ? b.date.localeCompare(a.date) : a.pinned ? -1 : 1))
     if (!threaded) return inScope.map((msg) => ({ msg, count: 1, unread: msg.unread }))
     const byThread = new Map<string, Row>()
     for (const msg of inScope) {
@@ -2168,6 +2206,7 @@ export default function App() {
   // Scheduled mail is sent and snoozed mail comes back when its time arrives.
   useEffect(() => {
     const tick = () => {
+      if (realModeRef.current) return
       const n = stamp()
       const due = messagesRef.current.filter((m) => (m.folder === 'scheduled' && m.sendAt && Date.parse(m.sendAt) <= n) || (m.folder === 'snoozed' && m.snoozedUntil && Date.parse(m.snoozedUntil) <= n))
       if (due.length === 0) return
@@ -2524,6 +2563,33 @@ export default function App() {
     }
   }, [sim])
 
+  // Real mailboxes: snoozed mail comes back to the Inbox, unread, when its time arrives (checked every 15 s).
+  useEffect(() => {
+    if (!realMode) return
+    const tick = () => {
+      const n = Date.now()
+      const due = Object.entries(meta).filter(([, e]) => e.snoozedUntil && e.thread && Date.parse(e.snoozedUntil) <= n)
+      if (due.length === 0) return
+      const ids = due.map(([id]) => id)
+      updateMeta(ids, { snoozedUntil: undefined })
+      setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, folder: 'inbox', unread: true, snoozedUntil: undefined } : m)))
+      // One Gmail call pair per conversation; the id is "<account>:<gmail id>".
+      const ts = [...new Map(due.map(([id, e]) => { const at = id.indexOf(':'); return [`${id.slice(0, at)}/${e.thread}`, { accountId: id.slice(0, at), threadId: e.thread as string, gid: id.slice(at + 1) }] })).values()]
+      void Promise.all(
+        ts.map(async (t) => {
+          await moveThread(t.accountId, t.threadId, 'archive', 'inbox')
+          await labelsOn(t.accountId, [t.gid], ['UNREAD'], [])
+        }),
+      )
+        .catch(() => undefined)
+        .then(() => pollAll())
+      if (ts.length > 0) showToast(`${ts.length} snoozed conversation${ts.length === 1 ? '' : 's'} back in the Inbox`)
+    }
+    tick()
+    const t = window.setInterval(tick, 15_000)
+    return () => window.clearInterval(t)
+  }, [meta, realMode, updateMeta, showToast, pollAll])
+
   const syncNow = () => {
     if (!online || syncing) return
     if (realMode) {
@@ -2552,6 +2618,8 @@ export default function App() {
     | { kind: 'move'; target: FolderSel }
     | { kind: 'snooze'; until: string }
     | { kind: 'followup'; due: string | null }
+    | { kind: 'pin' }
+    | { kind: 'ignore' }
 
   /** Rows the keyboard and toolbar act on: the whole selection, or the open conversation. */
   const selRows = (): string[] => (multi ? pickedRows : selectedId ? [selectedId] : [])
@@ -2655,6 +2723,7 @@ export default function App() {
         if (unflag) {
           const was = group.filter((m) => m.flagged).map((m) => m.id)
           label = 'Flag removed'
+          updateMeta(mids, { dueAt: undefined })
           patchLocal(() => ({ flagged: false, dueAt: undefined }))
           remote = () => forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], ['STARRED']))
           inverse = async () => void (await byAccount((acc) => labelsOn(acc, was.filter((i) => i.startsWith(`${acc}:`)).map((i) => i.slice(acc.length + 1)), ['STARRED'], [])))
@@ -2667,8 +2736,64 @@ export default function App() {
         finish = () => undefined
         break
       }
+      case 'colour': {
+        updateMeta(mids, { colour: op.c })
+        const cl = settingsValue.colours.find((c) => c.id === op.c)?.label
+        showToast(op.c ? `Category: ${cl}${many}` : `Category cleared${many}`)
+        return
+      }
+      case 'pin': {
+        const unpin = group.every((m) => m.pinned)
+        updateMeta(mids, { pinned: !unpin })
+        showToast(unpin ? `Unpinned${many}` : `Pinned to the top${many}`)
+        return
+      }
+      case 'ignore': {
+        const next = { ...ignored }
+        for (const t of threads) next[`${t.accountId}/${t.threadId}`] = Date.now()
+        setIgnored(next)
+        saveIgnored(next)
+        label = 'Conversation ignored'
+        patchLocal(() => ({ folder: 'deleted' }))
+        remote = () => forThreads(threads, (t) => moveThread(t.accountId, t.threadId, t.folder, 'deleted'))
+        inverse = async () => {
+          const back = { ...loadIgnored() }
+          for (const t of threads) delete back[`${t.accountId}/${t.threadId}`]
+          setIgnored(back)
+          saveIgnored(back)
+          await forThreads(threads, (t) => moveThread(t.accountId, t.threadId, 'deleted', t.folder))
+        }
+        finish = () => leave(label)
+        break
+      }
+      case 'followup': {
+        // The flag is Gmail's star (seen everywhere); the date stays on this device.
+        label = op.due ? `Follow up ${fmtWhen(op.due)}` : 'Flagged'
+        updateMeta(mids.filter((i) => newest.has(i)), { dueAt: op.due ?? undefined })
+        patchLocal((m) => (newest.has(m.id) ? { flagged: true, dueAt: op.due ?? undefined } : {}))
+        remote = () => byAccount((acc, ts) => labelsOn(acc, ts.map((t) => t.newestGid), ['STARRED'], []))
+        inverse = async () => {
+          updateMeta(mids, { dueAt: undefined })
+          await byAccount((acc, ts) => labelsOn(acc, ts.map((t) => t.newestGid), [], ['STARRED']))
+        }
+        break
+      }
+      case 'snooze': {
+        // Out of the Inbox in Gmail (archived) until the time comes; then back in the Inbox, unread. Pivot Mail must be open
+        // then, or it comes back when Pivot Mail next opens.
+        if (threads.some((t) => t.folder !== 'inbox' && t.folder !== 'archive')) return showToast('Only mail in the Inbox can be snoozed.')
+        label = `Snoozed until ${fmtWhen(op.until)}`
+        for (const t of threads) updateMeta(group.filter((m) => m.accountId === t.accountId && m.threadId === t.threadId).map((m) => m.id), { snoozedUntil: op.until, thread: t.threadId })
+        patchLocal(() => ({ folder: 'snoozed', snoozedUntil: op.until }))
+        remote = () => forThreads(threads.filter((t) => t.folder === 'inbox'), (t) => moveThread(t.accountId, t.threadId, 'inbox', 'archive'))
+        inverse = async () => {
+          updateMeta(mids, { snoozedUntil: undefined })
+          await forThreads(threads.filter((t) => t.folder === 'inbox'), (t) => moveThread(t.accountId, t.threadId, 'archive', 'inbox'))
+        }
+        finish = () => leave(label)
+        break
+      }
       default:
-        showToast('Colour categories, snooze and follow-up dates are not available for Gmail mail yet.')
         return
     }
 
@@ -2733,6 +2858,16 @@ export default function App() {
       case 'followup':
         patch(mids, { flagged: true, dueAt: op.due ?? undefined })
         showToast(op.due ? `Follow up ${fmtWhen(op.due)}${many}` : `Flagged${many}`)
+        break
+      case 'pin': {
+        const unpin = group.every((m) => m.pinned)
+        patch(mids, { pinned: !unpin || undefined })
+        showToast(unpin ? `Unpinned${many}` : `Pinned to the top${many}`)
+        break
+      }
+      case 'ignore':
+        patch(mids, { folder: 'deleted' })
+        leave('Conversation ignored')
         break
       case 'colour': {
         patch(mids, { colour: op.c })
@@ -2837,8 +2972,10 @@ export default function App() {
     out.push(
       { type: 'item', label: anyUnread ? 'Mark as read' : 'Mark as unread', icon: 'eye', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'toggleRead' }) },
       { type: 'item', label: allFlagged ? 'Remove flag' : 'Flag', icon: 'flag', tone: 'orange', onSelect: () => runOp(rowIds, { kind: 'toggleFlag' }) },
-      { type: 'item', label: 'Follow up…', icon: 'flag', tone: 'orange', onSelect: () => setWhen({ mode: 'followup', rowIds }), disabled: realMode },
-      { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: realMode || m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
+      { type: 'item', label: 'Follow up…', icon: 'flag', tone: 'orange', onSelect: () => setWhen({ mode: 'followup', rowIds }) },
+      { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
+      { type: 'item', label: m.pinned ? 'Unpin' : 'Pin to top', icon: 'pin', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'pin' }) },
+      { type: 'item', label: 'Ignore conversation', icon: 'trash', tone: 'red', onSelect: () => runOp(rowIds, { kind: 'ignore' }), disabled: m.folder === 'deleted' || m.folder === 'drafts' },
       { type: 'head', label: 'Colour category' },
       { type: 'swatches', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }) },
       { type: 'sep' },

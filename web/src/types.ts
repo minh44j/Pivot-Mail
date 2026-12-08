@@ -73,6 +73,8 @@ export interface Message {
   snoozedUntil?: string
   /** Follow-up due date, set with the flag */
   dueAt?: string
+  /** Pinned to the top of the list */
+  pinned?: boolean
   /** Real mail: the list knows there is an attachment before the message is opened */
   hasAttachments?: boolean
   /** Real mail: false until the full message (body, attachments) has been fetched */
