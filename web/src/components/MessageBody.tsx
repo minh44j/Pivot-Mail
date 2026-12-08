@@ -1,8 +1,10 @@
+import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { platform } from '../platform'
 import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
+import { Icon } from './Icon'
 import type { Message } from '../types'
 import { sanitizeEmailHtml, splitQuotedHtml, splitQuotedText } from '../mailhtml'
 import { inlineImageUri } from '../gmail/inline'
@@ -29,8 +31,8 @@ type MailView = { kind: 'html'; blocked: number; css: string; main: string; quot
  * being fetched early costs nothing. Keyed by the mail and the exact text it was made from.
  */
 const VIEWS = new Map<string, { html: string | undefined; body: string; sig: string; view: MailView }>()
-function viewOf(msg: Message, inline: Record<string, string>): MailView {
-  const sig = Object.keys(inline).sort().join(',')
+function viewOf(msg: Message, inline: Record<string, string>, pictures = true): MailView {
+  const sig = Object.keys(inline).sort().join(',') + (pictures ? '' : '|nopics')
   const hit = VIEWS.get(msg.id)
   if (hit && hit.html === msg.html && hit.body === msg.body && hit.sig === sig) {
     VIEWS.delete(msg.id)
@@ -44,7 +46,7 @@ function viewOf(msg: Message, inline: Record<string, string>): MailView {
       return uri ? `${pre}${uri}` : all
     })
     // Frame mode: the mail keeps its own style sheet and layout (it is shown on its own, in the sealed frame).
-    const clean = sanitizeEmailHtml(withImages, true, { frame: true })
+    const clean = sanitizeEmailHtml(withImages, pictures, { frame: true })
     view = { kind: 'html', blocked: clean.blocked, css: clean.css, ...splitQuotedHtml(clean.html) }
   } else view = { kind: 'text', blocked: 0, css: '', ...splitQuotedText(msg.body) }
   VIEWS.delete(msg.id)
@@ -57,7 +59,7 @@ function viewOf(msg: Message, inline: Record<string, string>): MailView {
 export function warmMailView(msg: Message): void {
   const run = () => {
     try {
-      viewOf(msg, {})
+      viewOf(msg, {}, picturesAllowed(msg))
     } catch {
       /* only a head start */
     }
@@ -289,13 +291,29 @@ function FullBody({ msg }: { msg: Message }) {
     }
   }, [msg.inline])
 
-  const view = useMemo(() => viewOf(msg, inline), [msg.id, msg.html, msg.body, inline]) // eslint-disable-line react-hooks/exhaustive-deps
+  useTrust()
+  const pictures = picturesAllowed(msg)
+  const view = useMemo(() => viewOf(msg, inline, pictures), [msg.id, msg.html, msg.body, inline, pictures]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasQuote = view.quoted !== ''
   const full = view.kind === 'html' ? view.main + (showQuote ? view.quoted : '') : ''
 
   return (
     <div className="msg-content">
+      {!pictures && view.blocked > 0 && (
+        <div className="pics-bar" role="note">
+          <Icon name="image" size={14} tone="gray" />
+          <span>Pictures hidden.</span>
+          <button type="button" className="link-btn" onClick={() => showPicturesOnce(msg.id)}>
+            Show pictures
+          </button>
+          {msg.folder !== 'junk' && msg.from.email && (
+            <button type="button" className="link-btn" onClick={() => addSafe(msg.from.email)}>
+              Always show from {msg.from.email}
+            </button>
+          )}
+        </div>
+      )}
       {view.kind === 'html' ? (
         <HtmlFrame html={full} css={view.css} />
       ) : (

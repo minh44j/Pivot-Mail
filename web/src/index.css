@@ -6270,7 +6270,7 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 @media (prefers-reduced-motion: reduce) { .table-tools { animation: none; } }
 .tt-tabs { display: flex; gap: 2px; margin-bottom: 4px; }
 .tt-tabs button { padding: 3px 12px; border: 0; background: transparent; color: var(--label-2); font-weight: 600; font-size: 13px; border-radius: 7px; cursor: pointer; }
-.tt-tabs button.on { background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); color: var(--accent, #2563eb); }
+.tt-tabs button.on { background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); color: var(--accent-text, var(--accent)); }
 .tt-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .tt-group { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .tt-sep { width: 1px; height: 22px; background: var(--separator); margin: 0 4px; }
@@ -6341,7 +6341,7 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 .ctb-caret { display: inline-block; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: 0.7; }
 .ctb-liststyles { display: grid; grid-template-columns: repeat(4, 52px); gap: 6px; }
 .ctb-pop .ctb-liststyles button { display: flex; align-items: center; gap: 5px; height: 40px; padding: 0 7px; border: 1px solid var(--separator); border-radius: 7px; background: var(--content, #fff); color: inherit; cursor: pointer; }
-.ctb-pop .ctb-liststyles button:hover { border-color: var(--accent, #2563eb); }
+.ctb-pop .ctb-liststyles button:hover { border-color: var(--accent-text, var(--accent)); }
 .ctb-liststyles b { font-size: 12px; min-width: 16px; }
 .ctb-liststyles i { flex: 1; height: 2px; background: currentColor; opacity: 0.35; }
 [aria-label="Message body"].painting { cursor: copy; }
@@ -6388,7 +6388,7 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 .pick-mail-none { padding: 12px; }
 
 /* Batch 4: options and MailTips */
-.opt-on { color: var(--accent, #2563eb); }
+.opt-on { color: var(--accent-text, var(--accent)); }
 .mailtips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
 .mailtip { padding: 3px 9px; border-radius: 6px; font-size: 12px; background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); color: var(--label-2); }
 .mailtip.warn { background: color-mix(in srgb, #f59e0b 18%, transparent); color: inherit; }
@@ -6406,3 +6406,23 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 body.compose-only .app { visibility: hidden; }
 body.compose-only .composer { visibility: visible; position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; border-radius: 0 !important; box-shadow: none !important; }
 body.compose-only .notices, body.compose-only .modal-backdrop, body.compose-only .ctx, body.compose-only .ctb-pop { visibility: visible; }
+
+/* Reading pane: who the mail is from (trust.ts) */
+.tag-outside { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-left: 6px; border-radius: 9px; font-size: 11px; font-weight: 600; color: var(--label-2); background: color-mix(in srgb, currentColor 10%, transparent); vertical-align: middle; }
+.unsub-btn { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; margin-left: 6px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 11px; background: transparent; color: inherit; font-size: 12px; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.unsub-btn:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.sender-note { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, #8e8e93 10%, transparent); animation: pm-note-in 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.sender-note.junk { background: color-mix(in srgb, #f59e0b 14%, transparent); }
+.sender-note.danger { background: color-mix(in srgb, #dc2626 12%, transparent); }
+.sender-note .grow { flex: 1; min-width: 0; }
+.pics-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 8px; padding: 7px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, #8e8e93 10%, transparent); animation: pm-note-in 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.pics-bar .link-btn { border: 0; background: none; padding: 0; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+.pics-bar .link-btn:hover { text-decoration: underline; }
+@keyframes pm-note-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sender-note, .pics-bar { animation: none; } }
+.sender-list { display: grid; gap: 8px; min-width: min(320px, 100%); }
+.sender-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+.sender-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.sender-list .grow { flex: 1; min-width: 0; }
+.sender-add { display: flex; gap: 6px; }
+.sender-add .input { flex: 1; min-width: 0; }

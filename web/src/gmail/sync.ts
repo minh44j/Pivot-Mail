@@ -28,6 +28,8 @@ export function queryFor(t: Target, windowDays: number, labels: GLabel[]): ListQ
       return { labelIds: ['DRAFT'] }
     case 'deleted':
       return { labelIds: ['TRASH'], q: win, includeSpamTrash: true }
+    case 'junk':
+      return { labelIds: ['SPAM'], q: win, includeSpamTrash: true }
     case 'archive':
       return { q: `-in:inbox -in:sent -in:drafts -in:trash -in:spam ${win}` }
     default:

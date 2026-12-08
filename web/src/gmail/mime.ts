@@ -169,13 +169,13 @@ export function extractBodies(payload: GPart | undefined): Bodies {
   return out
 }
 
-export type FolderKey = 'inbox' | 'sent' | 'drafts' | 'deleted' | 'archive' | 'spam'
+export type FolderKey = 'inbox' | 'sent' | 'drafts' | 'deleted' | 'archive' | 'junk'
 
 /** Gmail has labels, the app has folders: INBOX wins, then draft, sent, trash; everything else is Archive. */
 export function folderOf(labelIds: string[] | undefined): FolderKey {
   const l = labelIds ?? []
   if (l.includes('TRASH')) return 'deleted'
-  if (l.includes('SPAM')) return 'spam'
+  if (l.includes('SPAM')) return 'junk'
   if (l.includes('DRAFT')) return 'drafts'
   if (l.includes('INBOX')) return 'inbox'
   if (l.includes('SENT')) return 'sent'

@@ -40,7 +40,6 @@ function replyToOf(p: GMessage['payload'], senderEmail: string): Message['replyT
  */
 export function toMessage(accountId: string, g: GMessage, labelNames: Record<string, string> = {}): Message | null {
   const folder = folderOf(g.labelIds)
-  if (folder === 'spam') return null // Spam is never shown (Gmail keeps it for 30 days)
   const p = g.payload
   const from = parseAddresses(header(p, 'from'))[0] ?? { name: 'Unknown sender', email: '' }
   const labels = (g.labelIds ?? []).filter(isUserLabel).map((id) => labelNames[id]).filter((n): n is string => Boolean(n))
@@ -77,7 +76,21 @@ export function toMessage(accountId: string, g: GMessage, labelNames: Record<str
     loaded: full,
     rfcId: header(p, 'message-id'),
     rfcRefs: header(p, 'references'),
+    unsubscribe: full ? unsubscribeOf(header(p, 'list-unsubscribe')) : undefined,
   }
+}
+
+/** List-Unsubscribe: "<https://…>, <mailto:…?subject=…>". Only https pages and plain addresses are kept. */
+export function unsubscribeOf(v: string | undefined): Message['unsubscribe'] {
+  if (!v) return undefined
+  let url: string | undefined
+  let mailto: string | undefined
+  for (const [, raw] of v.matchAll(/<([^>]+)>/g)) {
+    const x = (raw ?? '').trim()
+    if (!url && /^https:\/\//i.test(x)) url = x
+    else if (!mailto && /^mailto:/i.test(x)) mailto = x.slice(7)
+  }
+  return url || mailto ? { url, mailto } : undefined
 }
 
 /** The sender asked for high priority: "Importance: high", "X-Priority: 1 or 2", "X-MSMail-Priority: High" or "Priority: urgent". */
@@ -89,7 +102,6 @@ export function senderHigh(p: GPart | undefined): boolean {
 /** The parts of a message that come from its Gmail labels, recomputed after a label change. Null when it is now spam (never shown). */
 export function applyLabelIds(m: Message, labelIds: string[], labelNames: Record<string, string>): Message | null {
   const folder = folderOf(labelIds)
-  if (folder === 'spam') return null
   return {
     ...m,
     folder,

@@ -1,3 +1,5 @@
+import { addBlocked, addSafe, blockedSenders, picturePref, removeBlocked, removeSafe, safeSenders, setPicturePref, useTrust } from '../trust'
+import type { PicturePref } from '../trust'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Account, Colour, Density, PaneLayout, Signature } from '../types'
@@ -113,6 +115,52 @@ function UndoSendPick() {
         </option>
       ))}
     </select>
+  )
+}
+
+function PicturesPick() {
+  useTrust()
+  return (
+    <select className="input" aria-label="Pictures in mail" value={picturePref()} onChange={(e) => setPicturePref(e.target.value as PicturePref)}>
+      <option value="ask">Ask for new senders</option>
+      <option value="always">Always show</option>
+    </select>
+  )
+}
+
+/** Safe or blocked senders: the list, each with Remove, and a box to add one (an address or "@domain.com"). */
+function SenderList({ kind }: { kind: 'safe' | 'blocked' }) {
+  useTrust()
+  const [v, setV] = useState('')
+  const list = kind === 'safe' ? safeSenders() : blockedSenders()
+  const add = () => {
+    const x = v.trim().toLowerCase()
+    if (!/^(@[^\s@]+\.[^\s@]+|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(x)) return
+    if (kind === 'safe') addSafe(x)
+    else addBlocked(x)
+    setV('')
+  }
+  return (
+    <div className="sender-list">
+      {list.length === 0 ? <small>None yet.</small> : (
+        <ul>
+          {list.map((x) => (
+            <li key={x}>
+              <span className="grow">{x}</span>
+              <button type="button" className="link" onClick={() => (kind === 'safe' ? removeSafe(x) : removeBlocked(x))} aria-label={`Remove ${x}`}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="sender-add">
+        <input className="input" value={v} placeholder="name@company.com or @company.com" aria-label={kind === 'safe' ? 'Add a safe sender' : 'Add a blocked sender'} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+        <button type="button" className="btn" onClick={add}>
+          Add
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -353,6 +401,15 @@ export function SettingsPage(p: Props) {
               </Row>
               <Row title="Undo send" hint="Hold each mail a few seconds after Send, so you can take it back.">
                 <UndoSendPick />
+              </Row>
+              <Row title="Pictures in mail" hint="Pictures from the internet tell the sender you opened the mail. Pivot addresses, people you have written to and safe senders always show.">
+                <PicturesPick />
+              </Row>
+              <Row title="Safe senders" hint="Their pictures always show.">
+                <SenderList kind="safe" />
+              </Row>
+              <Row title="Blocked senders" hint="Their mail goes straight to Junk Email.">
+                <SenderList kind="blocked" />
               </Row>
               <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
                 <div className="font-set">

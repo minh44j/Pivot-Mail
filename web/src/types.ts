@@ -1,4 +1,4 @@
-export type FolderId = 'inbox' | 'drafts' | 'sent' | 'archive' | 'deleted' | 'scheduled' | 'snoozed'
+export type FolderId = 'inbox' | 'drafts' | 'sent' | 'archive' | 'deleted' | 'scheduled' | 'snoozed' | 'junk'
 
 export type Colour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple'
 
@@ -82,6 +82,8 @@ export interface Message {
   /** Real mail: the Message-ID and References headers, needed to reply inside the conversation */
   rfcId?: string
   rfcRefs?: string
+  /** The sender's own way to stop the mailing (List-Unsubscribe): a web page and / or an address to write to. */
+  unsubscribe?: { url?: string; mailto?: string }
   /** Real mail: id of the Gmail draft, when known */
   gmailDraftId?: string
 }

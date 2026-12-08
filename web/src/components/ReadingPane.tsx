@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
 import { platform } from '../platform'
+import { isBlockedSender, isOwnDomain, looksLikeUs, useTrust } from '../trust'
 import { cleanZoom, stepZoom, DEFAULT_ZOOM } from '../readerZoom'
 
 interface Props {
@@ -33,9 +34,13 @@ interface Props {
   placeholder?: React.ReactNode
   onPrint?: () => void
   onPopout?: () => void
+  /** Junk Email: move the conversation back to the Inbox */
+  onNotJunk?: (m: Message) => void
+  onUnsubscribe?: (m: Message) => void
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe }: Props) {
+  useTrust()
   const lastId = messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
   const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
@@ -245,6 +250,16 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   <span className="grow msg-who">
                     <span className="msg-line">
                       <strong>{m.from.name}</strong>
+                      {m.from.email && !isOwnDomain(m.from.email) && m.folder !== 'sent' && m.folder !== 'drafts' && (
+                        <span className="tag-outside" title={`From outside Pivot: ${m.from.email}`}>
+                          Outside
+                        </span>
+                      )}
+                      {m.unsubscribe && onUnsubscribe && (
+                        <button type="button" className="unsub-btn" onClick={(e) => { e.stopPropagation(); onUnsubscribe(m) }}>
+                          <Icon name="unsubscribe" size={13} /> Unsubscribe
+                        </button>
+                      )}
                       <small className="msg-date">{formatFullDate(m.date)}</small>
                     </span>
                     <small className="msg-mail">
@@ -293,6 +308,31 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                       >
                         <Icon name="more" size={15} />
                       </button>
+                    </div>
+                  )}
+                  {m.folder === 'junk' && (
+                    <div className="sender-note junk" role="note">
+                      <Icon name="junk" size={15} tone="orange" />
+                      <span className="grow">In Junk Email. Pictures are off. Check before opening links or files.</span>
+                      {onNotJunk && (
+                        <button type="button" className="btn small" onClick={() => onNotJunk(m)}>
+                          Not junk
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {looksLikeUs(m) && (
+                    <div className="sender-note danger" role="alert">
+                      <Icon name="warn" size={15} tone="red" />
+                      <span className="grow">
+                        Careful: the name says Pivot, but this came from <strong>{m.from.email}</strong>, outside Pivot.
+                      </span>
+                    </div>
+                  )}
+                  {isBlockedSender(m.from.email) && m.folder !== 'junk' && (
+                    <div className="sender-note" role="note">
+                      <Icon name="block" size={15} tone="red" />
+                      <span className="grow">You blocked {m.from.email}.</span>
                     </div>
                   )}
                   <AttachmentBar attachments={m.attachments} zipName={`${m.subject} attachments`} onToast={onToast} onForwardWith={onForwardWith} />

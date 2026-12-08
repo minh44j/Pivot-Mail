@@ -25,7 +25,7 @@ export function defaultSearchIn(): SearchIn {
 export const isNamedScope = (sel: { kind: string; id: string }): boolean => (sel.kind === 'folder' || sel.kind === 'all') && NAMED.has(sel.id)
 
 /** Short folder names shown on results from all folders. */
-export const FOLDER_TAG: Record<string, string> = { inbox: 'Inbox', sent: 'Sent', drafts: 'Drafts', archive: 'Archive', deleted: 'Deleted', snoozed: 'Snoozed', scheduled: 'Scheduled', spam: 'Spam' }
+export const FOLDER_TAG: Record<string, string> = { inbox: 'Inbox', sent: 'Sent', drafts: 'Drafts', archive: 'Archive', deleted: 'Deleted', snoozed: 'Snoozed', scheduled: 'Scheduled', junk: 'Junk' }
 
 /** Gmail's words for a scope (added to the typed search). */
 export const GMAIL_SCOPE: Record<Exclude<SearchIn, 'here' | 'all'>, string> = {

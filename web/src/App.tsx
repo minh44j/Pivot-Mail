@@ -28,6 +28,7 @@ import type { Changes } from './gmail/history'
 import { applyLabelIds } from './gmail/map'
 import { allJobs, exclusively, putJob, removeJob, retryDelay, clearOutbox, isHeld } from './outbox'
 import { followUps, setFollowUps, undoSeconds } from './sendPrefs'
+import { addBlocked, isBlockedSender, isOwnDomain, removeBlocked, setKnownFrom } from './trust'
 import { loadIgnored, loadMeta, saveIgnored, saveMeta, setMeta, withMeta } from './localMeta'
 import type { MetaMap } from './localMeta'
 import type { OutJob } from './outbox'
@@ -206,7 +207,7 @@ const isRecord = (v: unknown): v is Record<string, string> => typeof v === 'obje
 const isTemplates = (v: unknown): v is Template[] =>
   Array.isArray(v) && v.every((t) => typeof t === 'object' && t !== null && typeof (t as Template).id === 'string' && typeof (t as Template).name === 'string' && typeof (t as Template).body === 'string' && typeof (t as Template).category === 'string')
 
-const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', scheduled: 'Scheduled', snoozed: 'Snoozed' }
+const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', junk: 'Junk Email', scheduled: 'Scheduled', snoozed: 'Snoozed' }
 
 /**
  * The writing window leaves with a short motion (Minhaj 2026-12-02): on Send it lifts away and fades, on close it fades. The real
@@ -502,6 +503,12 @@ export default function App() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [messages, realMode])
+
+  // Pictures load from people this person has written to (trust.ts).
+  useEffect(() => {
+    const t = window.setTimeout(() => setKnownFrom(messages), 300)
+    return () => window.clearTimeout(t)
+  }, [messages])
 
   // The local entries laid over the mail from Gmail, again whenever either changes.
   useEffect(() => {
@@ -1018,11 +1025,18 @@ export default function App() {
       // Ignored conversations: new mail in them goes straight to Deleted Items, with no alert.
       const ign = loadIgnored()
       const muted = [...new Set(added.filter((m) => m.folder === 'inbox' && ign[`${accountId}/${m.threadId}`]).map((m) => m.threadId))]
+      // Blocked senders: new mail from them goes to Junk Email.
+      const junked = added.filter((m) => m.folder === 'inbox' && !muted.includes(m.threadId) && isBlockedSender(m.from.email))
+      if (junked.length > 0) {
+        const jid = new Set(junked.map((m) => m.id))
+        setMessages((prev) => prev.map((m) => (jid.has(m.id) ? { ...m, folder: 'junk' } : m)))
+        void Promise.all(junked.map((m) => labelsOn(accountId, [m.id.slice(accountId.length + 1)], ['SPAM'], ['INBOX']).catch(() => undefined)))
+      }
       if (muted.length > 0) {
         setMessages((prev) => prev.map((m) => (m.accountId === accountId && muted.includes(m.threadId) && m.folder === 'inbox' ? { ...m, folder: 'deleted' } : m)))
         void Promise.all(muted.map((t) => moveThread(accountId, t, 'inbox', 'deleted').catch(() => undefined)))
       }
-      const fresh2 = added.filter((m) => m.folder === 'inbox' && m.unread && m.from.email !== me && !known.has(m.id) && !muted.includes(m.threadId))
+      const fresh2 = added.filter((m) => m.folder === 'inbox' && m.unread && m.from.email !== me && !known.has(m.id) && !muted.includes(m.threadId) && !isBlockedSender(m.from.email))
       if (fresh2.length > 0) void notifyNewMail(accountId, fresh2, me ?? '')
     },
     [ensureLabels, mergeIn, loadThread, notifyNewMail],
@@ -1778,6 +1792,8 @@ export default function App() {
     setCompose(null)
   }
 
+  const [unsub, setUnsub] = useState<Message | null>(null)
+  const m_name = (m: Message) => m.from.name || m.from.email
   const [when, setWhen] = useState<{ mode: WhenMode; rowIds: string[] } | null>(null)
   /** Messages on their way to Gmail right now ("Sending…" shows while there are any). Sending is instant: no undo wait (Minhaj, 2026-11-22). */
   const [sendingCount, setSendingCount] = useState(0)
@@ -2690,10 +2706,10 @@ export default function App() {
           break
         }
         const to: FolderId = op.kind === 'delete' ? 'deleted' : op.kind === 'archive' ? 'archive' : op.target.kind === 'folder' ? op.target.id : 'inbox'
-        if (to !== 'inbox' && to !== 'archive' && to !== 'deleted') return showToast('Mail can only be moved to Inbox, Archive, Deleted Items or a label.')
+        if (to !== 'inbox' && to !== 'archive' && to !== 'deleted' && to !== 'junk') return showToast('Mail can only be moved to Inbox, Archive, Deleted Items, Junk Email or a label.')
         if (op.kind === 'archive' && threads.some((t) => t.folder === 'sent' || t.folder === 'drafts')) return showToast('Only mail that is in the Inbox (or Deleted Items) can be archived. Sent mail and drafts stay where they are.')
         if (threads.every((t) => t.folder === to)) return
-        label = to === 'deleted' ? 'Moved to Deleted Items' : to === 'archive' ? 'Archived' : 'Moved to Inbox'
+        label = to === 'deleted' ? 'Moved to Deleted Items' : to === 'archive' ? 'Archived' : to === 'junk' ? 'Reported as junk' : threads.some((t) => t.folder === 'junk') ? 'Not junk · moved to Inbox' : 'Moved to Inbox'
         patchLocal(() => ({ folder: to }))
         remote = () => forThreads(threads, (t) => moveThread(t.accountId, t.threadId, t.folder, to))
         inverse = async () => void (await forThreads(threads, (t) => moveThread(t.accountId, t.threadId, to, t.folder)))
@@ -2943,6 +2959,19 @@ export default function App() {
     else if (next.length > 0) setSelectedId(next[next.length - 1] as string)
   }
 
+  /** Block: this mail and every later one from the sender go to Junk Email (kept on this device). Unblock takes it back. */
+  const blockSender = (m: Message, rowIds: string[]) => {
+    const e = m.from.email
+    if (isBlockedSender(e)) {
+      removeBlocked(e)
+      showToast(`Unblocked ${e}`)
+      return
+    }
+    addBlocked(e)
+    if (m.folder !== 'junk') runOp(rowIds, { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'junk' } })
+    showToast(`Blocked ${e}. Their mail goes to Junk Email.`, { action: { label: 'Undo', onClick: () => removeBlocked(e) } })
+  }
+
   const ctxEntries = (): MenuEntry[] => {
     if (!ctx) return []
     const m = messages.find((x) => x.id === ctx.id)
@@ -2976,6 +3005,12 @@ export default function App() {
       { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
       { type: 'item', label: m.pinned ? 'Unpin' : 'Pin to top', icon: 'pin', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'pin' }) },
       { type: 'item', label: 'Ignore conversation', icon: 'trash', tone: 'red', onSelect: () => runOp(rowIds, { kind: 'ignore' }), disabled: m.folder === 'deleted' || m.folder === 'drafts' },
+      m.folder === 'junk'
+        ? { type: 'item', label: 'Not junk', icon: 'safe', tone: 'green', onSelect: () => runOp(rowIds, { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } }) }
+        : { type: 'item', label: 'Report junk', icon: 'junk', tone: 'orange', onSelect: () => runOp(rowIds, { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'junk' } }), disabled: m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
+      ...(bulkMode || !m.from.email || isOwnDomain(m.from.email) || m.folder === 'sent' || m.folder === 'drafts'
+        ? []
+        : [{ type: 'item', label: isBlockedSender(m.from.email) ? `Unblock ${m.from.email}` : `Block ${m.from.email}`, icon: 'block', tone: 'red', onSelect: () => blockSender(m, rowIds) } as MenuEntry]),
       { type: 'head', label: 'Colour category' },
       { type: 'swatches', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }) },
       { type: 'sep' },
@@ -3508,6 +3543,8 @@ export default function App() {
             onMore={(x, y) => selectedRow && setCtx({ id: selectedRow.msg.id, x, y })}
             onPrint={() => selectedRow && printThread(selectedRow.msg)}
             onPopout={() => selectedRow && popOut(selectedRow.msg)}
+            onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
+            onUnsubscribe={(m) => setUnsub(m)}
             flagged={Boolean(selectedRow?.msg.flagged)}
             unread={Boolean(selectedRow?.unread)}
           />
@@ -3575,6 +3612,28 @@ export default function App() {
             setWhen(null)
           }}
         />
+      )}
+      {unsub && (
+        <ConfirmDialog
+          title="Unsubscribe"
+          confirm="Unsubscribe"
+          onConfirm={() => {
+            const m = unsub
+            setUnsub(null)
+            const u = m.unsubscribe
+            if (u?.url) {
+              window.open(u.url, '_blank', 'noopener,noreferrer')
+              showToast(`The unsubscribe page of ${m.from.name || m.from.email} opened in your browser.`, { kind: 'info' })
+            } else if (u?.mailto) {
+              const [to, qs] = u.mailto.split('?')
+              const subject = new URLSearchParams(qs ?? '').get('subject') || 'unsubscribe'
+              openCompose({ to: decodeURIComponent(to ?? ''), subject, accountId: m.accountId })
+            }
+          }}
+          onClose={() => setUnsub(null)}
+        >
+          Stop getting mail from {m_name(unsub)}? {unsub.unsubscribe?.url ? 'Their unsubscribe page opens in your browser.' : 'A short unsubscribe mail is prepared for you to send.'}
+        </ConfirmDialog>
       )}
       {original && <OriginalDialog msg={original} onClose={() => setOriginal(null)} />}
       {confirmEmpty && (

@@ -22,6 +22,7 @@ const FOLDERS: { id: FolderId; label: string; icon: IconName; tone: Tone }[] = [
   { id: 'drafts', label: 'Drafts', icon: 'draft', tone: 'gray' },
   { id: 'sent', label: 'Sent', icon: 'send', tone: 'green' },
   { id: 'deleted', label: 'Deleted Items', icon: 'trash', tone: 'red' },
+  { id: 'junk', label: 'Junk Email', icon: 'junk', tone: 'orange' },
   { id: 'snoozed', label: 'Snoozed', icon: 'clock', tone: 'orange' },
   { id: 'scheduled', label: 'Scheduled', icon: 'clock', tone: 'blue' },
 ]

@@ -1,6 +1,6 @@
 import { decodeWords, extractBodies, folderOf, parseAddresses, b64urlToBytes } from '../src/gmail/mime'
 import type { GMessage, GPart } from '../src/gmail/mime'
-import { toMessage, unescapeSnippet } from '../src/gmail/map'
+import { toMessage, unescapeSnippet, unsubscribeOf } from '../src/gmail/map'
 import { buildBatch, parseBatch, costOf, spend, slowDown, resetBudgets, BURST_UNITS, RATE_UNITS_PER_SECOND, ACTION_DEBT, sendRaw, GmailError, SEND_UNCONFIRMED } from '../src/gmail/client'
 
 let pass = 0, fail = 0
@@ -41,7 +41,8 @@ ok('sent only', folderOf(['SENT']) === 'sent')
 ok('trash beats inbox', folderOf(['INBOX', 'TRASH']) === 'deleted')
 ok('draft', folderOf(['DRAFT']) === 'drafts')
 ok('no system label = archive', folderOf(['Label_12']) === 'archive' && folderOf([]) === 'archive' && folderOf(undefined) === 'archive')
-ok('spam recognised', folderOf(['SPAM']) === 'spam')
+// Gmail's Spam is shown as Junk Email since 2026-12-08 (Outlook parity: Report junk / Not junk); before, it was hidden.
+ok('spam is Junk Email', folderOf(['SPAM']) === 'junk' && folderOf(['SPAM', 'INBOX']) === 'junk' && folderOf(['SPAM', 'TRASH']) === 'deleted')
 
 // ---- MIME
 const alt: GPart = {
@@ -95,7 +96,9 @@ ok('metadata message: ids, folder, flags', m.id === 'acc1:m1' && m.threadId === 
 ok('metadata message: subject, sender, snippet as body', m.subject === 'Quote' && m.from.email === 'hana@acme.example' && m.body === 'Hello & welcome')
 ok('custom labels become names', m.labels.join() === 'Clients')
 ok('date from Gmail internalDate, not the header', m.date === '2026-11-16T09:00:00.000Z')
-ok('spam is never shown', toMessage('acc1', { ...meta, labelIds: ['SPAM'] }) === null)
+// Inverted on purpose (2026-12-08): spam used to be dropped; it now lands in the Junk Email folder.
+ok('spam is shown in Junk Email', toMessage('acc1', { ...meta, labelIds: ['SPAM'] })?.folder === 'junk')
+ok('List-Unsubscribe: https page and address', JSON.stringify(unsubscribeOf('<mailto:u@x.example?subject=stop>, <https://x.example/u>')) === JSON.stringify({ url: 'https://x.example/u', mailto: 'u@x.example?subject=stop' }) && unsubscribeOf('<http://x.example/u>') === undefined && unsubscribeOf(undefined) === undefined)
 const full = toMessage('acc1', { id: 'm2', threadId: 't1', labelIds: ['SENT'], internalDate: '1', payload: { ...alt, headers: [{ name: 'Subject', value: 'Re: Quote' }] } })!
 ok('full message: loaded, bodies, attachment source', full.loaded === true && full.body === 'Café plain' && full.html === '<p>Hello <b>html</b></p>' && full.attachments[0]?.source?.attachmentId === 'ATT1' && full.attachments[0]?.source?.messageId === 'm2')
 const htmlOnly = toMessage('acc1', { id: 'm3', threadId: 't3', labelIds: ['INBOX'], internalDate: '1', payload: { mimeType: 'text/html', body: { data: b64('<div>One</div><div>Two&amp;Three</div><style>x{}</style>') } } })!

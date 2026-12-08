@@ -9,8 +9,10 @@ export async function moveThread(accountId: string, threadId: string, from: Fold
     await trashThread(accountId, threadId)
     return
   }
-  if (to === 'inbox') await modifyThread(accountId, threadId, ['INBOX'], [])
-  else if (to === 'archive') await modifyThread(accountId, threadId, [], ['INBOX'])
+  // Junk Email is Gmail's Spam label.
+  if (to === 'junk') await modifyThread(accountId, threadId, ['SPAM'], ['INBOX'])
+  else if (to === 'inbox') await modifyThread(accountId, threadId, ['INBOX'], from === 'junk' ? ['SPAM'] : [])
+  else if (to === 'archive') await modifyThread(accountId, threadId, [], from === 'junk' ? ['INBOX', 'SPAM'] : ['INBOX'])
 }
 
 export interface ThreadRef {
