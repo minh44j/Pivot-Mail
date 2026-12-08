@@ -19,6 +19,7 @@ import { desktop } from '../desktop'
 import { RecipientField } from './RecipientField'
 import { ComposeToolbar } from './ComposeToolbar'
 import { TableTools } from './TableTools'
+import { ImageTools } from './ImageTools'
 import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
@@ -904,6 +905,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
           />
         </div>
         <TableTools editor={ed} onChange={sync} />
+        <ImageTools editor={ed} onChange={sync} />
         {linkOpen && (
           <div className="link-row">
             <input
