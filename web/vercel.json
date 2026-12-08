@@ -99,5 +99,11 @@
       "source": "/api/auth/:path+",
       "destination": "/api/auth?__route=:path+"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../vercel.json"
 }
