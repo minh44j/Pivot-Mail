@@ -7,6 +7,7 @@ import { mergeColours } from '../settings'
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeFont'
 import type { ComposeFont } from '../composeFont'
 import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
+import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
 import { Icon } from './Icon'
 
 import { RealUsers } from './RealUsers'
@@ -99,6 +100,19 @@ function SoundSwitches() {
         </label>
       ))}
     </div>
+  )
+}
+
+function UndoSendPick() {
+  const [n, setN] = useState(undoSeconds)
+  return (
+    <select className="input" aria-label="Undo send" value={n} onChange={(e) => { const v = Number(e.target.value); setN(v); setUndoSeconds(v) }}>
+      {UNDO_CHOICES.map((c) => (
+        <option key={c} value={c}>
+          {c === 0 ? 'Off (sends at once)' : `${c} seconds`}
+        </option>
+      ))}
+    </select>
   )
 }
 
@@ -336,6 +350,9 @@ export function SettingsPage(p: Props) {
               </Row>
               <Row title="Sounds" hint="Short, soft tones. New mail plays this chime instead of the system sound.">
                 <SoundSwitches />
+              </Row>
+              <Row title="Undo send" hint="Hold each mail a few seconds after Send, so you can take it back.">
+                <UndoSendPick />
               </Row>
               <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
                 <div className="font-set">

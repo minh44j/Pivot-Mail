@@ -35,7 +35,14 @@ export interface OutJob {
   nextAt: number
   createdAt: number
   lastError?: string
+  /** Send later: the time it is to go (it waits in the outbox until then; Pivot Mail must be open, or it goes when next opened) */
+  scheduledFor?: string
+  /** Undo send: held until then, so Undo can still take it back */
+  holdUntil?: number
 }
+
+/** A job that is waiting on purpose (Send later, or the Undo send seconds), not on its way. */
+export const isHeld = (j: OutJob, now = Date.now()): boolean => j.stage === 'send' && j.attempts === 0 && j.nextAt > now && (!!j.scheduledFor || !!j.holdUntil)
 
 const DB = 'pivot-mail-outbox'
 const STORE = 'jobs'

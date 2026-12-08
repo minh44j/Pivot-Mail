@@ -38,6 +38,10 @@ export interface OutMessage {
   messageId?: string
   /** Marked High or Low importance (Outlook shows a red ! or a blue arrow; Gmail keeps the header) */
   importance?: 'high' | 'low'
+  /** Ask the reader's mail program to send a read receipt to this address */
+  readReceiptTo?: Addr
+  /** Replies go here instead of to the sender */
+  replyTo?: Addr[]
 }
 
 const CRLF = '\r\n'
@@ -153,6 +157,8 @@ export function buildMime(m: OutMessage): string {
   // Importance as Outlook, Apple Mail and Thunderbird read it (three headers, as Outlook itself writes them).
   if (m.importance === 'high') headers.push('Importance: High', 'X-Priority: 1 (Highest)', 'Priority: urgent')
   if (m.importance === 'low') headers.push('Importance: Low', 'X-Priority: 5 (Lowest)', 'Priority: non-urgent')
+  if (m.replyTo?.length) headers.push(`Reply-To: ${list(m.replyTo)}`)
+  if (m.readReceiptTo) headers.push(`Disposition-Notification-To: ${formatAddress(m.readReceiptTo)}`, `Return-Receipt-To: ${formatAddress(m.readReceiptTo)}`)
   if (m.inReplyTo) headers.push(`In-Reply-To: ${clean(m.inReplyTo)}`)
   if (m.references) headers.push(`References: ${clean(m.references).split(/\s+/).join(`${CRLF} `)}`)
 

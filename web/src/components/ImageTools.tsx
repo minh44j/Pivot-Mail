@@ -158,6 +158,26 @@ export function ImageTools({ editor, onChange }: { editor: React.RefObject<HTMLD
   }, [editor, onChange])
 
   // Keep the handles on the picture while the window scrolls, resizes or the text moves.
+  // The frame follows the picture every frame while it is selected: the Picture bar itself appearing moves the text down
+  // (Minhaj 2026-12-08: the frame stayed above the picture), and so do scrolling, typing and the window changing size.
+  useEffect(() => {
+    if (!img) return
+    let raf = 0
+    let last = ''
+    const follow = () => {
+      if (img.isConnected) {
+        const r = img.getBoundingClientRect()
+        const k = `${r.left},${r.top},${r.width},${r.height}`
+        if (k !== last) {
+          last = k
+          setBox(r)
+        }
+      }
+      raf = requestAnimationFrame(follow)
+    }
+    raf = requestAnimationFrame(follow)
+    return () => cancelAnimationFrame(raf)
+  }, [img])
   useEffect(() => {
     if (!img) return
     const on = () => refresh()

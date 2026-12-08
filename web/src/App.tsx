@@ -26,7 +26,8 @@ import { mergeMessages, queryFor, syncQuery } from './gmail/sync'
 import { fetchChanges } from './gmail/history'
 import type { Changes } from './gmail/history'
 import { applyLabelIds } from './gmail/map'
-import { allJobs, exclusively, putJob, removeJob, retryDelay, clearOutbox } from './outbox'
+import { allJobs, exclusively, putJob, removeJob, retryDelay, clearOutbox, isHeld } from './outbox'
+import { followUps, setFollowUps, undoSeconds } from './sendPrefs'
 import type { OutJob } from './outbox'
 import { createLabel, createDraft, deleteDraft, deleteLabel, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameLabel, sendRaw, updateDraft } from './gmail/client'
 import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } from './gmail/compose'
@@ -402,7 +403,7 @@ export default function App() {
   const dismissNotice = useCallback((id: number) => setNotices((l) => l.filter((n) => n.id !== id)), [])
   /** One status card. Wording that says something went wrong is shown as an error without every caller having to say so. */
   const showToast = useCallback(
-    (text: string, opts?: { kind?: NoticeKind; action?: Notice['action']; sticky?: boolean }) => {
+    (text: string, opts?: { kind?: NoticeKind; action?: Notice['action']; sticky?: boolean; duration?: number }) => {
       const kind = opts?.kind ?? (/\b(couldn'?t|could not|can'?t|cannot|failed|not sent|not allowed|error|refused|blocked|over gmail|please attach|did not accept|did not confirm|didn'?t|not available|unavailable|is not a gmail|can only be|only mail that|put back|try again|offline, so)/i.test(text) ? 'error' : 'success')
       const id = ++noticeSeq.current
       setNotices((l) => {
@@ -411,7 +412,7 @@ export default function App() {
         return [...rest.filter((n) => n.sticky), ...rest.filter((n) => !n.sticky).slice(-2), { id, kind, text, action: opts?.action, sticky: opts?.sticky }]
       })
       setNoticeLog((l) => [{ id, kind, text, at: new Date() }, ...l].slice(0, 15))
-      if (!opts?.sticky) window.setTimeout(() => dismissNotice(id), kind === 'error' ? 9000 : opts?.action ? 7000 : 3500)
+      if (!opts?.sticky) window.setTimeout(() => dismissNotice(id), opts?.duration ?? (kind === 'error' ? 9000 : opts?.action ? 7000 : 3500))
     },
     [dismissNotice],
   )
@@ -476,7 +477,7 @@ export default function App() {
     }
     const t = window.setTimeout(() => {
       const prev = persisted.current
-      const cur = new Map(messagesRef.current.map((m) => [m.id, m]))
+      const cur = new Map(messagesRef.current.filter((m) => !m.id.startsWith('outq:')).map((m) => [m.id, m]))
       persisted.current = cur
       if (!prev) return
       const changed = [...cur.values()].filter((m) => prev.get(m.id) !== m && !fromStore.current.has(m))
@@ -1728,7 +1729,7 @@ export default function App() {
   const MAX_FILES_BYTES = 25 * 1024 * 1024
   const MAX_MESSAGE_BYTES = 35 * 1024 * 1024
   /** Everything the composer holds, as the raw email Gmail sends. */
-  const outgoing = async (d: ComposeInit, acc: AuthAccount, lenient = false, messageId?: string): Promise<string> => {
+  const outgoing = async (d: ComposeInit, acc: AuthAccount, lenient = false, messageId?: string, date?: Date): Promise<string> => {
     const files: OutAttachment[] = []
     let total = 0
     // Files forwarded from another mail are fetched from Gmail all at once, not one after another.
@@ -1761,6 +1762,9 @@ export default function App() {
         references: d.reply?.references || undefined,
         messageId,
         importance: d.importance,
+        date,
+        replyTo: d.replyTo?.trim() ? parseRecipients(d.replyTo) : undefined,
+        readReceiptTo: d.readReceipt ? { name: acc.name, email: acc.email } : undefined,
       }),
     )
   }
@@ -1801,6 +1805,8 @@ export default function App() {
 
   const sentNow = (job: OutJob, sent: { id: string; threadId: string }) => {
     mergeIn([fromCompose(job.d, `${job.accountId}:${sent.id}`, 'sent', { threadId: sent.threadId, loaded: true })])
+    if (job.d.followUpDays) setFollowUps([...followUps(), { accountId: job.accountId, threadId: sent.threadId, subject: job.d.subject || '(no subject)', to: job.d.to, sentAt: Date.now(), dueAt: Date.now() + job.d.followUpDays * 86_400_000 }])
+    setMessages((prev) => (prev.some((m) => m.id === `outq:${job.id}`) ? prev.filter((m) => m.id !== `outq:${job.id}`) : prev))
     lastSynced.current.delete(`${job.accountId}/folder/sent`)
     showToast('Message sent')
   }
@@ -1921,8 +1927,46 @@ export default function App() {
       document.removeEventListener('visibilitychange', kick)
     }
   }, [realMode, realAccounts, refreshOutbox])
+  // Real mailboxes: mail waiting to Send later shows in a Scheduled folder (kept only on this device, never in the cache).
   useEffect(() => {
-    sendBusy.current = () => preparing.current > 0 || draining.current || outboxRef.current.length > 0
+    if (!realMode) return
+    const held = outbox.filter((j) => j.scheduledFor && j.stage === 'send' && j.attempts === 0)
+    setMessages((prev) => {
+      const others = prev.filter((m) => !m.id.startsWith('outq:'))
+      if (held.length === 0 && others.length === prev.length) return prev
+      return [...others, ...held.map((j) => fromCompose(j.d, `outq:${j.id}`, 'scheduled', { sendAt: j.scheduledFor }))]
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outbox, realMode])
+
+  // Follow-up reminders on sent mail: when the day comes and nobody has replied in that conversation, say so.
+  useEffect(() => {
+    const check = () => {
+      const list = followUps()
+      if (list.length === 0) return
+      const now = Date.now()
+      const keep = list.filter((f) => {
+        const replied = messagesRef.current.some((m) => m.threadId === f.threadId && m.folder !== 'sent' && m.folder !== 'drafts' && Date.parse(m.date) > f.sentAt)
+        if (replied) return false
+        if (f.dueAt > now) return true
+        showToast(`No reply yet: “${f.subject}”`, {
+          kind: 'info',
+          sticky: true,
+          action: { label: 'Open', onClick: () => { const m = messagesRef.current.find((x) => x.threadId === f.threadId); if (m) { setSel({ accountId: m.accountId, kind: 'folder', id: m.folder }); setSelectedId(m.id) } } },
+        })
+        platform.notify('No reply yet', f.subject)
+        return false
+      })
+      if (keep.length !== list.length) setFollowUps(keep)
+    }
+    check()
+    const t = window.setInterval(check, 60_000)
+    return () => window.clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showToast])
+
+  useEffect(() => {
+    sendBusy.current = () => preparing.current > 0 || draining.current || outboxRef.current.some((j) => !isHeld(j))
   })
   const retryOutboxNow = async () => {
     for (const j of await allJobs()) await putJob({ ...j, nextAt: 0 })
@@ -1968,8 +2012,8 @@ export default function App() {
    * reload, a closed page or a lost connection only delays it. If it cannot even be built (a file to attach again, too big),
    * it opens again exactly as it was.
    */
-  const sendNow = (dIn: ComposeInit) => {
-    playSound('send')
+  const sendNow = (dIn: ComposeInit, sendAt?: string) => {
+    if (!sendAt) playSound('send')
     let d = dIn
     // Last check: garbled characters ("youâ€™re") never go to a client. Repaired and said (typed into the subject, or in a
     // template or an older draft, they would have gone as they were).
@@ -1993,6 +2037,8 @@ export default function App() {
       showToast('Message sent')
       return
     }
+    // Send later waits in the outbox until its time; Undo send (Settings, off by default) holds every send a few seconds.
+    const hold = sendAt ? 0 : undoSeconds()
     preparing.current += 1
     setSendingCount((n) => n + 1)
     void (async () => {
@@ -2002,16 +2048,29 @@ export default function App() {
         // A proper Message-ID: unique, and ending in the sender's own domain (mail systems such as Outlook / Microsoft 365
         // distrust one without a real domain). The same one on every try: Gmail can be asked whether it has the message.
         const mid = `pm-${crypto.randomUUID()}@${acc.email.split('@')[1] ?? 'pivotmail.com'}`
-        const raw = await outgoing(d, acc, false, mid)
+        const raw = await outgoing(d, acc, false, mid, sendAt ? new Date(sendAt) : undefined)
         // Two of Gmail's limits: the files themselves up to 25 MB (checked in outgoing), and the message as sent up to 35 MB
         // (files grow by about a third when a mail is built). This used to compare the built message with 25 MB, so any
         // mail with more than ~18 MB of files was refused (2026-11-26: a 24 MB visa-documents file could not be sent).
         if (Math.floor((raw.length * 3) / 4) > MAX_MESSAGE_BYTES) throw new Error('toolarge')
         const { unsent: _u, ...keep } = d
-        await putJob({ id: mid, accountId: acc.id, raw, messageId: mid, threadId: d.reply?.threadId, gmailDraftId: d.gmailDraftId, d: keep, stage: 'send', attempts: 0, nextAt: 0, createdAt: Date.now() })
+        const nextAt = sendAt ? Date.parse(sendAt) : hold > 0 ? Date.now() + hold * 1000 : 0
+        await putJob({ id: mid, accountId: acc.id, raw, messageId: mid, threadId: d.reply?.threadId, gmailDraftId: d.gmailDraftId, d: keep, stage: 'send', attempts: 0, nextAt, createdAt: Date.now(), ...(sendAt ? { scheduledFor: sendAt } : hold > 0 ? { holdUntil: nextAt } : {}) })
         // The copy kept while writing is no longer needed: the outbox holds the message now.
         platform.storage.remove('pm.draft')
         await refreshOutbox()
+        if (sendAt) showToast(`Scheduled for ${fmtWhen(sendAt)}. Sends while Pivot Mail is open, or when you next open it.`)
+        else if (hold > 0)
+          showToast('Sending…', {
+            kind: 'info',
+            duration: hold * 1000,
+            action: {
+              label: 'Undo',
+              onClick: () => void takeBack(mid, d),
+            },
+          })
+        // Sent the moment the Undo seconds are over (the regular check runs only every few seconds).
+        if (hold > 0) window.setTimeout(() => void drainRef.current(), hold * 1000 + 150)
         void drainOutbox()
       } catch (e) {
         showToast(`${sendError(e)} Your message is open again.`)
@@ -2022,7 +2081,23 @@ export default function App() {
       }
     })()
   }
+  /** Undo send / Cancel send: the message is taken out of the outbox (if it has not gone yet) and opened again. */
+  const takeBack = async (id: string, d: ComposeInit) => {
+    const job = (await allJobs()).find((j) => j.id === id)
+    if (!job || job.attempts > 0 || job.stage !== 'send') {
+      showToast('Already sent.')
+      return
+    }
+    await removeJob(id)
+    await refreshOutbox()
+    setMessages((prev) => prev.filter((m) => m.id !== `outq:${id}`))
+    openCompose({ ...d, draftId: d.draftId ?? `u-${stamp()}`, unsent: true })
+  }
   const scheduleSend = (d: ComposeInit, iso: string) => {
+    if (realMode) {
+      sendNow(d, iso)
+      return
+    }
     if (d.draftId) setMessages((prev) => prev.filter((x) => x.id !== d.draftId))
     upsert(fromCompose(d, `q-${stamp()}`, 'scheduled', { sendAt: iso }))
     composerExit('send')
@@ -2184,7 +2259,9 @@ export default function App() {
           text: `Scheduled to send ${fmtWhen(sm.sendAt)}`,
           actions: [
             { label: 'Edit', onClick: () => openDraft(sm) },
-            { label: 'Cancel send', onClick: () => patch([sm.id], { folder: 'drafts', sendAt: undefined }) },
+            sm.id.startsWith('outq:')
+              ? { label: 'Cancel send', onClick: () => { const job = outboxRef.current.find((j) => `outq:${j.id}` === sm.id); if (job) void takeBack(job.id, job.d) } }
+              : { label: 'Cancel send', onClick: () => patch([sm.id], { folder: 'drafts', sendAt: undefined }) },
           ],
         }
       : sm.folder === 'snoozed' && sm.snoozedUntil
@@ -3251,7 +3328,7 @@ export default function App() {
           init={compose}
           accounts={accounts}
           offline={!online}
-          noSchedule={realMode}
+          noSchedule={false}
           mailsToAttach={mailsToAttach}
           mailAsFile={mailAsFile}
           pendingTemplate={pendingTemplate}
@@ -3370,7 +3447,7 @@ export default function App() {
       )}
       <Notices notices={notices} onDismiss={dismissNotice} lead={
             (() => {
-              const waiting = outbox.filter((j) => j.stage === 'send').length
+              const waiting = outbox.filter((j) => j.stage === 'send' && !isHeld(j)).length
               const n = waiting + sendingCount
               if (n === 0) return null
               // On its way now, or waiting for its next try (offline, Gmail busy, answer lost): then it says so, with Retry now.

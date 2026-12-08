@@ -21,6 +21,7 @@ import { ComposeToolbar } from './ComposeToolbar'
 import { TableTools } from './TableTools'
 import { ImageTools } from './ImageTools'
 import { FindReplace } from './FindReplace'
+import { outsiders } from '../sendPrefs'
 import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
@@ -164,6 +165,31 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const fileInput = useRef<HTMLInputElement>(null)
   const [pickMail, setPickMail] = useState<string | null>(null)
   const [attachMenu, setAttachMenu] = useState<{ x: number; y: number } | null>(null)
+  const [optMenu, setOptMenu] = useState<{ x: number; y: number } | null>(null)
+  const [showReplyTo, setShowReplyTo] = useState(() => !!init.replyTo)
+  const [a11y, setA11y] = useState<string[] | null>(null)
+  /** Accessibility check (Outlook: Check Accessibility): pictures with no alt text, links that only say "click here", text too pale. */
+  const checkAccessibility = () => {
+    const el = ed.current
+    if (!el) return
+    const out: string[] = []
+    const pics = Array.from(el.querySelectorAll('img')).filter((i) => !i.closest('[data-sig], [data-quote]') && !i.alt.trim())
+    if (pics.length) out.push(`${pics.length} picture${pics.length === 1 ? ' has' : 's have'} no alt text. Click it, then Alt text.`)
+    const vague = Array.from(el.querySelectorAll('a')).filter((a) => /^(click here|here|link|this|read more)$/i.test((a.textContent ?? '').trim()))
+    if (vague.length) out.push(`${vague.length} link${vague.length === 1 ? ' says' : 's say'} only "${(vague[0]!.textContent ?? '').trim()}". Use words that say where it goes.`)
+    const pale = Array.from(el.querySelectorAll<HTMLElement>('[style*="color"]')).filter((x) => /#(f{3}|f{6}|e{3}|e{6}|ddd|dddddd)\b|rgb\(2[2-5]\d, 2[2-5]\d, 2[2-5]\d\)/i.test(x.style.color))
+    if (pale.length) out.push('Some text is very pale and hard to read.')
+    const tables = Array.from(el.querySelectorAll('table')).filter((t) => !t.closest('[data-sig], [data-quote]') && !t.querySelector('th') && !(t.rows[0]?.querySelector('b, strong')))
+    if (tables.length) out.push(`${tables.length} table${tables.length === 1 ? ' has' : 's have'} no header row.`)
+    setA11y(out)
+  }
+  // MailTips, as Outlook shows them above the recipients: people outside Pivot, and a very large audience.
+  const allRecipients = [d.to, d.cc, d.bcc].join(',').split(/[,;]/).map((x) => (x.match(/<([^>]+)>/)?.[1] ?? x).trim()).filter((x) => x.includes('@'))
+  const ownDomains = accounts.map((a) => a.email.split('@')[1] ?? '').filter(Boolean)
+  const outside = outsiders(allRecipients, ownDomains)
+  const tips: string[] = []
+  if (outside.length > 0) tips.push(outside.length === 1 ? `${outside[0]} is outside Pivot.` : `${outside.length} recipients are outside Pivot.`)
+  if (allRecipients.length > 25) tips.push(`Large audience: ${allRecipients.length} recipients. Check before sending, or use Bcc.`)
 
   /** Screenshot (Outlook: Insert > Screenshot): the person picks a screen or window; one frame goes into the text at the caret. */
   const takeScreenshot = async () => {
@@ -899,6 +925,20 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             <option value="low">Low importance</option>
           </select>
         </label>
+        <span className="cbar-div" aria-hidden="true" />
+        <button
+          type="button"
+          className={`ctb-ghost${d.readReceipt || d.followUpDays || d.replyTo ? ' opt-on' : ''}`}
+          aria-haspopup="menu"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            setOptMenu({ x: r.left, y: r.bottom + 4 })
+          }}
+        >
+          <Icon name="settings" size={15} tone="gray" />
+          <span>Options</span>
+        </button>
         <span className="grow" />
         <span className="cbar-div" aria-hidden="true" />
         <button type="button" className="cbar-trash" onClick={discard} aria-label="Discard draft">
@@ -940,6 +980,27 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         />
         {showCc && <RecipientField label="Cc" value={d.cc} onChange={(v) => setD((p) => ({ ...p, cc: v }))} autoFocus={!d.cc} />}
         {showBcc && <RecipientField label="Bcc" value={d.bcc} onChange={(v) => setD((p) => ({ ...p, bcc: v }))} autoFocus={!d.bcc} />}
+        {showReplyTo && <RecipientField label="Reply to" value={d.replyTo ?? ''} onChange={(v) => setD((p) => ({ ...p, replyTo: v }))} autoFocus={!d.replyTo} />}
+        {(tips.length > 0 || d.readReceipt || d.followUpDays) && (
+          <div className="mailtips" role="status">
+            {tips.map((t) => (
+              <span key={t} className="mailtip warn">{t}</span>
+            ))}
+            {d.readReceipt && <span className="mailtip">Read receipt requested.</span>}
+            {d.followUpDays && <span className="mailtip">Reminder if no reply in {d.followUpDays === 7 ? 'a week' : `${d.followUpDays} day${d.followUpDays === 1 ? '' : 's'}`}.</span>}
+          </div>
+        )}
+        {a11y && (
+          <div className={`a11y-box${a11y.length ? '' : ' ok'}`} role="status">
+            <strong>{a11y.length ? 'Accessibility' : 'No accessibility problems found.'}</strong>
+            {a11y.map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+            <button type="button" className="link" onClick={() => setA11y(null)}>
+              Close
+            </button>
+          </div>
+        )}
         <label className="field">
           <span>Subject</span>
           <input value={d.subject} onChange={(e) => setD({ ...d, subject: e.target.value })} />
@@ -1195,6 +1256,24 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           }}
         />
       )}
+      {optMenu &&
+        createPortal(
+          <ContextMenu
+            x={optMenu.x}
+            y={optMenu.y}
+            entries={[
+              { type: 'item', label: 'Request a read receipt', icon: d.readReceipt ? 'check' : undefined, onSelect: () => setD((p) => ({ ...p, readReceipt: !p.readReceipt })) },
+              { type: 'item', label: showReplyTo ? 'Remove "Reply to"' : 'Replies go to…', icon: showReplyTo ? 'check' : undefined, onSelect: () => { if (showReplyTo) setD((p) => ({ ...p, replyTo: undefined })); setShowReplyTo((v) => !v) } },
+              { type: 'sep' },
+              { type: 'head', label: 'Remind me if no reply' },
+              ...[1, 2, 3, 7].map((n): MenuEntry => ({ type: 'item', label: n === 7 ? 'In a week' : `In ${n} day${n === 1 ? '' : 's'}`, icon: d.followUpDays === n ? 'check' : undefined, onSelect: () => setD((p) => ({ ...p, followUpDays: p.followUpDays === n ? undefined : n })) })),
+              { type: 'sep' },
+              { type: 'item', label: 'Check accessibility', icon: 'eye', onSelect: checkAccessibility },
+            ]}
+            onClose={() => setOptMenu(null)}
+          />,
+          document.body,
+        )}
       {attachMenu &&
         createPortal(
           <ContextMenu

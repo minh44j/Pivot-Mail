@@ -6386,3 +6386,12 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 .pick-mail-list button:hover { background: color-mix(in srgb, var(--accent, #2563eb) 8%, transparent); }
 .pick-mail-list button > * { max-width: 100%; }
 .pick-mail-none { padding: 12px; }
+
+/* Batch 4: options and MailTips */
+.opt-on { color: var(--accent, #2563eb); }
+.mailtips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.mailtip { padding: 3px 9px; border-radius: 6px; font-size: 12px; background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); color: var(--label-2); }
+.mailtip.warn { background: color-mix(in srgb, #f59e0b 18%, transparent); color: inherit; }
+.a11y-box { display: flex; flex-direction: column; gap: 3px; margin: 4px 0; padding: 8px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, #f59e0b 50%, transparent); background: color-mix(in srgb, #f59e0b 10%, transparent); font-size: 13px; animation: drop-in 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.a11y-box.ok { border-color: color-mix(in srgb, #16a34a 45%, transparent); background: color-mix(in srgb, #16a34a 10%, transparent); }
+.a11y-box .link { align-self: flex-start; }

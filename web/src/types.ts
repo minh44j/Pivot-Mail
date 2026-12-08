@@ -112,6 +112,12 @@ export interface ComposeInit {
   reply?: { threadId: string; messageId: string; references: string }
   /** High or Low importance (default: normal) */
   importance?: 'high' | 'low'
+  /** Ask for a read receipt (Disposition-Notification-To) */
+  readReceipt?: boolean
+  /** Replies go to these addresses instead of the sender (Outlook: Direct replies to) */
+  replyTo?: string
+  /** Remind me if nobody replies within this many days */
+  followUpDays?: number
   /** Opened again after a send that did not go: counts as written (closing keeps it), never as a blank new mail */
   unsent?: boolean
 }
