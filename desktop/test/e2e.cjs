@@ -56,7 +56,7 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
   macShot('1-mac-sign-in.png')
 
   // ---- the page itself is locked down
-  ok('D1 the page gets only the small bridge: no Node, no require, no process', await si.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined' && JSON.stringify(Object.keys(window.pivotDesktop).sort()) === JSON.stringify(['copyFiles', 'notifyMail', 'onMailAction', 'onSignInState', 'onUpdateReady', 'restartToUpdate', 'retry', 'setBadge', 'setTheme', 'show', 'signIn', 'signInBack', 'signInReopen', 'signedOut', 'startDrag', 'store', 'version'])))
+  ok('D1 the page gets only the small bridge: no Node, no require, no process', await si.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined' && JSON.stringify(Object.keys(window.pivotDesktop).sort()) === JSON.stringify(['copyFiles', 'notifyMail', 'onMailAction', 'onSignInState', 'onUpdateReady', 'pasteHere', 'restartToUpdate', 'retry', 'setBadge', 'setTheme', 'show', 'signIn', 'signInBack', 'signInReopen', 'signedOut', 'startDrag', 'store', 'version'])))
 
   // ---- sign-in goes to the browser, not into the window
   await si.locator('button[data-co="scl"]').click(); await si.waitForTimeout(800)

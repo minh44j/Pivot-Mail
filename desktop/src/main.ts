@@ -996,13 +996,6 @@ function bridge(): void {
     return true
   })
 
-  // Right-click Paste in the compose window: the same paste as Ctrl+V (a web page cannot read copied files by itself).
-  ipcMain.handle('pm:paste', (e) => {
-    if (!fromApp(e)) return false
-    e.sender.paste()
-    return true
-  })
-
   // "Copy" on attachments: the files themselves, ready to paste anywhere in Windows.
   ipcMain.handle('pm:copy-files', async (e, files: unknown) => {
     if (!fromApp(e)) return 0
@@ -1176,15 +1169,20 @@ app.whenReady().then(() => {
   // Only what the app needs: alerts and the clipboard. Camera, microphone, location and the rest are refused.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(['notifications', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission)))
   // Screenshot in the compose window: the system's own picker where there is one (Mac), else the main screen.
-  session.defaultSession.setDisplayMediaRequestHandler(
-    (_req, done) => {
-      desktopCapturer
-        .getSources({ types: ['screen'] })
-        .then((srcs) => (srcs[0] ? done({ video: srcs[0] }) : done({})))
-        .catch(() => done({}))
-    },
-    { useSystemPicker: true },
-  )
+  // Never allowed to stop the app from starting (0.11.18's Mac build did not open its window with this unguarded).
+  try {
+    session.defaultSession.setDisplayMediaRequestHandler(
+      (_req, done) => {
+        desktopCapturer
+          .getSources({ types: ['screen'] })
+          .then((srcs) => (srcs[0] ? done({ video: srcs[0] }) : done({})))
+          .catch(() => done({}))
+      },
+      { useSystemPicker: process.platform === 'darwin' },
+    )
+  } catch (e) {
+    console.warn('[screenshot] not available', e)
+  }
   startStore()
   bridge()
   storeBridge()
