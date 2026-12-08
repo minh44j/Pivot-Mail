@@ -26,7 +26,7 @@ import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { Icon } from './Icon'
 import { WhenDialog } from './WhenDialog'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
-import { cleanPastedHtml, isClipboardPicture, pictureHtml, tabTextToTable } from '../compose/paste'
+import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '../compose/paste'
 import { saysAttached } from '../compose/attachReminder'
 
 interface Props {
@@ -117,7 +117,9 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
   const [later, setLater] = useState(false)
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'nopics' | 'failed'>('idle')
-  const [dragging, setDragging] = useState(false)
+  // Files dragged over the compose window (Minhaj 2026-12-08): over the top part (From, To, Subject, attachments) they are
+  // attached; over the message text, pictures go into the text where they are dropped (other files are still attached).
+  const [dragging, setDragging] = useState<null | { zone: 'top' | 'text'; box: { left: number; top: number; width: number; height: number } }>(null)
   // The new message window opens at the size of the reading pane. The corner button switches to a small floating window.
   const [rect, setRect] = useState<Box | null>(readerBox)
   const [expanded, setExpanded] = useState(() => readerBox() !== null)
@@ -569,6 +571,15 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
     const el = ed.current
     if (!el) return
     el.focus()
+    // The desktop app pastes for real, as Ctrl+V does: files copied in Finder / Explorer arrive as files, not their names.
+    const dk = desktop()
+    if (!plain && dk?.pasteHere) {
+      try {
+        if (await dk.pasteHere()) return
+      } catch {
+        // fall through to the browser's clipboard
+      }
+    }
     try {
       const items = await navigator.clipboard.read()
       const files: File[] = []
@@ -637,7 +648,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
 
   return (
     <div
-      className={`composer${dragging ? ' drag' : ''}${expanded && rect ? ' expanded' : ''}`}
+      className={`composer${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}`}
       style={expanded && rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height, right: 'auto', bottom: 'auto' } : undefined}
       role="dialog"
       aria-label="New message"
@@ -652,18 +663,54 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
         setEditMenu({ x: e.clientX, y: e.clientY, field })
       }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
-          e.preventDefault()
-          setDragging(true)
-        }
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        const root = e.currentTarget.getBoundingClientRect()
+        const text = ed.current?.getBoundingClientRect()
+        const inText = !!text && e.clientY >= text.top && e.clientY <= text.bottom && e.clientX >= text.left && e.clientX <= text.right
+        const box = inText && text
+          ? { left: text.left, top: text.top, width: text.width, height: text.height }
+          : { left: root.left, top: root.top, width: root.width, height: Math.max(60, (text ? text.top : root.bottom) - root.top) }
+        const zone = inText ? 'text' : 'top'
+        e.dataTransfer.dropEffect = 'copy'
+        setDragging((p) => (p && p.zone === zone && p.box.top === box.top && p.box.height === box.height ? p : { zone, box }))
       }}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target) setDragging(false)
+        const to = e.relatedTarget as Node | null
+        if (!to || !e.currentTarget.contains(to)) setDragging(null)
       }}
       onDrop={(e) => {
         e.preventDefault()
-        setDragging(false)
-        void attachFiles(Array.from(e.dataTransfer.files))
+        const zone = dragging?.zone
+        setDragging(null)
+        const files = Array.from(e.dataTransfer.files)
+        if (files.length === 0) return
+        const el = ed.current
+        if (zone !== 'text' || !el) {
+          void attachFiles(files)
+          return
+        }
+        const pics = files.filter(isInlinePicture)
+        const rest = files.filter((f) => !isInlinePicture(f))
+        if (pics.length > 0) {
+          // Put the cursor where the pictures were dropped, then insert them there.
+          const doc = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null }
+          let r: Range | null = null
+          const pos = doc.caretPositionFromPoint?.(e.clientX, e.clientY)
+          if (pos) {
+            r = document.createRange()
+            r.setStart(pos.offsetNode, pos.offset)
+          } else r = document.caretRangeFromPoint?.(e.clientX, e.clientY) ?? null
+          el.focus()
+          if (r && el.contains(r.startContainer) && !(r.startContainer instanceof Element ? r.startContainer : r.startContainer.parentElement)?.closest('[data-sig], [data-quote]')) {
+            r.collapse(true)
+            const sel = document.getSelection()
+            sel?.removeAllRanges()
+            sel?.addRange(r)
+          }
+          void insertPictures(pics)
+        }
+        if (rest.length > 0) void attachFiles(rest)
       }}
       onPaste={(e) => {
         // Files copied in Explorer / Finder (or a screenshot) and pasted anywhere in the compose window: attachments, as in
@@ -925,11 +972,14 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
             if (files) {
               // A screenshot or a picture copied from a page goes into the text, as in Outlook; files copied in Explorer or
               // Finder are attached by the compose window (above).
-              if (files.every(isClipboardPicture)) {
-                e.preventDefault()
-                e.stopPropagation()
-                void insertPictures(files)
-              }
+              // Pictures (a screenshot, or picture files copied in Finder / Explorer) go into the text where the cursor is,
+              // as in Outlook; any other file is attached.
+              e.preventDefault()
+              e.stopPropagation()
+              const pics = files.filter(isInlinePicture)
+              const rest = files.filter((f) => !isInlinePicture(f))
+              if (pics.length > 0) void insertPictures(pics)
+              if (rest.length > 0) void attachFiles(rest)
               return
             }
             e.preventDefault()
@@ -989,7 +1039,13 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
             </div>,
             document.body,
           )}
-        {dragging && <div className="drop-hint">Drop files to attach</div>}
+        {dragging &&
+          createPortal(
+            <div className={`drop-hint drop-${dragging.zone}`} style={{ left: dragging.box.left, top: dragging.box.top, width: dragging.box.width, height: dragging.box.height }}>
+              {dragging.zone === 'top' ? 'Drop files to attach' : 'Drop pictures into the message'}
+            </div>,
+            document.body,
+          )}
         {remind &&
           createPortal(
             <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setRemind(null)}>
@@ -1061,7 +1117,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
           }}
         />
       )}
-      {editMenu && <ContextMenu x={editMenu.x} y={editMenu.y} entries={editEntries()} onClose={() => setEditMenu(null)} />}
+      {editMenu && createPortal(<ContextMenu x={editMenu.x} y={editMenu.y} entries={editEntries()} onClose={() => setEditMenu(null)} />, document.body)}
     </div>
   )
 }

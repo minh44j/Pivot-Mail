@@ -35,7 +35,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
   // The first item takes the focus once, when the menu opens; not again when the app around it redraws (that moved the
   // arrow-key highlight back to the top every few seconds, the same flaw as the Reference number window, 2026-11-22).
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
     const el = ref.current
@@ -52,7 +52,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
         const items = Array.from(el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
         const i = items.indexOf(document.activeElement as HTMLButtonElement)
         const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length
-        items[next]?.focus()
+        items[next]?.focus({ preventScroll: true })
       }
     }
     window.addEventListener('pointerdown', onDown)

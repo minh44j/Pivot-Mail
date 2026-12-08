@@ -33,6 +33,8 @@ export interface DesktopBridge {
   startDrag(files: DesktopFile[]): void
   /** Put real files on the Windows clipboard (Ctrl+V pastes them anywhere); resolves to how many were copied. From 0.4.0. */
   copyFiles?(files: DesktopFile[]): Promise<number>
+  /** A real paste where the cursor is (copied files and pictures included). */
+  pasteHere?(): Promise<boolean>
   /** Light or dark: the window's own background follows it from the next start. From 0.5.0. */
   setTheme?(theme: 'light' | 'dark'): void
   /** Nobody is signed in: the app shows its own small sign-in window instead of this page. From 0.6.0. */

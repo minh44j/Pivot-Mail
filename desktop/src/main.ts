@@ -977,6 +977,20 @@ function bridge(): void {
     else win.setOverlayIcon(null, '')
   })
 
+  // Right-click Paste in the compose window: the same paste as Ctrl+V (a web page cannot read copied files by itself).
+  ipcMain.handle('pm:paste', (e) => {
+    if (!fromApp(e)) return false
+    e.sender.paste()
+    return true
+  })
+
+  // Right-click Paste in the compose window: the same paste as Ctrl+V (a web page cannot read copied files by itself).
+  ipcMain.handle('pm:paste', (e) => {
+    if (!fromApp(e)) return false
+    e.sender.paste()
+    return true
+  })
+
   // "Copy" on attachments: the files themselves, ready to paste anywhere in Windows.
   ipcMain.handle('pm:copy-files', async (e, files: unknown) => {
     if (!fromApp(e)) return 0

@@ -83,6 +83,10 @@ contextBridge.exposeInMainWorld('pivotDesktop', {
       files.map((f) => ({ name: String(f.name), bytes: f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(0) })),
     ) as Promise<number>
   },
+  /** A real paste where the cursor is (right-click Paste): copied files and pictures arrive as they do with Ctrl+V. */
+  pasteHere(): Promise<boolean> {
+    return ipcRenderer.invoke('pm:paste') as Promise<boolean>
+  },
   setTheme(theme: 'light' | 'dark') {
     ipcRenderer.send('pm:theme', theme === 'dark' ? 'dark' : 'light')
   },

@@ -58,8 +58,8 @@ export function cleanPastedHtml(html: string): string {
   return doc.body.innerHTML
 }
 
-/** A picture copied to the clipboard (a screenshot, an image copied from a page), as opposed to a file copied in Explorer. */
-export const isClipboardPicture = (f: File): boolean => f.type.startsWith('image/') && /^image\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name)
+/** A picture that goes into the text when pasted or dropped there (a screenshot, or a PNG / JPEG / GIF / WebP file). */
+export const isInlinePicture = (f: File): boolean => /^image\/(png|jpe?g|gif|webp)$/i.test(f.type) || (f.type === '' && /\.(png|jpe?g|gif|webp)$/i.test(f.name))
 
 /** A picture as an <img> for the mail (it travels as an inline part: compose.ts extractInlineImages). */
 export async function pictureHtml(f: File): Promise<string> {
