@@ -1,5 +1,12 @@
 # Pivot Mail — project instructions for Claude
 
+## ⚠️ STANDING INSTRUCTION — "push" means push AND release the apps (Minhaj, 2026-12-08, STRICT)
+
+"Release the app - you should release the app when i say push." Every time Minhaj says push: push to
+`claude/vigilant-wright-beehd9` and `main`, AND release the desktop apps in the same go — bump the version in
+`desktop/package.json` and `desktop/package-lock.json` (both places), commit, push, then dispatch
+`desktop-release.yml` on `main` and wait until it finishes. Tell him when the new version is out.
+
 ## ⚠️ STANDING INSTRUCTION — Reference Generator stays the same as Pivot OS (Minhaj, 2026-11-22, STRICT)
 
 "When we add any changes to reference number generator, it also should change in Pivot Mail as well."
