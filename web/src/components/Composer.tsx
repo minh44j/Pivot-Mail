@@ -1,6 +1,6 @@
 import { combo } from '../shortcuts'
 import { useEffect, useRef, useState } from 'react'
-import type { Account, Attachment, ComposeInit } from '../types'
+import type { Account, Attachment, ComposeInit, Message } from '../types'
 import { applyTemplate } from '../data/templates'
 import { useSettings } from '../settings'
 import { fontStack } from '../composeFont'
@@ -39,6 +39,10 @@ interface Props {
   offline?: boolean
   /** Gmail cannot schedule a send, so real mailboxes hide "Send later" */
   noSchedule?: boolean
+  /** Mails to pick from for "Attach an email" (newest first, matching the words) */
+  mailsToAttach?: (q: string) => Message[]
+  /** A mail as a .eml file */
+  mailAsFile?: (m: Message) => Promise<File | null>
   onSend: (d: ComposeInit, opts?: { sendAt?: string }) => void
   /** draft: what was typed (kept in Drafts); discarded: delete the open draft */
   onClose: (draft?: ComposeInit, discarded?: boolean) => void
@@ -113,7 +117,7 @@ function keepLocally(d: ComposeInit): 'saved' | 'nopics' | 'failed' {
   return platform.storage.set(DRAFT_KEY, JSON.stringify(forStorage({ ...d, body }))) ? 'nopics' : 'failed'
 }
 
-export function Composer({ init, accounts, offline, noSchedule, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
+export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
   const { templates, font } = useSettings()
   const [initialHtml] = useState(() => initialBody(init, accounts))
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
@@ -158,6 +162,54 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
   const ed = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [pickMail, setPickMail] = useState<string | null>(null)
+  const [attachMenu, setAttachMenu] = useState<{ x: number; y: number } | null>(null)
+
+  /** Screenshot (Outlook: Insert > Screenshot): the person picks a screen or window; one frame goes into the text at the caret. */
+  const takeScreenshot = async () => {
+    const md = navigator.mediaDevices as MediaDevices | undefined
+    if (!md?.getDisplayMedia) {
+      onToast('Screenshots are not available here.')
+      return
+    }
+    const el = ed.current
+    const sel = document.getSelection()
+    const keep = sel && sel.rangeCount > 0 && el?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null
+    let stream: MediaStream
+    try {
+      stream = await md.getDisplayMedia({ video: true, audio: false })
+    } catch {
+      return
+    }
+    try {
+      const v = document.createElement('video')
+      v.srcObject = stream
+      v.muted = true
+      await v.play()
+      await new Promise((r) => setTimeout(r, 250))
+      const c = document.createElement('canvas')
+      c.width = v.videoWidth
+      c.height = v.videoHeight
+      c.getContext('2d')?.drawImage(v, 0, 0)
+      const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'))
+      if (!blob) throw new Error('no frame')
+      if (el) {
+        el.focus()
+        if (keep) {
+          const s2 = document.getSelection()
+          s2?.removeAllRanges()
+          s2?.addRange(keep)
+        }
+      }
+      await insertPictures([new File([blob], 'Screenshot.png', { type: 'image/png' })])
+      onToast('Screenshot added. Click it to crop or resize.')
+    } catch {
+      onToast('Could not take the screenshot.')
+    } finally {
+      for (const t of stream.getTracks()) t.stop()
+    }
+  }
+  const canScreenshot = typeof navigator !== 'undefined' && !!navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices
   const fromRemind = useRef(false)
   // Choosing no file in the picker opened from "Forgot the attachment?": the message has not gone.
   useEffect(() => {
@@ -780,6 +832,21 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
             <Icon name="clip" size={16} tone="blue" />
             <span>Attach</span>
           </button>
+          {mailsToAttach && mailAsFile && (
+            <button
+              type="button"
+              className="ctb-ghost attach-more"
+              aria-label="More ways to attach"
+              aria-haspopup="menu"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setAttachMenu({ x: r.left, y: r.bottom + 4 })
+              }}
+            >
+              <span className="ctb-caret" />
+            </button>
+          )}
           <span className="cbar-div" aria-hidden="true" />
           <label className="ctb-ghost ctb-select-ghost tpl-pick">
             <Icon name="template" size={16} tone="blue" />
@@ -896,7 +963,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
         )}
 
         <div className="format-bar" role="toolbar" aria-label="Formatting">
-          <ComposeToolbar editor={ed} onChange={sync} onLink={openLink} onPictures={(fs) => void insertPictures(fs)} onFind={() => setFind((p) => ({ replace: true, n: (p?.n ?? 0) + 1 }))} />
+          <ComposeToolbar editor={ed} onChange={sync} onLink={openLink} onPictures={(fs) => void insertPictures(fs)} onFind={() => setFind((p) => ({ replace: true, n: (p?.n ?? 0) + 1 }))} onScreenshot={canScreenshot ? () => void takeScreenshot() : undefined} />
           <input
             ref={fileInput}
             type="file"
@@ -1128,6 +1195,56 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
           }}
         />
       )}
+      {attachMenu &&
+        createPortal(
+          <ContextMenu
+            x={attachMenu.x}
+            y={attachMenu.y}
+            entries={[
+              { type: 'item', label: 'Browse this computer', icon: 'clip', onSelect: () => fileInput.current?.click() },
+              { type: 'item', label: 'Attach an email…', icon: 'inbox', onSelect: () => setPickMail('') },
+            ]}
+            onClose={() => setAttachMenu(null)}
+          />,
+          document.body,
+        )}
+      {pickMail !== null &&
+        mailsToAttach &&
+        mailAsFile &&
+        createPortal(
+          <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setPickMail(null)}>
+            <div className="modal pick-mail" role="dialog" aria-label="Attach an email" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setPickMail(null))}>
+              <h3>Attach an email</h3>
+              <input autoFocus value={pickMail} onChange={(e) => setPickMail(e.target.value)} placeholder="Search subject or sender" aria-label="Search mails" />
+              <ul className="pick-mail-list">
+                {mailsToAttach(pickMail).map((m) => (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setPickMail(null)
+                        const f = await mailAsFile(m)
+                        if (f) addFiles([f])
+                      }}
+                    >
+                      <strong className="ellipsis">{m.subject || '(no subject)'}</strong>
+                      <span className="ellipsis muted">
+                        {m.from.name || m.from.email} · {new Date(m.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {mailsToAttach(pickMail).length === 0 && <li className="muted pick-mail-none">No mails found.</li>}
+              </ul>
+              <div className="modal-actions">
+                <button type="button" onClick={() => setPickMail(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       {editMenu && createPortal(<ContextMenu x={editMenu.x} y={editMenu.y} entries={editEntries()} onClose={() => setEditMenu(null)} />, document.body)}
     </div>
   )

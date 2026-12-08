@@ -33,7 +33,45 @@ const EMOJI: { name: string; list: string }[] = [
   { name: 'Symbols', list: '❤️ 💙 💚 💛 ⭐ 🌟 ✨ 🔥 🎉 🎊 🏆 🥇 💯 🔔 ➡️ ⬅️ ⬆️ ⬇️ 🔴 🟢 🟡 🔵' },
 ]
 
-type Pop = 'colour' | 'highlight' | 'table' | 'emoji' | 'more' | 'case' | 'spacing' | 'liststyle' | null
+type Pop = 'colour' | 'highlight' | 'table' | 'emoji' | 'more' | 'case' | 'spacing' | 'liststyle' | 'symbol' | 'date' | 'parts' | null
+
+const SYMBOLS = '© ® ™ € £ $ ¥ ﷼ ¢ ° ± × ÷ ≈ ≠ ≤ ≥ ∞ √ ½ ¼ ¾ ‰ µ § ¶ † • · … – — « » ‹ › “ ” ‘ ’ ← → ↑ ↓ ↔ ⇒ ✓ ✗ ★ ☆ ☎ ✉ ✈ ⚓ ♻ ⚠ № ℃ ㎡ ㎥ Ω Δ π Σ α β'.split(' ')
+
+/** Today's date and time in the ways Outlook offers. */
+export function dateChoices(d = new Date()): string[] {
+  const p = (n: number) => String(n).padStart(2, '0')
+  const t = `${p(d.getHours())}:${p(d.getMinutes())}`
+  return [
+    `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`,
+    d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+    `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+    t,
+    d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+    `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${t}`,
+  ]
+}
+
+/** Quick Parts: pieces of the mail saved on this device to put in again with one click (Outlook's Quick Parts). */
+export interface QuickPart { id: string; name: string; html: string }
+const PARTS_KEY = 'pm.quickparts'
+export function loadParts(): QuickPart[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(PARTS_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is QuickPart => !!x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.html === 'string') : []
+  } catch {
+    return []
+  }
+}
+function storeParts(parts: QuickPart[]): boolean {
+  try {
+    localStorage.setItem(PARTS_KEY, JSON.stringify(parts))
+    return true
+  } catch {
+    return false
+  }
+}
 
 const LINE_SPACINGS = ['1.0', '1.15', '1.5', '2.0', '2.5', '3.0']
 const CASES: { kind: CaseKind; label: string }[] = [
@@ -85,6 +123,8 @@ interface Props {
   onPictures: (files: File[]) => void
   /** Open Find and replace in the message */
   onFind?: () => void
+  /** Take a screenshot and put it in the mail (where the screen can be captured) */
+  onScreenshot?: () => void
 }
 
 interface TBProps {
@@ -141,7 +181,10 @@ function Pick({ label, options, onPick, onOpen, className = '' }: { label: strin
   )
 }
 
-export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind }: Props) {
+export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, onScreenshot }: Props) {
+  const [parts, setParts] = useState<QuickPart[]>(loadParts)
+  const [partName, setPartName] = useState('')
+  const [partSel, setPartSel] = useState('')
   const saved = useRef<Range | null>(null)
   const picture = useRef<HTMLInputElement>(null)
   const [pop, setPop] = useState<{ kind: Pop; x: number; y: number } | null>(null)
@@ -331,6 +374,20 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind }:
     setPop({ kind, x: Math.max(8, Math.min(r.left, window.innerWidth - 300)), y: r.bottom + 4 })
   }
   const emojiAt = (e: React.MouseEvent<HTMLButtonElement>) => openAtMore('emoji', e)
+  /** The selected part of the mail, kept when Quick Parts opens (the list takes the focus). */
+  const partFromSel = () => {
+    remember()
+    const r = saved.current
+    if (!r || r.collapsed) return setPartSel('')
+    const box = document.createElement('div')
+    box.appendChild(r.cloneContents())
+    setPartSel(box.innerHTML)
+    setPartName((box.textContent ?? '').trim().slice(0, 30))
+  }
+  const openParts = (e: React.MouseEvent<HTMLButtonElement>) => {
+    partFromSel()
+    open('parts', e)
+  }
 
   const groups: Group[] = [
     {
@@ -475,12 +532,20 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind }:
           <B label={`Insert link (${combo('K')})`} icon="link" onClick={onLink} />
           <B label={'Insert table'} icon="table" on={state.inTable} trigger onClick={(e) => open('table', e)} />
           <B label="Insert picture" icon="image" onClick={() => picture.current?.click()} />
+          {onScreenshot && <B label="Screenshot" icon="screenshot" onClick={onScreenshot} />}
+          <B label="Symbol" icon="symbol" trigger onClick={(e) => open('symbol', e)} />
+          <B label="Date and time" icon="calendar" trigger onClick={(e) => open('date', e)} />
+          <B label="Quick Parts (saved pieces of text)" icon="template" trigger onClick={(e) => openParts(e)} />
         </>
       ),
       menu: [
         { label: 'Insert link', icon: 'link', run: () => onLink() },
         { label: 'Insert table', icon: 'table', on: state.inTable, run: (e) => openAtMore('table', e) },
         { label: 'Insert picture', icon: 'image', run: (e) => e.currentTarget.ownerDocument.getElementById(pictureId)?.click() },
+        ...(onScreenshot ? [{ label: 'Screenshot', icon: 'screenshot' as const, run: () => onScreenshot() }] : []),
+        { label: 'Symbol', icon: 'symbol', run: (e) => openAtMore('symbol', e) },
+        { label: 'Date and time', icon: 'calendar', run: (e) => openAtMore('date', e) },
+        { label: 'Quick Parts', icon: 'template', run: (e) => { partFromSel(); openAtMore('parts', e) } },
       ],
     },
     {
@@ -572,6 +637,51 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind }:
                 >
                   {pop.kind === 'colour' ? 'Automatic' : 'No highlight'}
                 </button>
+              </div>
+            )}
+            {pop.kind === 'symbol' && (
+              <div className="ctb-symbols" aria-label="Symbols">
+                {SYMBOLS.map((c) => (
+                  <button key={c} type="button" role="menuitem" aria-label={c} onMouseDown={(e) => e.preventDefault()} onClick={() => insert('insertText', c)}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pop.kind === 'date' &&
+              dateChoices().map((d) => (
+                <button key={d} type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { insert('insertText', d); setPop(null) }}>
+                  <span>{d}</span>
+                </button>
+              ))}
+            {pop.kind === 'parts' && (
+              <div className="ctb-parts">
+                {parts.length === 0 && <p className="ctb-parts-empty">No Quick Parts yet. Select text in the mail, then save it here.</p>}
+                {parts.map((qp) => (
+                  <div key={qp.id} className="ctb-part">
+                    <button type="button" role="menuitem" className="ctx-item" title="Insert" onMouseDown={(e) => e.preventDefault()} onClick={() => { insert('insertHTML', qp.html); setPop(null) }}>
+                      <span>{qp.name}</span>
+                    </button>
+                    <button type="button" className="icon-btn" aria-label={`Delete ${qp.name}`} onMouseDown={(e) => e.preventDefault()} onClick={() => { const next = parts.filter((x) => x.id !== qp.id); setParts(next); storeParts(next) }}>
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </div>
+                ))}
+                {partSel && (
+                  <form
+                    className="ctb-part-save"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const name = partName.trim() || 'Quick Part'
+                      const next = [...parts, { id: `qp-${Date.now()}`, name, html: partSel }]
+                      if (storeParts(next)) setParts(next)
+                      setPartSel('')
+                    }}
+                  >
+                    <input value={partName} onChange={(e) => setPartName(e.target.value)} aria-label="Quick Part name" placeholder="Name" />
+                    <button type="submit" className="tt-btn on">Save selection</button>
+                  </form>
+                )}
               </div>
             )}
             {pop.kind === 'case' &&

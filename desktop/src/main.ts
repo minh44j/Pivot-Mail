@@ -13,7 +13,7 @@
  * Sign-in: Google does not allow its sign-in page inside an app's own window, so sign-in happens in the person's normal browser and is
  * handed back to the app (see beginSignIn / handleLink, and web/api/_lib/auth/desktop.ts on the server).
  */
-import { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, net, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, ipcMain, nativeImage, net, session, shell } from 'electron'
 import type { Event as ElectronEvent, WebContents } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
@@ -1163,6 +1163,16 @@ app.whenReady().then(() => {
   registerScheme()
   // Only what the app needs: alerts and the clipboard. Camera, microphone, location and the rest are refused.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(['notifications', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission)))
+  // Screenshot in the compose window: the system's own picker where there is one (Mac), else the main screen.
+  session.defaultSession.setDisplayMediaRequestHandler(
+    (_req, done) => {
+      desktopCapturer
+        .getSources({ types: ['screen'] })
+        .then((srcs) => (srcs[0] ? done({ video: srcs[0] }) : done({})))
+        .catch(() => done({}))
+    },
+    { useSystemPicker: true },
+  )
   startStore()
   bridge()
   storeBridge()

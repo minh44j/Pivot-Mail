@@ -6364,3 +6364,25 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 .it-shade { position: fixed; z-index: 45; background: rgb(0 0 0 / 0.45); pointer-events: none; }
 .it-crop { position: fixed; z-index: 45; border: 2px solid #fff; outline: 1px solid rgb(0 0 0 / 0.5); pointer-events: none; }
 .it-crop-h { border-radius: 2px; background: #fff; border-color: #1f2937; width: 10px; height: 10px; }
+
+/* Batch 3 insert: symbols, Quick Parts */
+.ctb-symbols { display: grid; grid-template-columns: repeat(10, 30px); gap: 3px; }
+.ctb-pop .ctb-symbols button { height: 30px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 16px; cursor: pointer; }
+.ctb-pop .ctb-symbols button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.ctb-parts { display: flex; flex-direction: column; gap: 2px; width: 280px; }
+.ctb-part { display: flex; align-items: center; gap: 4px; }
+.ctb-part .ctx-item { flex: 1; min-width: 0; }
+.ctb-parts-empty { margin: 4px 6px; font-size: 13px; color: var(--label-2); }
+.ctb-part-save { display: flex; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--separator); }
+.ctb-part-save input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--separator); border-radius: 7px; background: var(--content, #fff); color: inherit; font-size: 13px; }
+
+.attach-more { padding: 0 6px !important; margin-left: -6px; }
+.pick-mail { width: min(520px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; }
+.pick-mail h3 { margin: 0; }
+.pick-mail > input { height: 34px; padding: 0 10px; border: 1px solid var(--separator); border-radius: 8px; background: var(--content, #fff); color: inherit; }
+.pick-mail-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--separator); border-radius: 8px; }
+.pick-mail-list li + li { border-top: 1px solid var(--separator); }
+.pick-mail-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.pick-mail-list button:hover { background: color-mix(in srgb, var(--accent, #2563eb) 8%, transparent); }
+.pick-mail-list button > * { max-width: 100%; }
+.pick-mail-none { padding: 12px; }

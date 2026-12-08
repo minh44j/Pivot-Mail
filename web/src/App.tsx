@@ -2319,9 +2319,8 @@ export default function App() {
    * Forward as attachment (Minhaj 2026-11-22): the original mail itself, exactly as received (headers, layout, attachments),
    * goes along as a .eml file; the person receiving it opens it as a mail.
    */
-  const forwardAsAttachment = async (target?: Message) => {
-    const t = target ?? last
-    if (!t) return
+  /** A mail as a .eml file (its exact original from Gmail), for Forward as attachment and Attach an email. */
+  const mailAsFile = async (t: Message): Promise<File | null> => {
     let bytes: Uint8Array
     try {
       if (realMode) bytes = await getRawMessage(t.accountId, gid(t))
@@ -2331,10 +2330,26 @@ export default function App() {
         )
     } catch {
       showToast('Could not get this mail from Gmail. Try again.')
-      return
+      return null
     }
     const name = `${(t.subject || 'Message').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 80) || 'Message'}.eml`
-    const file = new File([bytes as BlobPart], name, { type: 'message/rfc822' })
+    return new File([bytes as BlobPart], name, { type: 'message/rfc822' })
+  }
+  /** Mails to pick from in "Attach an email": newest first, matching the words typed. */
+  const mailsToAttach = (q: string): Message[] => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+    return messagesRef.current
+      .filter((m) => m.folder !== 'drafts' && m.folder !== 'scheduled')
+      .filter((m) => words.every((w) => `${m.subject} ${m.from.name} ${m.from.email} ${m.body.slice(0, 300)}`.toLowerCase().includes(w)))
+      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+      .slice(0, 50)
+  }
+  const forwardAsAttachment = async (target?: Message) => {
+    const t = target ?? last
+    if (!t) return
+    const file = await mailAsFile(t)
+    if (!file) return
+    const name = file.name
     openCompose({
       accountId: t.accountId,
       subject: /^fwd?:/i.test(t.subject) ? t.subject : `Fwd: ${t.subject}`,
@@ -3237,6 +3252,8 @@ export default function App() {
           accounts={accounts}
           offline={!online}
           noSchedule={realMode}
+          mailsToAttach={mailsToAttach}
+          mailAsFile={mailAsFile}
           pendingTemplate={pendingTemplate}
           onTemplateUsed={() => setPendingTemplate(null)}
           onSend={(d, opts) => (opts?.sendAt ? scheduleSend(d, opts.sendAt) : sendNow(d))}
