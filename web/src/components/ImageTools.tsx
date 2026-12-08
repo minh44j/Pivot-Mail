@@ -47,12 +47,61 @@ export function setWrap(img: HTMLImageElement, w: Wrap) {
   }
 }
 
+/** Redraw a picture's pixels (rotate, flip, crop): the result is a new picture, so every mail program shows it the same. */
+export async function redraw(img: HTMLImageElement, op: { rotate?: 90 | -90; flip?: 'h' | 'v'; crop?: { x: number; y: number; w: number; h: number } }): Promise<boolean> {
+  const src = new Image()
+  if (!img.src.startsWith('data:')) src.crossOrigin = 'anonymous'
+  src.src = img.src
+  try {
+    await src.decode()
+  } catch {
+    return false
+  }
+  const W = src.naturalWidth
+  const H = src.naturalHeight
+  const c = document.createElement('canvas')
+  const g = c.getContext('2d')
+  if (!g || !W || !H) return false
+  if (op.crop) {
+    const { x, y, w, h } = op.crop
+    c.width = Math.max(1, Math.round(w * W))
+    c.height = Math.max(1, Math.round(h * H))
+    g.drawImage(src, x * W, y * H, w * W, h * H, 0, 0, c.width, c.height)
+  } else if (op.rotate) {
+    c.width = H
+    c.height = W
+    g.translate(H / 2, W / 2)
+    g.rotate((op.rotate * Math.PI) / 180)
+    g.drawImage(src, -W / 2, -H / 2)
+  } else {
+    c.width = W
+    c.height = H
+    if (op.flip === 'h') g.setTransform(-1, 0, 0, 1, W, 0)
+    else g.setTransform(1, 0, 0, -1, 0, H)
+    g.drawImage(src, 0, 0)
+  }
+  let url: string
+  try {
+    url = c.toDataURL(/^data:image\/jpe?g/i.test(img.src) ? 'image/jpeg' : 'image/png', 0.92)
+  } catch {
+    return false // a picture from another site that the browser will not let us redraw
+  }
+  const shown = img.getBoundingClientRect()
+  img.src = url
+  if (op.rotate) sizeImage(img, shown.height, shown.width)
+  else if (op.crop) sizeImage(img, shown.width * op.crop.w, shown.height * op.crop.h)
+  return true
+}
+
 export function ImageTools({ editor, onChange }: { editor: React.RefObject<HTMLDivElement | null>; onChange: () => void }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [box, setBox] = useState<DOMRect | null>(null)
   const [, setTick] = useState(0)
   const [drag, setDrag] = useState<{ w: number; h: number } | null>(null)
   const [lock, setLock] = useState(true)
+  // Alt text and link are typed in the bar (window.prompt does not exist in the desktop app).
+  const [field, setField] = useState<null | { kind: 'alt' | 'link'; value: string }>(null)
+  const [crop, setCrop] = useState<null | { x: number; y: number; w: number; h: number }>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
   imgRef.current = img
 
@@ -84,6 +133,8 @@ export function ImageTools({ editor, onChange }: { editor: React.RefObject<HTMLD
         setImg(t)
         setBox(t.getBoundingClientRect())
       } else setImg(null)
+      setField(null)
+      setCrop(null)
     }
     const key = (e: KeyboardEvent) => {
       const i = imgRef.current
@@ -235,6 +286,14 @@ export function ImageTools({ editor, onChange }: { editor: React.RefObject<HTMLD
             </label>
           </div>
           <span className="tt-sep" />
+          <div className="tt-group" aria-label="Rotate, flip and crop">
+            {btn('Rotate left', false, () => void redraw(img, { rotate: -90 }).then((ok) => (ok ? (onChange(), refresh()) : undefined)), '⟲')}
+            {btn('Rotate right', false, () => void redraw(img, { rotate: 90 }).then((ok) => (ok ? (onChange(), refresh()) : undefined)), '⟳')}
+            {btn('Flip horizontal', false, () => void redraw(img, { flip: 'h' }).then((ok) => (ok ? (onChange(), refresh()) : undefined)), '⇋')}
+            {btn('Flip vertical', false, () => void redraw(img, { flip: 'v' }).then((ok) => (ok ? (onChange(), refresh()) : undefined)), '⥮')}
+            {btn('Crop', !!crop, () => setCrop(crop ? null : { x: 0, y: 0, w: 1, h: 1 }), 'Crop')}
+          </div>
+          <span className="tt-sep" />
           <div className="tt-group" aria-label="Position">
             {btn('In line with text', wrap === 'inline', () => act(() => setWrap(img, 'inline')), 'In line')}
             {btn('Wrap text, picture on the left', wrap === 'left', () => act(() => setWrap(img, 'left')), 'Left')}
@@ -244,18 +303,8 @@ export function ImageTools({ editor, onChange }: { editor: React.RefObject<HTMLD
           <span className="tt-sep" />
           <div className="tt-group">
             {btn('Border', bordered, () => act(() => (img.style.border = bordered ? '' : '1px solid #b4b4b4')))}
-            <button
-              type="button"
-              className="tt-btn"
-              title="Alt text (read out by screen readers, shown when pictures are blocked)"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                const v = window.prompt('Alt text for this picture', img.alt)
-                if (v !== null) act(() => (img.alt = v.trim()))
-              }}
-            >
-              Alt text
-            </button>
+            {btn('Alt text (read out by screen readers, shown when pictures are blocked)', !!img.alt, () => setField({ kind: 'alt', value: img.alt }), 'Alt text')}
+            {btn('Link on the picture', !!img.closest('a'), () => setField({ kind: 'link', value: img.closest('a')?.getAttribute('href') ?? '' }), 'Link')}
             {btn('Remove picture', false, () => {
               img.remove()
               setImg(null)
@@ -263,11 +312,121 @@ export function ImageTools({ editor, onChange }: { editor: React.RefObject<HTMLD
             }, 'Remove')}
           </div>
         </div>
+        {field && (
+          <form
+            className="tt-row it-field"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const v = field.value.trim()
+              act(() => {
+                if (field.kind === 'alt') img.alt = v
+                else {
+                  const a = img.closest('a')
+                  if (!v) {
+                    if (a) a.replaceWith(...Array.from(a.childNodes))
+                  } else {
+                    const href = /^(https?:|mailto:|tel:)/i.test(v) ? v : `https://${v}`
+                    if (a) a.setAttribute('href', href)
+                    else {
+                      const link = document.createElement('a')
+                      link.href = href
+                      img.replaceWith(link)
+                      link.appendChild(img)
+                    }
+                  }
+                }
+              })
+              setField(null)
+            }}
+          >
+            <label className="tt-num it-grow">
+              {field.kind === 'alt' ? 'Alt text' : 'Link address'}
+              <input autoFocus value={field.value} placeholder={field.kind === 'alt' ? 'Describe the picture' : 'https://'} onChange={(e) => setField({ ...field, value: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setField(null))} />
+            </label>
+            <button type="submit" className="tt-btn on">
+              Save
+            </button>
+            {field.kind === 'link' && img.closest('a') && (
+              <button type="button" className="tt-btn" onClick={() => (act(() => { const a = img.closest('a'); if (a) a.replaceWith(...Array.from(a.childNodes)) }), setField(null))}>
+                Remove link
+              </button>
+            )}
+            <button type="button" className="tt-btn" onClick={() => setField(null)}>
+              Cancel
+            </button>
+          </form>
+        )}
+        {crop && (
+          <div className="tt-row it-field">
+            <span className="tt-num">Drag the handles to crop.</span>
+            <button
+              type="button"
+              className="tt-btn on"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const c = crop
+                setCrop(null)
+                if (c.w < 0.999 || c.h < 0.999) void redraw(img, { crop: c }).then((ok) => (ok ? (onChange(), refresh()) : undefined))
+              }}
+            >
+              Apply crop
+            </button>
+            <button type="button" className="tt-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => setCrop(null)}>
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
       {createPortal(
         <>
           <div className="it-frame" style={{ left: box.left - 1, top: box.top - 1, width: box.width + 2, height: box.height + 2 }} />
-          {HANDLES.map((h) => {
+          {crop && (
+            <>
+              <div className="it-shade" style={{ left: box.left, top: box.top, width: box.width, height: box.height, clipPath: `polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 ${crop.y * 100}%, ${crop.x * 100}% ${crop.y * 100}%, ${crop.x * 100}% ${(crop.y + crop.h) * 100}%, ${(crop.x + crop.w) * 100}% ${(crop.y + crop.h) * 100}%, ${(crop.x + crop.w) * 100}% ${crop.y * 100}%, 0 ${crop.y * 100}%)` }} />
+              <div className="it-crop" style={{ left: box.left + crop.x * box.width, top: box.top + crop.y * box.height, width: crop.w * box.width, height: crop.h * box.height }} />
+              {HANDLES.map((h) => {
+                const L = box.left + crop.x * box.width
+                const T = box.top + crop.y * box.height
+                const R = L + crop.w * box.width
+                const Bm = T + crop.h * box.height
+                const x = h.includes('w') ? L : h.includes('e') ? R : (L + R) / 2
+                const y = h.includes('n') ? T : h.includes('s') ? Bm : (T + Bm) / 2
+                return (
+                  <div
+                    key={`c${h}`}
+                    className={`it-handle it-crop-h it-${h}`}
+                    aria-hidden="true"
+                    style={{ left: x - 5, top: y - 5 }}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      const c0 = crop
+                      const x0 = e.clientX
+                      const y0 = e.clientY
+                      const move = (ev: MouseEvent) => {
+                        const dx = (ev.clientX - x0) / box.width
+                        const dy = (ev.clientY - y0) / box.height
+                        let { x: cx, y: cy, w: cw, h: ch } = c0
+                        const m = 0.05
+                        if (h.includes('w')) { const nx = Math.min(cx + cw - m, Math.max(0, cx + dx)); cw += cx - nx; cx = nx }
+                        if (h.includes('e')) cw = Math.min(1 - cx, Math.max(m, cw + dx))
+                        if (h.includes('n')) { const ny = Math.min(cy + ch - m, Math.max(0, cy + dy)); ch += cy - ny; cy = ny }
+                        if (h.includes('s')) ch = Math.min(1 - cy, Math.max(m, ch + dy))
+                        setCrop({ x: cx, y: cy, w: cw, h: ch })
+                      }
+                      const up = () => {
+                        window.removeEventListener('mousemove', move)
+                        window.removeEventListener('mouseup', up)
+                      }
+                      window.addEventListener('mousemove', move)
+                      window.addEventListener('mouseup', up)
+                    }}
+                  />
+                )
+              })}
+            </>
+          )}
+          {!crop && HANDLES.map((h) => {
             const x = h.includes('w') ? box.left : h.includes('e') ? box.right : box.left + box.width / 2
             const y = h.includes('n') ? box.top : h.includes('s') ? box.bottom : box.top + box.height / 2
             return <div key={h} className={`it-handle it-${h}`} aria-hidden="true" style={{ left: x - 4, top: y - 4 }} onMouseDown={(e) => startDrag(h, e)} />

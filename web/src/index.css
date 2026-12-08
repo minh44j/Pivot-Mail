@@ -6357,3 +6357,10 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 .find-arrow { display: inline-block; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
 .find-arrow.up { transform: translateY(2px) rotate(-135deg); }
 @media (prefers-reduced-motion: reduce) { .find-bar { animation: none; } }
+
+.it-field { margin-top: 6px; }
+.it-grow { flex: 1 1 220px; }
+.it-bar .it-grow input { width: 100%; flex: 1; }
+.it-shade { position: fixed; z-index: 45; background: rgb(0 0 0 / 0.45); pointer-events: none; }
+.it-crop { position: fixed; z-index: 45; border: 2px solid #fff; outline: 1px solid rgb(0 0 0 / 0.5); pointer-events: none; }
+.it-crop-h { border-radius: 2px; background: #fff; border-color: #1f2937; width: 10px; height: 10px; }
