@@ -6335,3 +6335,25 @@ nav.folders > .add-account { position: static; flex: none; width: 100%; margin: 
 [aria-label="Message body"] img { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .it-frame { animation: none; } }
 .it-bar .tt-num input { width: 64px; }
+
+/* Batch 1 formatting: list styles, format painter, find and replace */
+.ctb-caret-btn .fbtn { width: 16px; min-width: 16px; padding: 0; margin-left: -4px; }
+.ctb-caret { display: inline-block; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: 0.7; }
+.ctb-liststyles { display: grid; grid-template-columns: repeat(4, 52px); gap: 6px; }
+.ctb-pop .ctb-liststyles button { display: flex; align-items: center; gap: 5px; height: 40px; padding: 0 7px; border: 1px solid var(--separator); border-radius: 7px; background: var(--content, #fff); color: inherit; cursor: pointer; }
+.ctb-pop .ctb-liststyles button:hover { border-color: var(--accent, #2563eb); }
+.ctb-liststyles b { font-size: 12px; min-width: 16px; }
+.ctb-liststyles i { flex: 1; height: 2px; background: currentColor; opacity: 0.35; }
+[aria-label="Message body"].painting { cursor: copy; }
+::highlight(pm-find) { background-color: #fff59d; color: inherit; }
+::highlight(pm-find-cur) { background-color: #ff9800; color: #000; }
+.find-bar { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 6px; padding: 8px 10px; border: 1px solid var(--separator); border-radius: var(--r-md, 10px); background: var(--content, #fff); box-shadow: 0 2px 10px rgb(0 0 0 / 0.06); animation: drop-in 160ms cubic-bezier(0.22, 1, 0.36, 1); position: sticky; top: 0; z-index: 5; }
+.find-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.find-row input:not([type=checkbox]) { flex: 1 1 140px; min-width: 0; height: 30px; padding: 0 9px; border: 1px solid var(--separator); border-radius: 7px; background: var(--content, #fff); color: inherit; font-size: 13px; }
+.find-count { font-size: 12px; color: var(--label-2); white-space: nowrap; min-width: 64px; text-align: right; }
+.find-case { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.find-pad { width: 28px; flex: none; }
+.find-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.find-arrow { display: inline-block; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.find-arrow.up { transform: translateY(2px) rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) { .find-bar { animation: none; } }

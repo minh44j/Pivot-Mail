@@ -3,7 +3,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { combo } from '../shortcuts'
-import { cellAtCaret, directionAtCaret, setDirection, setFontSize, tableHtml } from '../compose/editorOps'
+import { cellAtCaret, changeCase, directionAtCaret, lookAtCaret, paintLook, paraSpacing, setDirection, setFontSize, setLineSpacing, setListStyle, tableHtml, toggleParaSpace } from '../compose/editorOps'
+import type { CaseKind, ListKind, TextLook } from '../compose/editorOps'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 
@@ -32,7 +33,26 @@ const EMOJI: { name: string; list: string }[] = [
   { name: 'Symbols', list: '❤️ 💙 💚 💛 ⭐ 🌟 ✨ 🔥 🎉 🎊 🏆 🥇 💯 🔔 ➡️ ⬅️ ⬆️ ⬇️ 🔴 🟢 🟡 🔵' },
 ]
 
-type Pop = 'colour' | 'highlight' | 'table' | 'emoji' | 'more' | null
+type Pop = 'colour' | 'highlight' | 'table' | 'emoji' | 'more' | 'case' | 'spacing' | 'liststyle' | null
+
+const LINE_SPACINGS = ['1.0', '1.15', '1.5', '2.0', '2.5', '3.0']
+const CASES: { kind: CaseKind; label: string }[] = [
+  { kind: 'sentence', label: 'Sentence case.' },
+  { kind: 'lower', label: 'lowercase' },
+  { kind: 'upper', label: 'UPPERCASE' },
+  { kind: 'title', label: 'Capitalize Each Word' },
+  { kind: 'toggle', label: 'tOGGLE cASE' },
+]
+const LIST_STYLES: { kind: ListKind; label: string; mark: string }[] = [
+  { kind: 'disc', label: 'Filled circle', mark: '●' },
+  { kind: 'circle', label: 'Open circle', mark: '○' },
+  { kind: 'square', label: 'Square', mark: '■' },
+  { kind: 'decimal', label: 'Numbers', mark: '1.' },
+  { kind: 'lower-alpha', label: 'Small letters', mark: 'a.' },
+  { kind: 'upper-alpha', label: 'Capital letters', mark: 'A.' },
+  { kind: 'lower-roman', label: 'Small Roman', mark: 'i.' },
+  { kind: 'upper-roman', label: 'Capital Roman', mark: 'I.' },
+]
 
 /** A button of a group, as it shows in the "More" menu when its group is folded away. */
 interface MenuItem {
@@ -63,6 +83,8 @@ interface Props {
   onChange: () => void
   onLink: () => void
   onPictures: (files: File[]) => void
+  /** Open Find and replace in the message */
+  onFind?: () => void
 }
 
 interface TBProps {
@@ -119,7 +141,7 @@ function Pick({ label, options, onPick, onOpen, className = '' }: { label: strin
   )
 }
 
-export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) {
+export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind }: Props) {
   const saved = useRef<Range | null>(null)
   const picture = useRef<HTMLInputElement>(null)
   const [pop, setPop] = useState<{ kind: Pop; x: number; y: number } | null>(null)
@@ -165,7 +187,9 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
       .sort((a, b) => a.fold - b.fold)[0]
     if (next) setHidden([...hidden, next.id])
   }, [hidden])
-  const [state, setState] = useState({ bold: false, italic: false, underline: false, strike: false, ul: false, ol: false, align: 'left', rtl: false, inTable: false })
+  const [state, setState] = useState({ bold: false, italic: false, underline: false, strike: false, sup: false, sub: false, ul: false, ol: false, align: 'left', rtl: false, inTable: false })
+  // Format Painter: the look picked up at the caret, waiting to be painted on the next selection (Esc cancels).
+  const [painter, setPainter] = useState<TextLook | null>(null)
 
   // Remember where the caret was in the mail, so a menu or a list (which takes the focus) acts on that place.
   const readState = useRef<() => void>(() => {})
@@ -180,9 +204,11 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
         italic: document.queryCommandState('italic'),
         underline: document.queryCommandState('underline'),
         strike: document.queryCommandState('strikeThrough'),
+        sup: document.queryCommandState('superscript'),
+        sub: document.queryCommandState('subscript'),
         ul: document.queryCommandState('insertUnorderedList'),
         ol: document.queryCommandState('insertOrderedList'),
-        align: document.queryCommandState('justifyCenter') ? 'center' : document.queryCommandState('justifyRight') ? 'right' : 'left',
+        align: document.queryCommandState('justifyCenter') ? 'center' : document.queryCommandState('justifyRight') ? 'right' : document.queryCommandState('justifyFull') ? 'justify' : 'left',
         rtl: directionAtCaret(el) === 'rtl',
         inTable: cellAtCaret(el) !== null,
       })
@@ -191,6 +217,34 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
     document.addEventListener('selectionchange', onSel)
     return () => document.removeEventListener('selectionchange', onSel)
   }, [editor])
+
+  useEffect(() => {
+    const el = editor.current
+    if (!painter || !el) return
+    el.classList.add('painting')
+    const up = () => {
+      const sel = document.getSelection()
+      if (!sel || sel.isCollapsed || !el.contains(sel.anchorNode)) return
+      paintLook(el, painter)
+      setPainter(null)
+      onChange()
+      readState.current()
+    }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setPainter(null)
+    el.addEventListener('mouseup', up)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      el.classList.remove('painting')
+      el.removeEventListener('mouseup', up)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [painter, editor, onChange])
+  const pickPainter = () => {
+    const el = restore()
+    if (!el) return
+    if (painter) return setPainter(null)
+    setPainter(lookAtCaret(el))
+  }
 
   const restore = (): HTMLDivElement | null => {
     const el = editor.current
@@ -332,6 +386,24 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
       ),
     },
     {
+      id: 'script',
+      fold: 2,
+      body: (
+        <>
+          <B label="Superscript" icon="superscript" on={state.sup} onClick={() => run('superscript', undefined, false)} />
+          <B label="Subscript" icon="subscript" on={state.sub} onClick={() => run('subscript', undefined, false)} />
+          <B label="Change case" icon="textCase" trigger onClick={(e) => open('case', e)} />
+          <B label="Format painter (copy the look, then select text)" icon="painter" on={!!painter} onClick={pickPainter} />
+        </>
+      ),
+      menu: [
+        { label: 'Superscript', icon: 'superscript', on: state.sup, run: () => run('superscript', undefined, false) },
+        { label: 'Subscript', icon: 'subscript', on: state.sub, run: () => run('subscript', undefined, false) },
+        { label: 'Change case', icon: 'textCase', run: (e) => openAtMore('case', e) },
+        { label: 'Format painter', icon: 'painter', on: !!painter, run: () => pickPainter() },
+      ],
+    },
+    {
       id: 'align',
       fold: 3,
       body: (
@@ -339,12 +411,16 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
           <B label="Align left" icon="alignLeft" on={state.align === 'left' && !state.rtl} onClick={() => run('justifyLeft')} />
           <B label="Center" icon="alignCenter" on={state.align === 'center'} onClick={() => run('justifyCenter')} />
           <B label="Align right" icon="alignRight" on={state.align === 'right'} onClick={() => run('justifyRight')} />
+          <B label="Justify" icon="justify" on={state.align === 'justify'} onClick={() => run('justifyFull')} />
+          <B label="Line and paragraph spacing" icon="lineSpacing" trigger onClick={(e) => open('spacing', e)} />
         </>
       ),
       menu: [
         { label: 'Align left', icon: 'alignLeft', on: state.align === 'left' && !state.rtl, run: () => run('justifyLeft') },
         { label: 'Center', icon: 'alignCenter', on: state.align === 'center', run: () => run('justifyCenter') },
         { label: 'Align right', icon: 'alignRight', on: state.align === 'right', run: () => run('justifyRight') },
+        { label: 'Justify', icon: 'justify', on: state.align === 'justify', run: () => run('justifyFull') },
+        { label: 'Line and paragraph spacing', icon: 'lineSpacing', run: (e) => openAtMore('spacing', e) },
       ],
     },
     {
@@ -354,11 +430,13 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
         <>
           <B label="Bulleted list" icon="listBullet" on={state.ul} onClick={() => run('insertUnorderedList')} />
           <B label="Numbered list" icon="listNumber" on={state.ol} onClick={() => run('insertOrderedList')} />
+          <span className="ctb-caret-btn"><B label="Bullet and numbering styles" trigger onClick={(e) => open('liststyle', e)}><span className="ctb-caret" /></B></span>
         </>
       ),
       menu: [
         { label: 'Bulleted list', icon: 'listBullet', on: state.ul, run: () => run('insertUnorderedList') },
         { label: 'Numbered list', icon: 'listNumber', on: state.ol, run: () => run('insertOrderedList') },
+        { label: 'Bullet and numbering styles', icon: 'listBullet', run: (e) => openAtMore('liststyle', e) },
       ],
     },
     {
@@ -413,12 +491,14 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
           <B label="Horizontal line" icon="hrule" onClick={() => insert('insertHorizontalRule')} />
           <B label="Emoji" icon="emoji" trigger onClick={(e) => open('emoji', e)} />
           <B label="Clear formatting" icon="clearFormat" onClick={() => run('removeFormat')} />
+          {onFind && <B label={`Find and replace (${combo('F')})`} icon="findReplace" onClick={onFind} />}
         </>
       ),
       menu: [
         { label: 'Horizontal line', icon: 'hrule', run: () => insert('insertHorizontalRule') },
         { label: 'Emoji', icon: 'emoji', run: emojiAt },
         { label: 'Clear formatting', icon: 'clearFormat', run: () => run('removeFormat') },
+        ...(onFind ? [{ label: 'Find and replace', icon: 'findReplace' as const, run: () => onFind() }] : []),
       ],
     },
   ]
@@ -494,6 +574,42 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures }: Props) 
                 </button>
               </div>
             )}
+            {pop.kind === 'case' &&
+              CASES.map((c) => (
+                <button key={c.kind} type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => void changeCase(el, c.kind)); setPop(null) }}>
+                  <span>{c.label}</span>
+                </button>
+              ))}
+            {pop.kind === 'liststyle' && (
+              <div className="ctb-liststyles" aria-label="Bullet and numbering styles">
+                {LIST_STYLES.map((l) => (
+                  <button key={l.kind} type="button" role="menuitem" title={l.label} aria-label={l.label} onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => setListStyle(el, l.kind)); setPop(null) }}>
+                    <b>{l.mark}</b>
+                    <i />
+                  </button>
+                ))}
+              </div>
+            )}
+            {pop.kind === 'spacing' && (() => {
+              const cur = editor.current ? paraSpacing(editor.current) : { line: '', before: false, after: false }
+              return (
+                <>
+                  {LINE_SPACINGS.map((v) => (
+                    <button key={v} type="button" role="menuitemradio" aria-checked={Number(cur.line) === Number(v)} className={`ctx-item${Number(cur.line) === Number(v) ? ' on' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => setLineSpacing(el, Number(v))); setPop(null) }}>
+                      <span>{v}</span>
+                      {Number(cur.line) === Number(v) && <Icon name="check" size={14} />}
+                    </button>
+                  ))}
+                  <div className="ctb-more-sep" />
+                  <button type="button" role="menuitemcheckbox" aria-checked={cur.before} className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => toggleParaSpace(el, 'before')); setPop(null) }}>
+                    <span>{cur.before ? 'Remove space before paragraph' : 'Add space before paragraph'}</span>
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={cur.after} className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => toggleParaSpace(el, 'after')); setPop(null) }}>
+                    <span>{cur.after ? 'Remove space after paragraph' : 'Add space after paragraph'}</span>
+                  </button>
+                </>
+              )
+            })()}
             {pop.kind === 'table' && (
               <div className="ctb-grid-wrap">
                 <div className="ctb-grid" onMouseLeave={() => setGrid({ r: 3, c: 3 })}>

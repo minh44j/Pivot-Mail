@@ -20,6 +20,7 @@ import { RecipientField } from './RecipientField'
 import { ComposeToolbar } from './ComposeToolbar'
 import { TableTools } from './TableTools'
 import { ImageTools } from './ImageTools'
+import { FindReplace } from './FindReplace'
 import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
@@ -120,6 +121,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'nopics' | 'failed'>('idle')
   // Files dragged over the compose window (Minhaj 2026-12-08): over the top part (From, To, Subject, attachments) they are
   // attached; over the message text, pictures go into the text where they are dropped (other files are still attached).
+  const [find, setFind] = useState<{ replace: boolean; n: number } | null>(null)
   const [dragging, setDragging] = useState<null | { zone: 'top' | 'text'; box: { left: number; top: number; width: number; height: number } }>(null)
   // The new message window opens at the size of the reading pane. The corner button switches to a small floating window.
   const [rect, setRect] = useState<Box | null>(readerBox)
@@ -734,6 +736,12 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
           const r = keepLocally(latest.current)
           setSaved(r)
           onToast(r === 'saved' ? 'Draft saved' : r === 'nopics' ? 'Draft saved without pictures. Storage full.' : 'Draft not saved. Storage full.')
+        } else if (mod && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'h')) {
+          // Find (Ctrl+F) and Find and replace (Ctrl+H) inside the message, as in Outlook.
+          e.preventDefault()
+          e.stopPropagation()
+          const replace = e.key.toLowerCase() === 'h'
+          setFind((p) => ({ replace: replace || !!p?.replace, n: (p?.n ?? 0) + 1 }))
         } else if (mod && e.shiftKey && e.key.toLowerCase() === 'l') {
           e.preventDefault()
           exec('insertUnorderedList')
@@ -888,7 +896,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
         )}
 
         <div className="format-bar" role="toolbar" aria-label="Formatting">
-          <ComposeToolbar editor={ed} onChange={sync} onLink={openLink} onPictures={(fs) => void insertPictures(fs)} />
+          <ComposeToolbar editor={ed} onChange={sync} onLink={openLink} onPictures={(fs) => void insertPictures(fs)} onFind={() => setFind((p) => ({ replace: true, n: (p?.n ?? 0) + 1 }))} />
           <input
             ref={fileInput}
             type="file"
@@ -906,6 +914,7 @@ export function Composer({ init, accounts, offline, noSchedule, pendingTemplate,
         </div>
         <TableTools editor={ed} onChange={sync} />
         <ImageTools editor={ed} onChange={sync} />
+        {find && <FindReplace key="find" editor={ed} onChange={sync} replaceOpen={find.replace} onClose={() => setFind(null)} />}
         {linkOpen && (
           <div className="link-row">
             <input

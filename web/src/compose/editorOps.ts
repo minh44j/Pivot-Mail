@@ -257,3 +257,165 @@ export function fitTable(editor: HTMLElement, fill: boolean): boolean {
   else t.style.removeProperty('width')
   return true
 }
+
+/* ---------- Batch 1 formatting (Minhaj 2026-12-08: "everything that's in Outlook") ---------- */
+
+/** The paragraphs the selection touches; a bare line is made a paragraph first. */
+function blocksOrMake(editor: HTMLElement): HTMLElement[] {
+  let blocks = blocksInSelection(editor)
+  if (blocks.length === 0) {
+    document.execCommand('formatBlock', false, 'div')
+    blocks = blocksInSelection(editor)
+  }
+  return blocks
+}
+
+/** Line spacing of the touched paragraphs, as Outlook's 1.0 / 1.15 / 1.5 / 2.0 … */
+export function setLineSpacing(editor: HTMLElement, v: number): void {
+  for (const b of blocksOrMake(editor)) b.style.lineHeight = String(v)
+}
+
+/** Space before or after the touched paragraphs (12 pt like Outlook's "Add space"), switched on or off. */
+export function toggleParaSpace(editor: HTMLElement, side: 'before' | 'after'): void {
+  const blocks = blocksOrMake(editor)
+  const prop = side === 'before' ? 'marginTop' : 'marginBottom'
+  const on = blocks.length > 0 && blocks.every((b) => b.style[prop] === '12pt')
+  for (const b of blocks) b.style[prop] = on ? '' : '12pt'
+}
+
+export function paraSpacing(editor: HTMLElement): { line: string; before: boolean; after: boolean } {
+  const b = blocksInSelection(editor)[0]
+  return { line: b?.style.lineHeight ?? '', before: b?.style.marginTop === '12pt', after: b?.style.marginBottom === '12pt' }
+}
+
+export type ListKind = 'disc' | 'circle' | 'square' | 'decimal' | 'lower-alpha' | 'upper-alpha' | 'lower-roman' | 'upper-roman'
+
+/** A bulleted or numbered list in a chosen style (● ○ ■ / 1. a. A. i. I.) for the touched lines. */
+export function setListStyle(editor: HTMLElement, kind: ListKind): void {
+  const ordered = !['disc', 'circle', 'square'].includes(kind)
+  const tag = ordered ? 'OL' : 'UL'
+  const listsHere = () => {
+    const sel = document.getSelection()
+    if (!sel || sel.rangeCount === 0) return []
+    const range = sel.getRangeAt(0)
+    const at = (n: Node) => (n.nodeType === Node.TEXT_NODE ? n.parentElement : (n as HTMLElement))?.closest<HTMLElement>('ul, ol')
+    const set = new Set<HTMLElement>()
+    for (const l of Array.from(editor.querySelectorAll<HTMLElement>('ul, ol'))) if (range.intersectsNode(l) && !l.closest('[data-sig], [data-quote]')) set.add(l)
+    const a = at(range.startContainer)
+    if (a && editor.contains(a)) set.add(a)
+    return [...set]
+  }
+  let lists = listsHere()
+  if (lists.length === 0 || lists.some((l) => l.tagName !== tag)) {
+    if (lists.some((l) => l.tagName !== tag)) document.execCommand(ordered ? 'insertUnorderedList' : 'insertOrderedList')
+    if (lists.length === 0 || lists.some((l) => l.tagName !== tag)) document.execCommand(ordered ? 'insertOrderedList' : 'insertUnorderedList')
+    lists = listsHere()
+  }
+  for (const l of lists) if (l.tagName === tag) l.style.listStyleType = kind
+}
+
+export type CaseKind = 'upper' | 'lower' | 'sentence' | 'title' | 'toggle'
+
+export function changeCaseText(s: string, kind: CaseKind, atSentenceStart = true): string {
+  if (kind === 'upper') return s.toUpperCase()
+  if (kind === 'lower') return s.toLowerCase()
+  if (kind === 'toggle') return Array.from(s).map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join('')
+  if (kind === 'title') return s.toLowerCase().replace(/(^|[\s(\-/"'“‘])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
+  let start = atSentenceStart
+  let out = ''
+  for (const c of s.toLowerCase()) {
+    if (start && /\p{L}/u.test(c)) {
+      out += c.toUpperCase()
+      start = false
+    } else out += c
+    if (/[.!?]/.test(c)) start = true
+  }
+  return out
+}
+
+/** Change Case on the selected words, keeping their formatting (each piece of text is changed where it is). */
+export function changeCase(editor: HTMLElement, kind: CaseKind): boolean {
+  const sel = document.getSelection()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !editor.contains(sel.anchorNode)) return false
+  const range = sel.getRangeAt(0)
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT)
+  const parts: { node: Text; s: number; e: number }[] = []
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    if (!range.intersectsNode(n)) continue
+    const s = n === range.startContainer ? range.startOffset : 0
+    const e = n === range.endContainer ? range.endOffset : n.data.length
+    if (e > s) parts.push({ node: n, s, e })
+  }
+  if (parts.length === 0) return false
+  // Sentence case: does the selection start a sentence?
+  const before = parts[0]!.node.data.slice(0, parts[0]!.s).trimEnd()
+  let atStart = before === '' || /[.!?]$/.test(before)
+  let endNode = parts[parts.length - 1]!
+  let endOff = endNode.e
+  for (const p of parts) {
+    const piece = p.node.data.slice(p.s, p.e)
+    const next = changeCaseText(piece, kind, atStart)
+    if (kind === 'sentence') atStart = /[.!?]\s*$/.test(piece) || (atStart && !/\p{L}/u.test(piece))
+    p.node.replaceData(p.s, p.e - p.s, next)
+    if (p === endNode) endOff = p.s + next.length
+  }
+  const r = document.createRange()
+  r.setStart(parts[0]!.node, parts[0]!.s)
+  r.setEnd(endNode.node, Math.min(endOff, endNode.node.data.length))
+  sel.removeAllRanges()
+  sel.addRange(r)
+  endNode = parts[0]!
+  return true
+}
+
+/** The look of the text at the caret, for the Format Painter. */
+export interface TextLook {
+  bold: boolean
+  italic: boolean
+  underline: boolean
+  strike: boolean
+  color: string
+  background: string
+  font: string
+  sizePt: number
+}
+
+export function lookAtCaret(editor: HTMLElement): TextLook | null {
+  const sel = document.getSelection()
+  if (!sel || sel.rangeCount === 0 || !editor.contains(sel.anchorNode)) return null
+  const n = sel.anchorNode!
+  const el = (n.nodeType === Node.TEXT_NODE ? n.parentElement : (n as HTMLElement)) ?? editor
+  const cs = getComputedStyle(el)
+  let bg = 'transparent'
+  for (let x: HTMLElement | null = el; x && x !== editor; x = x.parentElement) {
+    const b = getComputedStyle(x).backgroundColor
+    if (b && b !== 'transparent' && !/rgba\(\d+, \d+, \d+, 0\)/.test(b) && x.tagName !== 'TD' && x.tagName !== 'TH') {
+      bg = b
+      break
+    }
+  }
+  return {
+    bold: document.queryCommandState('bold'),
+    italic: document.queryCommandState('italic'),
+    underline: document.queryCommandState('underline'),
+    strike: document.queryCommandState('strikeThrough'),
+    color: cs.color,
+    background: bg,
+    font: cs.fontFamily,
+    sizePt: Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2,
+  }
+}
+
+/** Paint a saved look onto the selection. */
+export function paintLook(editor: HTMLElement, look: TextLook): void {
+  document.execCommand('styleWithCSS', false, 'true')
+  document.execCommand('removeFormat')
+  if (look.bold) document.execCommand('bold')
+  if (look.italic) document.execCommand('italic')
+  if (look.underline) document.execCommand('underline')
+  if (look.strike) document.execCommand('strikeThrough')
+  document.execCommand('foreColor', false, look.color)
+  if (look.background !== 'transparent') document.execCommand('hiliteColor', false, look.background)
+  document.execCommand('fontName', false, look.font)
+  setFontSize(editor, look.sizePt)
+}
