@@ -68,26 +68,14 @@ interface Box {
 }
 
 /** The reading pane's box (or the list pane when the reader is hidden). Null on phones, where the composer is already full screen. */
-function readerBox(inline = false): Box | null {
+function readerBox(): Box | null {
   if (!window.matchMedia('(min-width: 900px)').matches) return null
   const reader = document.querySelector<HTMLElement>('.workspace > .reader')
   const el = reader ?? document.querySelector<HTMLElement>('.workspace > .list')
   if (!el) return null
   const r = el.getBoundingClientRect()
-  // A reply written in the reading pane (Outlook's inline reply): the top part of the pane, the conversation stays readable below it.
-  if (inline && reader && r.height > 640) return { top: r.top, left: r.left, width: r.width, height: inlineHeight(r.height, splitRatio()) }
   return { top: r.top, left: r.left, width: r.width, height: r.height }
 }
-
-/** The share of the reading pane the inline reply takes (dragged by the person, remembered on this computer; Minhaj 2026-12-08). */
-const SPLIT_KEY = 'pm.inlineSplit'
-const DEFAULT_SPLIT = 0.5
-function splitRatio(): number {
-  const v = Number(localStorage.getItem(SPLIT_KEY))
-  return v >= 0.2 && v <= 0.95 ? v : DEFAULT_SPLIT
-}
-/** At least room for the address fields, the toolbar and a few lines of writing (440 px); the conversation keeps 140 px below. */
-const inlineHeight = (paneH: number, ratio: number) => Math.round(Math.max(440, Math.min(paneH * ratio, paneH - 140)))
 
 /** Prefilled addresses become chips: every finished address ends with a separator. */
 function asChips(v: string | undefined): string {
@@ -146,20 +134,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const [find, setFind] = useState<{ replace: boolean; n: number } | null>(null)
   const [dragging, setDragging] = useState<null | { zone: 'top' | 'text'; box: { left: number; top: number; width: number; height: number } }>(null)
   // The new message window opens at the size of the reading pane. The corner button switches to a small floating window.
-  const inlineReply = isReplyLike(init) && !init.draftId && !init.gmailDraftId
-  const [rect, setRect] = useState<Box | null>(() => readerBox(inlineReply))
+  const [rect, setRect] = useState<Box | null>(() => readerBox())
   const [expanded, setExpanded] = useState(() => readerBox() !== null)
-  // Inline reply: the reading pane makes room above the conversation for the reply (index.css body.reply-inline).
-  useEffect(() => {
-    const full = readerBox()
-    const on = inlineReply && expanded && !!rect && !!full && rect.height < full.height
-    document.body.classList.toggle('reply-inline', on)
-    if (on && rect) document.body.style.setProperty('--inline-reply-h', `${rect.height}px`)
-    return () => {
-      document.body.classList.remove('reply-inline')
-      document.body.style.removeProperty('--inline-reply-h')
-    }
-  }, [inlineReply, expanded, rect])
   const dockedRef = useRef(onDocked)
   useEffect(() => {
     dockedRef.current = onDocked
@@ -644,7 +620,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     onSend(d, sendAt ? { sendAt } : undefined)
   }
 
-  const measure = () => setRect(readerBox(inlineReply))
+  const measure = () => setRect(readerBox())
   const toggleExpanded = () => {
     if (expanded) {
       setExpanded(false)
@@ -786,42 +762,6 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
       { type: 'sep' },
       { type: 'item', label: 'Select all', icon: 'check', onSelect: all },
     ]
-  }
-
-  // The divider under an inline reply: drag to give the reply or the mail below more room; double-click swaps between the two.
-  const full = expanded && inlineReply ? readerBox() : null
-  const inlineOn = !!full && !!rect && rect.height < full.height
-  const dragSplit = (e: React.PointerEvent<HTMLDivElement>) => {
-    const pane = readerBox()
-    if (!pane || !rect) return
-    e.preventDefault()
-    const el = e.currentTarget
-    el.setPointerCapture(e.pointerId)
-    const move = (ev: PointerEvent) => setRect((r) => (r ? { ...r, height: inlineHeight(pane.height, (ev.clientY - pane.top) / pane.height) } : r))
-    const up = (ev: PointerEvent) => {
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
-      try {
-        localStorage.setItem(SPLIT_KEY, String(Math.min(0.95, Math.max(0.2, (ev.clientY - pane.top) / pane.height))))
-      } catch {
-        /* storage blocked */
-      }
-    }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
-  }
-  const swapSplit = () => {
-    const pane = readerBox()
-    if (!pane) return
-    const next = splitRatio() > 0.55 ? 0.4 : 0.75
-    try {
-      localStorage.setItem(SPLIT_KEY, String(next))
-    } catch {
-      /* storage blocked */
-    }
-    setRect((r) => (r ? { ...r, height: inlineHeight(pane.height, next) } : r))
   }
 
   return (
@@ -1442,17 +1382,6 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           document.body,
         )}
       {editMenu && createPortal(<ContextMenu x={editMenu.x} y={editMenu.y} entries={editEntries()} onClose={() => setEditMenu(null)} />, document.body)}
-      {inlineOn && (
-        <div
-          className="inline-split"
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label="Drag to share the space between your reply and the mail below. Double-click to swap."
-          title="Drag to resize · double-click to swap"
-          onPointerDown={dragSplit}
-          onDoubleClick={swapSplit}
-        />
-      )}
     </div>
   )
 }
