@@ -257,7 +257,6 @@ export function MessageBody({ msg, darkMail = false }: { msg: Message; darkMail?
 }
 
 function FullBody({ msg, darkMail }: { msg: Message; darkMail: boolean }) {
-  const [showQuote, setShowQuote] = useState(false)
 
   // Images placed inside the message (cid:) are fetched from Gmail and drawn in place. They are gathered and applied together (once
   // none has arrived for 120 ms, or after 700 ms at most): the mail used to be cleaned and its frame reloaded once per picture, so a
@@ -306,7 +305,8 @@ function FullBody({ msg, darkMail }: { msg: Message; darkMail: boolean }) {
   const view = useMemo(() => viewOf(msg, inline, pictures), [msg.id, msg.html, msg.body, inline, pictures]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasQuote = view.quoted !== ''
-  const full = view.kind === 'html' ? view.main + (showQuote ? view.quoted : '') : ''
+  // The earlier mails in a reply are always shown in full (Minhaj 2026-12-10: no "Show trimmed content" button).
+  const full = view.kind === 'html' ? view.main + view.quoted : ''
 
   return (
     <div className="msg-content">
@@ -329,13 +329,8 @@ function FullBody({ msg, darkMail }: { msg: Message; darkMail: boolean }) {
       ) : (
         <div className="msg-body">
           {view.main}
-          {showQuote && hasQuote && `\n\n${view.quoted}`}
+          {hasQuote && `\n\n${view.quoted}`}
         </div>
-      )}
-      {hasQuote && (
-        <button type="button" className="trim-toggle" aria-expanded={showQuote} onClick={() => setShowQuote((v) => !v)}>
-          {showQuote ? 'Hide trimmed content' : 'Show trimmed content'}
-        </button>
       )}
     </div>
   )
