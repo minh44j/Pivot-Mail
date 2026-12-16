@@ -1166,6 +1166,15 @@ app.whenReady().then(() => {
     /* ignored */
   }
   registerScheme()
+  // Spelling: on for English plus the computer's own language, so wrong words are underlined as you type.
+  try {
+    const have = session.defaultSession.availableSpellCheckerLanguages
+    const want = Array.from(new Set(['en-US', app.getLocale()])).filter((l) => have.includes(l))
+    if (want.length) session.defaultSession.setSpellCheckerLanguages(want)
+    session.defaultSession.setSpellCheckerEnabled(true)
+  } catch {
+    /* spelling is a bonus: never stop the app from starting */
+  }
   // Only what the app needs: alerts and the clipboard. Camera, microphone, location and the rest are refused.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(['notifications', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission)))
   // Screenshot in the compose window: the system's own picker where there is one (Mac), else the main screen.
@@ -1269,4 +1278,19 @@ app.on('window-all-closed', () => {
   /* stay in the tray */
 })
 // Every window (the main one and any print or preview window) follows the same navigation rules.
-app.on('web-contents-created', (_e, contents) => guard(contents))
+app.on('web-contents-created', (_e, contents) => {
+  guard(contents)
+  // Right-click on a misspelled word: suggestions, "Add to dictionary"; and Cut / Copy / Paste in any text box.
+  contents.on('context-menu', (_ev, p) => {
+    if (!p.isEditable && !p.selectionText) return
+    const items: Electron.MenuItemConstructorOptions[] = []
+    if (p.misspelledWord) {
+      for (const w of p.dictionarySuggestions.slice(0, 5)) items.push({ label: w, click: () => contents.replaceMisspelling(w) })
+      if (!p.dictionarySuggestions.length) items.push({ label: 'No suggestions', enabled: false })
+      items.push({ label: 'Add to dictionary', click: () => contents.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' })
+    }
+    if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { type: 'separator' }, { role: 'selectAll' })
+    else items.push({ role: 'copy' })
+    Menu.buildFromTemplate(items).popup()
+  })
+})

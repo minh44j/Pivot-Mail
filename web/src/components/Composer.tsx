@@ -33,6 +33,7 @@ import { WhenDialog } from './WhenDialog'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
 import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '../compose/paste'
 import { saysAttached } from '../compose/attachReminder'
+import { autoCorrectAtCaret } from '../autocorrect'
 
 interface Props {
   init: ComposeInit
@@ -1134,7 +1135,12 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           aria-multiline="true"
           aria-label="Message body"
           spellCheck
-          onInput={() => {
+          autoCorrect="on"
+          autoCapitalize="sentences"
+          onInput={(e) => {
+            const t = (e.nativeEvent as InputEvent).inputType
+            // A finished word (space, Enter, punctuation) gets the usual small fixes: teh → the, i → I, capital after a full stop.
+            if (t === 'insertText') autoCorrectAtCaret()
             sync()
             checkMention()
           }}

@@ -5716,6 +5716,19 @@ a.btn.google.real:hover {
   background: #fff;
   color: var(--label);
   caret-color: #262626;
+  /* Smooth typing: a thicker caret that fades in and out instead of snapping, and text that glides to its place. */
+  caret-animation: manual;
+  animation: caret-fade 1.1s ease-in-out infinite;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+@keyframes caret-fade {
+  0%, 45% { caret-color: #262626; }
+  70%, 100% { caret-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer .editor { animation: none; caret-animation: auto; scroll-behavior: auto; }
 }
 :root[data-theme='dark'] .composer .editor::selection,
 :root[data-theme='dark'] .composer .editor ::selection { background: #b3d7ff; color: inherit; }
