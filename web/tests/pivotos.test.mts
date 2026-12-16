@@ -43,7 +43,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     const body = init?.body ? String(init.body) : ''
     const want = createHmac('sha256', LINK).update([h.get('x-pm-timestamp'), method, url.pathname + url.search, (h.get('x-pm-actor') ?? '').toLowerCase(), (h.get('x-pm-company') ?? '').toUpperCase(), body].join('\n')).digest('hex')
     osCalls.push({ method, path: url.pathname + url.search, actor: h.get('x-pm-actor') ?? '', company: h.get('x-pm-company') ?? '', body: body ? JSON.parse(body) : null, valid: want === h.get('x-pm-signature') && Math.abs(Date.now() - Number(h.get('x-pm-timestamp'))) < 60000 })
-    const r = osReply ?? { status: 200, body: url.pathname.endsWith('/shipping/mint') ? (osN++, { minted: { ref: 'PS26' + String(osN).padStart(5, '0'), subject: 'PS26' + String(osN).padStart(5, '0') + ' - ACME' } }) : url.pathname.endsWith('/travel/mint') ? { ref: 'PT2600017' } : { results: [{ id: 'c1', name: 'Acme Trading' }] } }
+    const r = osReply ?? { status: 200, body: url.pathname.endsWith('/shipping/mint') ? (osN++, { minted: { ref: 'PS26' + String(osN).padStart(5, '0'), subject: 'PS26' + String(osN).padStart(5, '0') + '-CNSHA TO SAJED' } }) : url.pathname.endsWith('/travel/mint') ? { ref: 'PT2600017' } : { results: [{ id: 'c1', name: 'Acme Trading' }] } }
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } })
   }
   const method = init?.method ?? 'GET'
@@ -81,7 +81,7 @@ const maya = who('maya@pivottmc.com', 'tmc')
 // ---- shipping: the number comes from Pivot OS
 let r = await call(POST, H, 'POST', ann, { client: 'Acme Trading LLC', details: { scope: 'freight-clearance', mode: 'air', origin: 'Dubai (DXB)', destination: 'Riyadh (RUH)', salesperson: 'Amir', cargo: '2 pallets, documents' }, notes: 'urgent', os: { clientId: 'c1', originPortId: 'p1', destinationPortId: 'p2', salesEmployeeId: 'e9', evil: 'x' } })
 let j = await r.json()
-ok('linked: the case takes the number Pivot OS issued', r.status === 201 && j.case.ref === 'PS2600892' && j.case.provisional === false && j.subject === 'PS2600892 - ACME')
+ok('linked: the case takes the number Pivot OS issued', r.status === 201 && j.case.ref === 'PS2600892' && j.case.provisional === false && j.subject === 'PS2600892-CNSHA TO SAJED')
 const m = osCalls.at(-1)!
 ok('the call is signed, for this person and Pivot Shipping', m.valid && m.actor === 'ann@pivotscl.com' && m.company === 'PIVS' && m.method === 'POST' && m.path === '/api/integrations/pivot-mail/shipping/mint')
 ok('the cargo note goes to Pivot OS (its mint route reads it since #504)', m.body.cargo === '2 pallets, documents')
