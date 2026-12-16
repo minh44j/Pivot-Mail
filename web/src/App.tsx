@@ -252,7 +252,7 @@ function composerExit(kind: 'send' | 'close'): void {
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
-  const [sel, setSel] = useState<FolderSel>({ accountId: 'me', kind: 'folder', id: 'inbox' })
+  const [sel, setSel] = useState<FolderSel>({ accountId: 'me', kind: 'all', id: 'inbox' })
   const accountId = sel.accountId
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** A single mail opened from under its conversation row (the reading pane then shows only it) */
