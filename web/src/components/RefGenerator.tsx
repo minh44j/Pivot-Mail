@@ -202,8 +202,12 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
     setErrors(e)
     if (Object.keys(e).length > 0 || busy) return
     const salesName = people.find((s) => s.id === sales)?.name ?? ''
-    const route = !clearanceOnly && from.trim() && to.trim() ? ` – ${canon(from)} → ${canon(to)}` : ''
-    const subjectFor = (ref: string, name: string) => `[${ref}] ${name}${route}`
+    // Same subject as Pivot OS's generator (Minhaj, 2026-12-16): no client, no spaces round the dashes.
+    // "PS2600123-SHANGHAI (CNSHA) TO JEDDAH (SAJED)", "PS2600125-CLEARANCE-JEDDAH", or just the number.
+    const route = clearanceOnly
+      ? `-CLEARANCE-${clrPort.trim().toUpperCase()}`
+      : from.trim() && to.trim() ? `-${canon(from).toUpperCase()} TO ${canon(to).toUpperCase()}` : ''
+    const subjectFor = (ref: string) => `${ref}${route}`
     const show = (ref: string, subject: string, clientName: string) =>
       setResult({
         ref,
@@ -237,7 +241,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
         setErrors({ form: res.message })
         return
       }
-      show(res.ref, linked && res.subject ? res.subject : subjectFor(res.ref, client.trim()), client.trim())
+      show(res.ref, linked && res.subject ? res.subject : subjectFor(res.ref), client.trim())
       return
     }
     const clientName = CLIENTS.find((c) => c.toLowerCase() === client.trim().toLowerCase()) ?? client.trim()
@@ -245,7 +249,7 @@ export function RefGenerator({ onClose, anchor, onToast, onNewMail, real }: Prop
     const by = salesName
     platform.storage.set(LAST_KEY, JSON.stringify({ ref, by }))
     setLast({ ref, by })
-    show(ref, subjectFor(ref, clientName), clientName)
+    show(ref, subjectFor(ref), clientName)
   }
 
   const copy = async (text: string, what: string) => {
