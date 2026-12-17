@@ -1633,7 +1633,8 @@ export default function App() {
     // One mail picked from under its conversation's row: the reading pane shows that mail alone.
     if (single && single === selectedId) {
       const one = messages.find((m) => m.id === single)
-      if (one) return [one]
+      // (An emoji reaction is not a mail of its own: it shows as a chip on the mail it answers, so open the whole conversation.)
+      if (one && !one.reaction) return [one]
     }
     return messages
       .filter((m) => m.threadId === selectedRow.msg.threadId && m.accountId === selectedRow.msg.accountId)
