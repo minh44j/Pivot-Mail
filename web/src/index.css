@@ -5716,7 +5716,9 @@ a.btn.google.real:hover {
   background: #fff;
   color: var(--label);
   caret-color: #262626;
-  /* Smooth typing: a thicker caret that fades in and out instead of snapping, and text that glides to its place. */
+}
+/* Smooth typing (light AND dark): the caret fades in and out instead of snapping; text is drawn smoothly. */
+.composer .editor {
   caret-animation: manual;
   animation: caret-fade 1.1s ease-in-out infinite;
   -webkit-font-smoothing: antialiased;
@@ -5724,7 +5726,7 @@ a.btn.google.real:hover {
   scroll-behavior: smooth;
 }
 @keyframes caret-fade {
-  0%, 45% { caret-color: #262626; }
+  0%, 45% { caret-color: currentColor; }
   70%, 100% { caret-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
