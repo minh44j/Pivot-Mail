@@ -777,6 +777,9 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         const field = t.closest('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null
         if (field && (field.type === 'file' || field.readOnly || field.disabled || ['checkbox', 'radio', 'button'].includes(field.type))) return
         if (!field && !t.closest('[aria-label="Message body"]')) return
+        // In the message body the system's own menu is used: it is the one that offers spelling suggestions
+        // ("Add to dictionary", the corrections) when a red-underlined word is right-clicked. Cut, Copy and Paste are in it too.
+        if (!field) return
         e.preventDefault()
         e.stopPropagation()
         setEditMenu({ x: e.clientX, y: e.clientY, field })

@@ -1289,7 +1289,7 @@ app.on('web-contents-created', (_e, contents) => {
       if (!p.dictionarySuggestions.length) items.push({ label: 'No suggestions', enabled: false })
       items.push({ label: 'Add to dictionary', click: () => contents.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' })
     }
-    if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { type: 'separator' }, { role: 'selectAll' })
+    if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle', label: 'Paste as plain text' }, { type: 'separator' }, { role: 'selectAll' })
     else items.push({ role: 'copy' })
     Menu.buildFromTemplate(items).popup()
   })
