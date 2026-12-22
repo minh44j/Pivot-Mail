@@ -170,7 +170,7 @@ Right-click a conversation, then Copy email (or Ctrl+C with a message selected a
 ## Safe HTML viewer and trimmed history (status: built in preview)
 - HTML mail is rebuilt from an allow-list (`web/src/mailhtml.ts`), shown in a sandboxed iframe with a CSP (no scripts, forms or network except https images).
 - Remote images are blocked until "Load images" is pressed (tracking protection). Links open in a new tab; non-http(s)/mailto/tel links are removed; links whose text shows a different host are outlined.
-- Quoted history (blockquote, Gmail quote, Outlook From/Sent block, "On … wrote:", ">" lines) is folded behind "Show trimmed content".
+- Quoted history (blockquote, Gmail quote, Outlook From/Sent block, "On … wrote:", ">" lines) is folded under a quiet line, "2 earlier messages" (2026-12-22).
 - ⚠️ Verify with specialist: a security review of the sanitiser is advised before real mail is connected.
 
 ## Search suggestions and filters (status: built in preview)

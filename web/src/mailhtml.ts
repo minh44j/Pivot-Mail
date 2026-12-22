@@ -376,3 +376,23 @@ export function splitQuotedText(text: string): { main: string; quoted: string } 
   if (!main.trim()) return { main: text, quoted: '' }
   return { main, quoted: text.slice(at) }
 }
+
+/**
+ * How many earlier mails a quoted history holds: one for every "On … wrote:" line and every From / Sent block. Only what is really
+ * written there is counted; 0 means the mail does not say (the reading pane then shows no number).
+ */
+export function countEarlier(quoted: string, html: boolean): number {
+  if (!quoted) return 0
+  const text = html
+    ? quoted
+        .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, '')
+        .replace(/\s+/g, ' ')
+        .replace(/<br\b[^>]*>|<hr\b[^>]*>|<\/?(?:div|p|blockquote|table|tr|li|h[1-6])\b[^>]*>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;|\u00a0/g, ' ')
+        .replace(/[ \t]*\n[ \t]*/g, '\n')
+    : quoted.replace(/\r/g, '').replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+  const wrote = text.match(/^On\s(?:(?!\n\s*\n)[\s\S]){5,250}?\swrote:[ \t]*$/gim) ?? []
+  const block = text.match(/^\*?(?:From|De|Von):\*?[ \t]*\S.*\n+\*?(?:Sent|Date|Envoyé|Gesendet):/gim) ?? []
+  return wrote.length + block.length
+}

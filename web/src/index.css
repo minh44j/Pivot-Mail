@@ -3001,16 +3001,6 @@ kbd {
   border: 0;
   background: transparent;
 }
-.trim-toggle {
-  margin-top: 6px;
-  padding: 2px 8px;
-  border: 1px solid var(--separator, #d2d2d7);
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--label-2, #515154);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
 @media (max-width: 760px) {
   .msg-content {
     padding-left: 0;
@@ -3735,7 +3725,7 @@ li.slot-end.slot {
     min-height: 40px;
   }
   .head-actions .link,
-  .trim-toggle {
+  .earlier button {
     min-height: 40px;
   }
   .row-actions button {

@@ -968,8 +968,18 @@
 }
 :root .react-add { border-style: solid; border-color: transparent; color: var(--label-3); }
 :root .react-add:hover { background: var(--fill); color: var(--label); }
-:root .trim-toggle { min-height: var(--h-mini); border-color: transparent; background: var(--fill); }
-:root .trim-toggle:hover { background: var(--fill-2); color: var(--label); }
+/* Earlier mails quoted under this one: a line across the mail, with what is behind it in the middle. */
+.earlier { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.earlier::before, .earlier::after { content: ''; flex: 1; height: 1px; background: var(--separator); }
+.earlier button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-row); padding: 0 12px 0 10px; border: 1px solid var(--separator); border-radius: 999px; background: var(--content); color: var(--label-2); font-size: var(--fs-small); cursor: pointer; transition: background-color var(--t-hover) ease, color var(--t-hover) ease; }
+.earlier button:hover { background: var(--fill); color: var(--label); }
+.earlier svg { transition: transform var(--t-open) var(--ease); }
+.earlier button[aria-expanded='true'] svg { transform: rotate(180deg); }
+.earlier-mails { animation: earlier-in var(--t-move) var(--ease) both; }
+@media (pointer: coarse) {
+  .earlier button { min-height: 40px; padding: 0 16px 0 14px; }
+}
+@keyframes earlier-in { from { opacity: 0; transform: translateY(-6px); } }
 :root .att { min-height: 52px; border-radius: var(--r-md); }
 
 /* Writing: quiet lines between the people, the subject and the message, not a box around each. */
@@ -1093,7 +1103,10 @@
   :root .perf-head .head-divider { display: none; }
 }
 :root .side-title h1 { font-weight: var(--fw-text); }
-:root .reactions { margin-left: -6px; }
+:root .reactions { margin-left: 10px; }
+@media (min-width: 600px) {
+  :root .msg:only-of-type > .reactions { margin-left: -6px; }
+}
 
 /* ---------- motion (MOTION_DESIGN_SYSTEM.md; the parts that need code are in motion.ts) ---------- */
 
@@ -1162,6 +1175,6 @@
 :root[data-rest='1'] .scene-art svg { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene, .scene-art svg, .composer .rchip, .mailtip, .tb-clear, .reader-find, .find-bar, .reader-actions svg, .status-card-icon svg { animation: none !important; }
+  .scene, .scene-art svg, .earlier-mails, .composer .rchip, .mailtip, .tb-clear, .reader-find, .find-bar, .reader-actions svg, .status-card-icon svg { animation: none !important; }
   .btn:active { transform: none !important; }
 }

@@ -7,7 +7,7 @@ import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { Icon } from './Icon'
 import type { Message } from '../types'
-import { sanitizeEmailHtml, splitQuotedHtml, splitQuotedText } from '../mailhtml'
+import { countEarlier, sanitizeEmailHtml, splitQuotedHtml, splitQuotedText } from '../mailhtml'
 import { inlineImageUri } from '../gmail/inline'
 
 const CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'"
@@ -88,8 +88,7 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
 
   /**
    * The frame is as tall as the mail's own content (a wrapper around it), plus the page's padding. Measuring the frame's page
-   * instead (scrollHeight) can never come out smaller than the frame itself, so the frame only ever grew: after "Show trimmed
-   * content" and "Hide" it kept the long height, a large blank space before Reply (regression test: scratchpad gap.js).
+   * instead (scrollHeight) can never come out smaller than the frame itself, so the frame only ever grew.
    */
   // Guard against a see-saw: if the height keeps flipping between two values (a scroll bar toggling and re-wrapping the text), keep the taller one.
   const seen = useRef<{ list: number[]; lock: number }>({ list: [], lock: 0 })
@@ -243,6 +242,9 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   )
 }
 
+/** Below the line of the reading pane, the mail's own line above the first quote would be a second one. */
+const NO_RULE = '#pm-mail>:first-child,#pm-mail>:first-child>.gmail_quote:first-child{border-top:0!important;margin-top:0!important;padding-top:0!important}#pm-mail>hr:first-child{display:none}'
+
 export function MessageBody({ msg, darkMail = false }: { msg: Message; darkMail?: boolean }) {
   // Real mail: the list only has the first lines until the whole message has been fetched.
   if (msg.loaded === false) {
@@ -308,7 +310,8 @@ function FullBody({ msg, darkMail }: { msg: Message; darkMail: boolean }) {
   const view = useMemo(() => viewOf(msg, inline, pictures), [msg.id, msg.html, msg.body, inline, pictures]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasQuote = view.quoted !== ''
-  const full = view.kind === 'html' ? view.main + (showQuote ? view.quoted : '') : ''
+  const earlier = useMemo(() => countEarlier(view.quoted, view.kind === 'html'), [view])
+  const what = earlier === 1 ? 'earlier message' : 'earlier messages'
 
   return (
     <div className="msg-content">
@@ -327,17 +330,23 @@ function FullBody({ msg, darkMail }: { msg: Message; darkMail: boolean }) {
         </div>
       )}
       {view.kind === 'html' ? (
-        <HtmlFrame html={full} css={view.css} darkMail={darkMail} />
+        <HtmlFrame html={view.main} css={view.css} darkMail={darkMail} />
       ) : (
-        <div className="msg-body">
-          {view.main}
-          {showQuote && hasQuote && `\n\n${view.quoted}`}
-        </div>
+        <div className="msg-body">{view.main}</div>
       )}
       {hasQuote && (
-        <button type="button" className="trim-toggle" aria-expanded={showQuote} onClick={() => setShowQuote((v) => !v)}>
-          {showQuote ? 'Hide trimmed content' : 'Show trimmed content'}
-        </button>
+        // A quiet line across the mail. It stays where it is; the earlier mails open below it (Minhaj 2026-12-22, "design A").
+        <div className="earlier">
+          <button type="button" aria-expanded={showQuote} onClick={() => setShowQuote((v) => !v)}>
+            <Icon name="chevron" size={14} />
+            {showQuote ? `Hide ${what}` : earlier > 0 ? `${earlier} ${what}` : 'Earlier messages'}
+          </button>
+        </div>
+      )}
+      {hasQuote && showQuote && (
+        <div className="earlier-mails">
+          {view.kind === 'html' ? <HtmlFrame html={view.quoted} css={view.css + NO_RULE} darkMail={darkMail} /> : <div className="msg-body">{view.quoted}</div>}
+        </div>
       )}
     </div>
   )
