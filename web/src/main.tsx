@@ -7,6 +7,7 @@ import './look.css'
 import App from './App.tsx'
 import { installMenuKeys } from './menukeys'
 import { installModalFocus } from './modalfocus'
+import { installZoomKeys } from './zoomkeys'
 import { installLeaving, installRest } from './motion'
 import { registerShell } from './shell'
 
@@ -14,6 +15,7 @@ installModalFocus()
 installMenuKeys()
 installLeaving()
 installRest()
+installZoomKeys()
 registerShell()
 
 // How wide a scroll bar is here (0 on a Mac that hides them): the reading pane lines its mails up with the subject by it.

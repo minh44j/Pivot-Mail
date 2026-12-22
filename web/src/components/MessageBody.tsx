@@ -1,3 +1,4 @@
+import { zoomKey } from '../zoomkeys'
 import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -149,6 +150,7 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
     d.addEventListener('pointerdown', () => setMenu(null))
     // F4, or Ctrl/Cmd+F while reading inside the mail: find in this mail (the frame's keys do not reach the app).
     d.addEventListener('keydown', (e) => {
+      zoomKey(e, true)
       if (e.key === 'F4' || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f')) {
         e.preventDefault()
         window.dispatchEvent(new CustomEvent('pm-reader-find'))

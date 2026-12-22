@@ -1,4 +1,5 @@
 import { combo } from '../shortcuts'
+import type { ZoomEvent } from '../zoomkeys'
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Attachment, ComposeInit, Message } from '../types'
 import { applyTemplate } from '../data/templates'
@@ -179,6 +180,17 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const [showReplyTo, setShowReplyTo] = useState(() => !!init.replyTo)
   const [a11y, setA11y] = useState<string[] | null>(null)
   const [zoom, setZoom] = useState(100)
+  // Ctrl with + - 0 (zoomkeys.ts)
+  useEffect(() => {
+    const onZoom = (ev: Event) => {
+      const { dir, at } = (ev as ZoomEvent).detail
+      if (at !== 'write' || (dir === 0 && zoom === 100)) return
+      ev.preventDefault()
+      setZoom((z) => (dir === 0 ? 100 : Math.max(50, Math.min(200, z + dir * 10))))
+    }
+    window.addEventListener('pm-zoom', onZoom)
+    return () => window.removeEventListener('pm-zoom', onZoom)
+  }, [zoom])
   /** Plain text (Outlook: Format Text > Plain Text): the formatting goes, the words stay. */
   const togglePlain = () => {
     const el = ed.current
@@ -853,13 +865,13 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           ) : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : ''}
         </span>
         <span className="cz-zoom only-desktop" role="group" aria-label="Zoom">
-          <button type="button" className="icon-btn" aria-label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom((z) => Math.max(50, z - 10))}>
+          <button type="button" className="icon-btn" aria-label="Zoom out" title={`Zoom out (${combo('-')})`} disabled={zoom <= 50} onClick={() => setZoom((z) => Math.max(50, z - 10))}>
             −
           </button>
-          <button type="button" className="cz-pct" aria-label="Reset zoom" title="Reset zoom" onClick={() => setZoom(100)}>
+          <button type="button" className="cz-pct" aria-label="Reset zoom" title={`Reset zoom (${combo('0')})`} onClick={() => setZoom(100)}>
             {zoom}%
           </button>
-          <button type="button" className="icon-btn" aria-label="Zoom in" disabled={zoom >= 200} onClick={() => setZoom((z) => Math.min(200, z + 10))}>
+          <button type="button" className="icon-btn" aria-label="Zoom in" title={`Zoom in (${combo('+')})`} disabled={zoom >= 200} onClick={() => setZoom((z) => Math.min(200, z + 10))}>
             +
           </button>
         </span>
@@ -979,7 +991,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         <span className="grow" />
         <span className="cbar-div" aria-hidden="true" />
         <button type="button" className="cbar-trash" onClick={discard} aria-label="Discard draft" title="Discard draft">
-          <Icon name="trash" size={16} tone="red" />
+          <Icon name="trash" size={16} tone="red" /> <span className="cbar-word">Discard</span>
         </button>
       </div>
       <div className="composer-body">

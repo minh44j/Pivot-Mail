@@ -30,6 +30,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['Esc'], desc: 'Clear search, then return to the list' },
       { keys: ['F4'], desc: 'Find in the open mail (Ctrl+F too, while reading it)' },
       { keys: ['↓', '↑', 'Enter'], desc: 'In the search box: pick a suggestion (↓ goes to the results when there are none)' },
+      { keys: ['Ctrl++', 'Ctrl+-', 'Ctrl+0'], desc: 'Zoom in, zoom out, back to 100% (the mail you read or write)' },
       { keys: ['Ctrl+Y', 'Ctrl+G'], desc: 'Go to folder' },
       { keys: ['Ctrl+Shift+I'], desc: 'Go to Inbox' },
       { keys: ['F9'], desc: 'Send / receive (sync now)' },

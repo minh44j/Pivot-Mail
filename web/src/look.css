@@ -779,6 +779,10 @@
   margin: 0;
   opacity: 0;
 }
+@container (max-width: 780px) {
+  .composer-bar .cbar-div { margin: 0 1px; }
+  .cbar-trash { margin-left: 0; }
+}
 @container (max-width: 640px) {
   .composer-bar .cbar-word,
   .composer-bar .cbar-div,

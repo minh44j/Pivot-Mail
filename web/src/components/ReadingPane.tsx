@@ -19,6 +19,8 @@ import type { Answer, Invite } from '../ics'
 import type { PersonInfo } from './SenderCard'
 import { platform } from '../platform'
 import { isBlockedSender, isOwnDomain, looksLikeUs, useTrust } from '../trust'
+import { combo } from '../shortcuts'
+import type { ZoomEvent } from '../zoomkeys'
 import { cleanZoom, stepZoom, DEFAULT_ZOOM } from '../readerZoom'
 
 interface Props {
@@ -140,6 +142,21 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   })
+  // Ctrl with + - 0 (zoomkeys.ts). At 100% already, Ctrl+0 is left to the browser, so a page made larger there can be put back.
+  useEffect(() => {
+    if (messages.length === 0) return
+    const onZoom = (ev: Event) => {
+      const { dir, at } = (ev as ZoomEvent).detail
+      const next = dir === 0 ? DEFAULT_ZOOM : stepZoom(zoomRef.current, dir)
+      if (at !== 'read' || (dir === 0 && next === zoomRef.current)) return
+      ev.preventDefault()
+      if (next === zoomRef.current) return
+      zoomRef.current = next // several quick presses: each one counts
+      setZoom(next)
+    }
+    window.addEventListener('pm-zoom', onZoom)
+    return () => window.removeEventListener('pm-zoom', onZoom)
+  })
   const setOpen = (fn: (prev: Set<string>) => Set<string>) => setState((s) => ({ ...s, open: fn(s.open) }))
 
   if (messages.length === 0) {
@@ -240,13 +257,13 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
             </button>
           )}
           <span className="ra-zoom" role="group" aria-label="Zoom the message">
-            <button type="button" onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= 70} aria-label="Zoom out" title="Zoom out">
+            <button type="button" onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= 70} aria-label="Zoom out" title={`Zoom out (${combo('-')})`}>
               −
             </button>
-            <button type="button" className="ra-zoom-now" onClick={() => setZoom(DEFAULT_ZOOM)} aria-label={`Zoom ${zoom} percent. Reset to ${DEFAULT_ZOOM}`} title="Reset zoom">
+            <button type="button" className="ra-zoom-now" onClick={() => setZoom(DEFAULT_ZOOM)} aria-label={`Zoom ${zoom} percent. Reset to ${DEFAULT_ZOOM}`} title={`Reset zoom (${combo('0')})`}>
               {zoom}%
             </button>
-            <button type="button" onClick={() => setZoom(stepZoom(zoom, 1))} disabled={zoom >= 200} aria-label="Zoom in" title="Zoom in">
+            <button type="button" onClick={() => setZoom(stepZoom(zoom, 1))} disabled={zoom >= 200} aria-label="Zoom in" title={`Zoom in (${combo('+')})`}>
               +
             </button>
           </span>
