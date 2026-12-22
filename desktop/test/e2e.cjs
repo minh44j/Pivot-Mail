@@ -71,9 +71,22 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
 
   // a forged ticket is refused: nothing signed in, the small window keeps waiting
   const bad = 'pivotmail://auth?t=' + encodeURIComponent('eyJmYWtlIjoxfQ.bad')
-  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), bad); await si.waitForTimeout(1500)
+  await app.evaluate(({ app }) => { global.__shown = 0; app.once('browser-window-created', (_e, w) => w.on('show', () => global.__shown++)) })
+  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), bad)
   const sess = () => app.evaluate(async ({ session }, base) => (await session.defaultSession.fetch(base + '/api/auth/session', { credentials: 'include' })).status, BASE)
-  ok('D4 a forged ticket does not sign the app in (and no big window appears)', (await sess()) === 401 && (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1 && (await si.locator('#waiting').isVisible()))
+  // The server is asked in a window kept out of sight, which is then closed. How long that takes depends on the computer (a fixed 1.5 s
+  // was too short for a busy Mac, 2026-12-22): follow it until it is over, and at no moment may it have signed in or shown a window.
+  const seen = { statuses: new Set(), windows: 0, waiting: false }
+  for (const end = Date.now() + 15000; Date.now() < end; ) {
+    seen.statuses.add(await sess())
+    seen.windows = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    seen.waiting = await si.locator('#waiting').isVisible()
+    if (seen.windows === 1 && seen.waiting && Date.now() > end - 13500) break
+    await si.waitForTimeout(100)
+  }
+  const bigShown = await app.evaluate(() => global.__shown)
+  console.log('   forged ticket:', JSON.stringify({ ...seen, statuses: [...seen.statuses], bigShown }))
+  ok('D4 a forged ticket never signs the app in, never shows the big window, and the small window goes on waiting', [...seen.statuses].join() === '401' && bigShown === 0 && seen.windows === 1 && seen.waiting)
 
   // Back, then the real thing
   await si.locator('#back').click(); await si.waitForTimeout(400)

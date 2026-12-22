@@ -440,7 +440,8 @@ function guard(contents: WebContents): void {
 /* ------------------------------------------------------------------ the window */
 
 function showWindow(): void {
-  const w = win ?? signin
+  // While signing in, the full window is still being prepared out of sight: the small one is the window to show, not a blank one.
+  const w = signin ?? win
   if (!w) {
     // Still starting (the sign-in check can take a few seconds when the network is slow): show it when ready, never a second window.
     if (starting) showAfterStart = true
