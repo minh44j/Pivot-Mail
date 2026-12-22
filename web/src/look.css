@@ -979,6 +979,11 @@
 @media (prefers-reduced-motion: reduce) {
   :root .react-pick button { animation: none; }
 }
+/* A translation stands above the mail it belongs to. */
+:root .translation { margin: 4px 0 14px; padding: 12px 14px; border: 0; background: var(--fill); }
+.translation.busy { display: flex; align-items: center; gap: 8px; color: var(--label-2); font-size: var(--fs-body); }
+.tr-note { display: block; margin-top: 8px; color: var(--label-3); font-size: var(--fs-small); }
+
 /* Earlier mails quoted under this one: a line across the mail, with what is behind it in the middle. */
 .earlier { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .earlier::before, .earlier::after { content: ''; flex: 1; height: 1px; background: var(--separator); }

@@ -14,6 +14,7 @@ import { SenderCard } from './SenderCard'
 import { MailDetails, RecipientLine } from './MailDetails'
 import { InviteCard, ReactButton, ReactionChips } from './MailExtras'
 import { TranslationBox } from './ReadTools'
+import type { Translation } from './ReadTools'
 import type { Reaction } from './MailExtras'
 import type { Answer, Invite } from '../ics'
 import type { PersonInfo } from './SenderCard'
@@ -59,7 +60,7 @@ interface Props {
   mine?: string[]
   /** True once it was sent */
   onReact?: (m: Message, emoji: string) => Promise<boolean>
-  translations?: Record<string, { text: string; from: string; to: string } | 'busy'>
+  translations?: Record<string, Translation>
   /** 'close' hides the translation; a language code translates again into it */
   onTranslation?: (m: Message, act: string) => void
   /** Meeting invitations: read the invitation, send the answer, save it as a calendar file */
@@ -492,17 +493,18 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   )}
                   <AttachmentBar attachments={m.attachments} zipName={`${m.subject} attachments`} onToast={onToast} onForwardWith={onForwardWith} />
                   {m.calendar && invite && <InviteCard m={m} load={invite.load} onAnswer={invite.answer} onSave={invite.save} />}
-                  <MessageBody msg={m} darkMail={darkMail} />
                   {translations?.[m.id] && (
                     <TranslationBox
-                      t={translations[m.id] as NonNullable<Props['translations']>[string]}
+                      t={translations[m.id] as Translation}
                       onClose={() => onTranslation?.(m, 'close')}
                       onOriginalLang={(() => {
                         const t = translations[m.id]
-                        return t && t !== 'busy' ? () => onTranslation?.(m, t.to === 'en' ? 'ar' : 'en') : undefined
+                        const other = t && t !== 'busy' && 'to' in t ? (t.to === 'en' ? 'ar' : 'en') : ''
+                        return other && t && t !== 'busy' && 'from' in t && t.from !== other ? () => onTranslation?.(m, other) : undefined
                       })()}
                     />
                   )}
+                  <MessageBody msg={m} darkMail={darkMail} />
                 </>
               )}
             </article>

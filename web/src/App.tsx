@@ -55,7 +55,10 @@ import { Notices } from './components/Notices'
 import type { BarProps, HistoryItem } from './components/Toolbar'
 import type { Notice, NoticeKind } from './components/Notices'
 import { sanitizeEmailHtml, splitQuotedText } from './mailhtml'
-import { ImmersiveReader, ReadAloudBar, canSpeak, detectLang, googleTranslateUrl, langName, sentences, speak, targetFor, translateHere } from './components/ReadTools'
+import type { Translation } from './components/ReadTools'
+import { guessLang } from './lang'
+import { canTranslate, translateOwn } from './translator'
+import { ImmersiveReader, ReadAloudBar, canSpeak, googleTranslateUrl, langName, sentences, speak, targetFor, translateHere } from './components/ReadTools'
 import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from './richtext'
 import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import { isWhole, usableFile } from './whole'
@@ -1781,7 +1784,7 @@ export default function App() {
   const [unsub, setUnsub] = useState<Message | null>(null)
 
   /* ---------- Translate, Read aloud, Immersive reader (ReadTools.tsx) ---------- */
-  const [translations, setTranslations] = useState<Record<string, { text: string; from: string; to: string } | 'busy'>>({})
+  const [translations, setTranslations] = useState<Record<string, Translation>>({})
   const [reading, setReading] = useState<{ title: string; stop: () => void } | null>(null)
   const [immersive, setImmersive] = useState<Message | null>(null)
   /** What a mail says, without the quoted history below it. */
@@ -1790,29 +1793,39 @@ export default function App() {
     const text = readableText(m)
     if (!text) return showToast('Nothing to translate in this mail.')
     setTranslations((t) => ({ ...t, [m.id]: 'busy' }))
-    const from = await detectLang(text)
+    const from = guessLang(text)
     const target = to ?? targetFor(from)
-    const out = await translateHere(text, from, target)
-    if (out !== null) {
-      setTranslations((t) => ({ ...t, [m.id]: { text: out, from, to: target } }))
-      return
+    const put = (v: Translation | null) =>
+      setTranslations((t) => {
+        if (!t[m.id]) return t // closed meanwhile
+        const n = { ...t }
+        if (v) n[m.id] = v
+        else delete n[m.id]
+        return n
+      })
+    let why = `Pivot Mail translates Arabic and English. This mail looks ${langName(from)}.`
+    let out: string | null = null
+    if (canTranslate(from, target)) {
+      let shown = -1
+      out = await translateOwn(text, from, target, (mb) => {
+        if (Math.round(mb) !== shown) put({ mb: (shown = Math.round(mb)) })
+      }).catch(() => null)
+      if (out === null) why = online ? "Couldn't translate on this computer." : 'You are offline. The translator is fetched the first time.'
     }
-    setTranslations((t) => {
-      const n = { ...t }
-      delete n[m.id]
-      return n
-    })
-    showToast(`This computer has no built-in ${langName(target)} translator.`, {
+    if (out === null) out = await translateHere(text, from, target)
+    if (out !== null) return put({ text: out, from, to: target })
+    put(null)
+    showToast(why, {
       kind: 'info',
       sticky: true,
       action: { label: 'Open Google Translate', onClick: () => window.open(googleTranslateUrl(text, target), '_blank', 'noopener,noreferrer') },
     })
   }
-  const readAloud = async (m: Message) => {
+  const readAloud = (m: Message) => {
     reading?.stop()
     const text = readableText(m)
     if (!text) return
-    const lang = await detectLang(text)
+    const lang = guessLang(text)
     let stopFn = () => undefined as void
     stopFn = speak(sentences(`${m.from.name || m.from.email}. ${m.subject}. ${text}`), lang, 1, () => undefined, () => setReading(null))
     setReading({ title: m.subject, stop: stopFn })

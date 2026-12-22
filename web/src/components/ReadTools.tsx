@@ -1,31 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { guessLang } from '../lang'
 import { Icon } from './Icon'
 
 /**
- * Translate, Read aloud and the Immersive reader (Minhaj 2026-12-08, Outlook parity). No paid service: translation uses the
- * translator built into the browser / app when it has one (on this computer, nothing leaves it); otherwise Google Translate
- * opens with the text, after the person chooses to.
+ * Translate, Read aloud and the Immersive reader (Minhaj 2026-12-08, Outlook parity). No paid service: Arabic and English
+ * are translated by Pivot Mail itself (translator.ts), other languages by the browser when it can (both on this computer, nothing
+ * leaves it); otherwise Google Translate opens with the text, after the person chooses to.
  */
-
-const ARABIC = /[؀-ۿݐ-ݿࢠ-ࣿ]/g
-
-/** The language of a text, roughly: the built-in detector when there is one, else Arabic letters versus the rest. */
-export async function detectLang(text: string): Promise<string> {
-  const LD = (globalThis as unknown as { LanguageDetector?: { create: () => Promise<{ detect: (t: string) => Promise<{ detectedLanguage: string; confidence: number }[]> }> } }).LanguageDetector
-  if (LD) {
-    try {
-      const d = await LD.create()
-      const best = (await d.detect(text.slice(0, 2000)))[0]
-      if (best && best.confidence > 0.5 && best.detectedLanguage !== 'und') return best.detectedLanguage
-    } catch {
-      /* fall back */
-    }
-  }
-  const letters = text.replace(/[^\p{L}]/gu, '')
-  const ar = (text.match(ARABIC) ?? []).length
-  return letters.length > 0 && ar / letters.length > 0.3 ? 'ar' : 'en'
-}
 
 /** English for anything else; Arabic for English. */
 export const targetFor = (lang: string): string => (lang.startsWith('en') ? 'ar' : 'en')
@@ -36,7 +18,11 @@ type TranslatorT = { translate: (t: string) => Promise<string> }
 type TranslatorCtor = { availability: (o: { sourceLanguage: string; targetLanguage: string }) => Promise<string>; create: (o: { sourceLanguage: string; targetLanguage: string }) => Promise<TranslatorT> }
 
 /** Translated with the built-in translator, paragraph by paragraph; null when this computer has none for these languages. */
-export async function translateHere(text: string, from: string, to: string): Promise<string | null> {
+export const translateHere = (text: string, from: string, to: string): Promise<string | null> =>
+  // In the desktop app it can stay silent for ever: then the person is told, not left with "Translating…".
+  Promise.race([builtIn(text, from, to), new Promise<null>((r) => setTimeout(() => r(null), 45_000))])
+
+async function builtIn(text: string, from: string, to: string): Promise<string | null> {
   const T = (globalThis as unknown as { Translator?: TranslatorCtor }).Translator
   if (!T) return null
   try {
@@ -56,11 +42,12 @@ export const googleTranslateUrl = (text: string, to: string) =>
   `https://translate.google.com/?sl=auto&tl=${encodeURIComponent(to)}&op=translate&text=${encodeURIComponent(text.slice(0, 4500))}`
 
 /** The translation shown under a mail. */
-export function TranslationBox({ t, onClose, onOriginalLang }: { t: { text: string; from: string; to: string } | 'busy'; onClose: () => void; onOriginalLang?: () => void }) {
-  if (t === 'busy')
+export type Translation = { text: string; from: string; to: string } | 'busy' | { mb: number }
+export function TranslationBox({ t, onClose, onOriginalLang }: { t: Translation; onClose: () => void; onOriginalLang?: () => void }) {
+  if (t === 'busy' || 'mb' in t)
     return (
-      <div className="translation" role="status">
-        <Icon name="sparkle" size={14} tone="blue" /> Translating…
+      <div className="translation busy" role="status">
+        <Icon name="sparkle" size={14} tone="blue" /> {t === 'busy' ? 'Translating…' : `Getting the translator, this first time only… ${Math.round(t.mb)} MB`}
       </div>
     )
   return (
@@ -79,9 +66,10 @@ export function TranslationBox({ t, onClose, onOriginalLang }: { t: { text: stri
           <Icon name="close" size={14} />
         </button>
       </div>
-      <div className="tr-body" dir="auto">
+      <div className="tr-body" dir={/^(ar|fa|ur|he)/.test(t.to) ? 'rtl' : 'auto'}>
         {t.text}
       </div>
+      <small className="tr-note">Translated by computer. Check numbers and names in the original.</small>
     </div>
   )
 }
@@ -179,7 +167,7 @@ export function ImmersiveReader({ title, from, text, onClose }: { title: string;
   const startOf = paras.map((_, i) => paras.slice(0, i).reduce((n, p) => n + p.length, 0))
   const lang = useRef('en')
   useEffect(() => {
-    void detectLang(text).then((l) => (lang.current = l))
+    lang.current = guessLang(text)
   }, [text])
   useEffect(() => {
     try {

@@ -18,7 +18,7 @@ self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
-      for (const k of await caches.keys()) if (k !== PAGE && k !== FILES) await caches.delete(k)
+      for (const k of await caches.keys()) if (k !== PAGE && k !== FILES && k !== 'pm-translate-v1') await caches.delete(k)
       await self.clients.claim()
       // Keep the page right away, so the very next start already has it (not only the one after).
       try {
