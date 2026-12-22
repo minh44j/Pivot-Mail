@@ -1,0 +1,597 @@
+/*
+  The look (Minhaj, 2026-12-22: "keep the email list as it is ... rest everything like Hyperbox"): white panels on a soft grey
+  ground, Geist, thin line icons, black buttons, one indigo mark, a colour per mailbox. Loaded after index.css.
+  THE MESSAGE LIST IS NOT TOUCHED: index.css gives `.list` its own copy of the earlier colours and font, so nothing set here on
+  :root reaches it. `.look` puts these values back for the search box, which sits inside the list panel.
+*/
+:root,
+.look {
+  --font: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Arial, sans-serif;
+  --ground: #e9eaee;
+  --content: #ffffff;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --toolbar: #ffffff;
+  --ob: #ffffff;
+  --label: #0b0b0d;
+  --label-2: #55555e;
+  --separator: #e3e3e7;
+  --fill: #f0f0f3;
+  --fill-2: #e3e3e7;
+  --hover-bg: #f5f5f7;
+  --selection: #e6e6ea;
+  --sel-bg: #ececf0;
+  --accent: #5b4ff0;
+  --accent-text: #4335c4;
+  --accent-fill: #19191c;
+  --accent-fill-hover: #34343a;
+  --on-fill: #ffffff;
+  --card-edge: 0 0 0 1px rgb(11 11 13 / 0.08), 0 1px 2px rgb(11 11 13 / 0.04), 0 2px 6px rgb(11 11 13 / 0.03);
+  --shadow: 0 0 0 1px rgb(11 11 13 / 0.08), 0 12px 32px rgb(11 11 13 / 0.14);
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  /* line icons are one calm colour; red and orange stay where they mean something (delete, warnings) */
+  --ic-blue: #46464e;
+  --ic-purple: #46464e;
+  --ic-green: #46464e;
+  --ic-teal: #46464e;
+  --ic-gray: #46464e;
+}
+:root {
+  --acc-1: #0f7fae;
+  --acc-2: #a4430c;
+  --acc-3: #5f6a00;
+  --acc-4: #8a3fb8;
+  --acc-5: #0a7d5a;
+  --acc-6: #b82a5e;
+  --acc-7: #3c5bd0;
+  --acc-8: #8a5a00;
+}
+:root[data-theme='dark'],
+:root[data-theme='dark'] .look {
+  --ground: #0f0f12;
+  --content: #19191c;
+  --sidebar: #19191c;
+  --surface: #232327;
+  --toolbar: #19191c;
+  --ob: #19191c;
+  --label: #f7f7f8;
+  --label-2: #b9b9c2;
+  --separator: #2e2e33;
+  --fill: #26262a;
+  --fill-2: #34343a;
+  --hover-bg: #232327;
+  --selection: #2c2c31;
+  --sel-bg: #2c2c31;
+  --accent: #9a94ff;
+  --accent-text: #bdb9ff;
+  --accent-fill: #ededf0;
+  --accent-fill-hover: #ffffff;
+  --on-fill: #0b0b0d;
+  --card-edge: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.55);
+  --ic-blue: #c9c9d0;
+  --ic-purple: #c9c9d0;
+  --ic-green: #c9c9d0;
+  --ic-teal: #c9c9d0;
+  --ic-gray: #c9c9d0;
+}
+:root[data-theme='dark'] {
+  --acc-1: #5cc8ff;
+  --acc-2: #ff8a45;
+  --acc-3: #d2e04a;
+  --acc-4: #d59bff;
+  --acc-5: #4fdcae;
+  --acc-6: #ff8fb4;
+  --acc-7: #9db1ff;
+  --acc-8: #f3bd4e;
+}
+.list {
+  color: var(--label);
+  font-family: var(--font);
+}
+.look {
+  color: var(--label);
+  font-family: var(--font);
+}
+
+/* Black buttons: the label turns dark when the button turns light (dark theme). */
+:root :is(.btn.primary:not(.danger), .nm-btn, .newsplit-more, .composer-bar .primary, .badge) {
+  color: var(--on-fill);
+}
+:root :is(.btn.primary:not(.danger), .composer-bar .primary) :is(svg, .ic) {
+  color: inherit;
+}
+:root :is(.menu-item:hover:not(:disabled), .menu-item:focus-visible) {
+  background: var(--fill);
+  color: var(--label);
+}
+:root .btn {
+  border-radius: var(--r-md);
+  font-weight: 500;
+}
+
+/* ---------- the frame (computer) ---------- */
+@media (min-width: 900px) {
+  :root .app {
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    background: var(--ground);
+  }
+  :root .app.has-banner {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .app > .rail {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+  .app > :is(.workspace, .status-banner) {
+    grid-column: 2;
+  }
+  :root .status-banner {
+    margin: 6px 6px 0 0;
+    border: 0;
+    border-radius: 8px;
+  }
+  :root .workspace {
+    gap: 6px;
+    padding: 6px 6px 6px 0;
+    background: var(--ground);
+  }
+  .workspace > :is(.folders, .list, .reader, .welcome) {
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  :root .workspace[data-pane='bottom'] > .list {
+    border: 0;
+  }
+  /* Folders hidden: the empty first column would leave a double gap. */
+  .workspace[data-folders='off'] {
+    margin-left: -6px;
+  }
+  .workspace[data-moving] {
+    transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1), margin-left 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* The dividers sit in the gaps. */
+  .splitter[data-kind='folders'] { left: calc(var(--folders-w, 248px) - 2px); }
+  .splitter[data-kind='list'] { left: calc(var(--folders-w, 248px) + var(--list-w, 400px) + 4px); }
+  .workspace[data-folders='off'] .splitter[data-kind='list'] { left: calc(var(--list-w, 400px) + 4px); }
+  .splitter[data-kind='height'] { left: calc(var(--folders-w, 248px) + 6px); top: calc(var(--list-h, 50%) + 4px); }
+  .workspace[data-folders='off'] .splitter[data-kind='height'] { left: 6px; }
+}
+
+/* ---------- the rail ---------- */
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 0;
+}
+.rail hr {
+  flex: none;
+  width: 24px;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--fill-2);
+}
+.rail-btn,
+.rail .tp-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--label);
+  transition: background-color 140ms ease;
+}
+:is(.rail-btn, .rail .tp-icon, .rail .tp-avatar):is(:hover, [aria-expanded='true']) {
+  background: var(--fill-2);
+}
+.rail-btn.rail-new {
+  background: var(--accent-fill);
+  color: var(--on-fill);
+}
+.rail-btn.rail-new:hover {
+  background: var(--accent-fill-hover);
+}
+.rail-accounts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 44px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.rail-acc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.rail-acc > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ac);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+}
+:root[data-theme='dark'] .rail-acc:not(.rail-all) > span {
+  color: #0b0b0d;
+}
+.rail-acc.rail-all > span {
+  background: var(--content);
+  color: var(--label);
+}
+.rail-acc:hover > span {
+  transform: scale(1.06);
+}
+.rail-acc[aria-current='true'] > span {
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--label);
+}
+.rail-acc > i {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  box-sizing: content-box;
+  background: var(--accent);
+}
+.rail-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  margin-top: auto;
+}
+:root .rail .tp-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+}
+:root .rail .tp-avatar:hover {
+  background: var(--fill-2);
+}
+.rail :is(.tp-avatar-icon, .tp-photo) {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.rail .tp-count {
+  top: 0;
+  right: 0;
+}
+.popover.from-side {
+  transform-origin: bottom left;
+}
+
+/* ---------- folders ---------- */
+.side-head {
+  flex: none;
+  padding: 6px 6px 8px;
+}
+.side-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 12px;
+}
+
+.side-title h1 {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+}
+.side-title .brand-word {
+  color: var(--label);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.side-title small {
+  display: block;
+  overflow: hidden;
+  color: var(--label-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .side-head .newsplit {
+  width: 100%;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--accent-fill);
+}
+:root .side-head :is(.nm-btn, .newsplit-more) {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root .side-head :is(.nm-btn, .newsplit-more):hover {
+  background: var(--accent-fill-hover);
+}
+:root .side-head .nm-btn {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+:root .side-cap {
+  margin: 14px 0 4px;
+  color: var(--label-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.side-head + .folders-scroll > .side-cap:first-child {
+  display: none;
+}
+:root .folder {
+  border-radius: 8px;
+  color: var(--label-2);
+  font-weight: 400;
+}
+:root .folder .ic,
+:root .folder svg {
+  color: inherit;
+}
+:root .folder:hover:not(:disabled) {
+  color: var(--label);
+}
+:root .folder.active {
+  background: var(--selection);
+  color: var(--label);
+  font-weight: 600;
+}
+:root .folder .count {
+  color: var(--label-2);
+  font-weight: 500;
+}
+:root .mailbox-head strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.acc-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 5px 0 4px;
+  border-radius: 50%;
+  background: var(--ac);
+}
+.mailbox-head .chev {
+  order: 3;
+}
+.mailbox-head .count {
+  order: 2;
+}
+@media (min-width: 900px) {
+  :root .folder {
+    min-height: 30px;
+  }
+  :root .mailbox-head {
+    min-height: 32px;
+  }
+  /* The address is in the tooltip; a mailbox that needs signing in again still says so. */
+  .mailbox-head small:not(:has(.reconnect)) {
+    display: none;
+  }
+}
+
+/* ---------- search, above the list ---------- */
+.list-top {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  padding: 10px 12px 2px;
+}
+:root .list-top .tb-search {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  box-shadow: none;
+}
+:root .list-top .tb-search:focus-within {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.list-top .tb-search input {
+  min-width: 0;
+  color: var(--label);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+/* ---------- reading pane ---------- */
+:root .reader-head {
+  flex-wrap: wrap;
+  border: 0;
+}
+:root .reader-head h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@media (min-width: 900px) {
+  :root .reader-head {
+    row-gap: 10px;
+    padding: 10px 24px 8px;
+  }
+  :root .reader-head h2 {
+    order: 2;
+    flex: 1 1 100%;
+    line-height: 28px;
+  }
+  :root .reader-actions {
+    order: 1;
+    flex: 1 1 100%;
+    margin-left: -10px;
+  }
+  .reader-actions .ra-zoom {
+    margin-left: auto;
+  }
+}
+@media (min-width: 1180px) {
+  :root .reader-actions .ra-reply .ra-label {
+    display: inline;
+  }
+}
+:root .reader-actions .ra-reply {
+  border: 0;
+  background: none;
+  color: var(--label);
+  font-size: 13px;
+  font-weight: 500;
+}
+:root .reader-actions .ra-reply:hover {
+  background: var(--fill);
+}
+:root .reader-actions .ra-reply svg {
+  color: inherit;
+}
+:root .ra-zoom,
+:root .ra-zoom .ra-zoom-now {
+  border: 0;
+  background: none;
+}
+:root .msg {
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--card-edge);
+}
+:root .msg-line strong,
+:root .msg-folded strong {
+  font-weight: 600;
+}
+:root .reader .sav {
+  background: var(--fill-2);
+  color: var(--label);
+}
+:root .msg-actions button {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--label-2);
+  font-weight: 500;
+}
+:root .msg-actions button:hover {
+  background: var(--fill);
+  color: var(--label);
+}
+:root .msg-actions button svg {
+  color: inherit;
+}
+:root .att {
+  border-color: transparent;
+  border-radius: 12px;
+  box-shadow: var(--card-edge);
+}
+:root .att:hover {
+  border-color: transparent;
+  background: var(--fill);
+}
+:root .tag-outside {
+  border-radius: 6px;
+  background: var(--fill-2);
+  font-weight: 500;
+}
+
+/* Links under a mail (Download all) are ink, not brand green. */
+:root .attbar .att-btn {
+  color: var(--accent-text);
+}
+
+/* ---------- writing ---------- */
+:root .composer {
+  border-radius: 8px;
+}
+@media (min-width: 900px) {
+  :root .composer.expanded {
+    border: 0;
+    box-shadow: none;
+  }
+}
+:root .composer-head {
+  border: 0;
+  background: none;
+  color: var(--label);
+  font-weight: 600;
+}
+:root .composer-bar :is(button, .primary) {
+  border-radius: 8px;
+}
+
+/* Colour only where it means something: Send later's clock is not a warning. */
+:root .composer-bar .ic-orange {
+  color: var(--label-2);
+}
+:root .composer .field-links {
+  margin-right: 10px;
+}
+
+/* ---------- the bar on a phone ---------- */
+:root .topbar :is(.tp-icon.tp-bell, .tp-icon.tp-gear) {
+  background: var(--fill);
+  color: var(--label);
+}
+:root .topbar .tb-search {
+  border-color: transparent;
+  background: var(--fill);
+}
+:root[data-theme='dark'] .rail .tp-avatar-icon {
+  background: var(--fill-2);
+}
+
+/* ---------- windows, settings ---------- */
+:root .settings-nav button.on {
+  background: var(--selection);
+  color: var(--label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace[data-moving] { transition: none; }
+  .rail-acc > span, .rail-btn { transition: none; }
+}

@@ -553,7 +553,7 @@ function createWindow(hidden = false, load = true): void {
     show: false,
     title: 'Pivot Mail',
     icon: nativeImage.createFromPath(asset('build', 'icon.png')),
-    backgroundColor: settings.dark ? '#141416' : '#ffffff',
+    backgroundColor: settings.dark ? '#0f0f12' : '#e9eaee',
     autoHideMenuBar: true,
     webPreferences: {
       preload: asset('dist', 'preload.js'),

@@ -17,6 +17,13 @@ Numbers and pick-lists come from Pivot OS through `web/api/cases/index.ts` → `
 the form here, `web/src/cases.ts`, `web/api/cases/index.ts`, a case in `web/tests/pivotos.test.mts`,
 and the Pivot OS side (its app route AND its pivot-mail route; Pivot OS has a parity test for those).
 
+## The look: Hyperbox style, but the mail list stays ours (Minhaj, 2026-12-22, STRICT)
+
+"Keep the email list as it is in our design. Don't change. Rest everything do it like Hyperbox." The look lives in
+`web/src/look.css` (loaded after `index.css`): white panels on grey, Geist, thin Lucide line icons, black buttons, a left rail
+with one round button per mailbox. The MESSAGE LIST is sealed off: `index.css` gives `.list` its own copy of the earlier colours
+and font, and it uses `SolidIcon`. Never restyle the list as part of a look change. No Hyperbox code or logo is used (GPL).
+
 ## Reference Generator on/off switch
 
 **Currently HIDDEN** (Minhaj, 2026-11-25: "please hide the ref gen button"). History: hidden 2026-11-23 while Pivot OS

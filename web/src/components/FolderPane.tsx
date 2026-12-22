@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
+import { accountStyle } from '../accountColour'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 
@@ -30,6 +32,8 @@ function FolderIcon({ name, tone }: { name: IconName; tone: Tone }) {
 }
 
 interface Props {
+  /** The name and New mail, above the folders (computer) */
+  head?: ReactNode
   accounts: Account[]
   onAddAccount: () => void
   /** hides the preview note when real mailboxes are in use */
@@ -51,7 +55,7 @@ interface Props {
 
 /** All mailboxes stay visible and expandable, Outlook-style: compact rows, counts on the right. */
 // The per-mailbox Cases section was removed (Minhaj 2026-11-22): cases open from Ref No. and the folder jump (G).
-export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onReorder, onSelect, onDropMessage }: Props) {
+export function FolderPane({ head, accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onReorder, onSelect, onDropMessage }: Props) {
   const [accMenu, setAccMenu] = useState<{ x: number; y: number; id: string } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; accountId: string; name: string } | null>(null)
   const [drag, setDrag] = useState<{ accountId: string; name: string } | null>(null)
@@ -126,6 +130,7 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
 
   return (
     <nav className="folders" aria-label="Mail folders">
+      {head}
       <div className="folders-scroll">
       {accounts.length > 1 && <div className="side-cap">All mailboxes</div>}
       {accounts.length > 1 &&
@@ -141,11 +146,11 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
           )
         })}
       {accounts.length > 1 && <div className="side-cap">Mailboxes</div>}
-      {accounts.map((a) => {
+      {accounts.map((a, i) => {
         const open = !collapsed[a.id]
         const inboxUnread = unread(a.id, 'inbox')
         return (
-          <section key={a.id} className={`mailbox${accDrag === a.id ? ' dragging' : ''}${accSlot === a.id && accDrag !== a.id ? ' acc-slot' : ''}`} aria-label={a.name} {...accDrop(a.id)}>
+          <section key={a.id} className={`mailbox${accDrag === a.id ? ' dragging' : ''}${accSlot === a.id && accDrag !== a.id ? ' acc-slot' : ''}`} style={accountStyle(i)} aria-label={a.name} {...accDrop(a.id)}>
             <div
               className="mailbox-row"
               draggable={accounts.length > 1}
@@ -162,10 +167,11 @@ export function FolderPane({ accounts, sample = true, unreadOverride, onAddAccou
             <button
               type="button"
               className="mailbox-head"
-              title={a.shared ? `${a.email} (shared mailbox)` : undefined}
+              title={a.shared ? `${a.email} (shared mailbox)` : a.email}
               aria-expanded={open}
               onClick={() => setCollapsed((c) => ({ ...c, [a.id]: open }))}
             >
+              <i className="acc-dot" aria-hidden="true" />
               <span className={`chev${open ? ' open' : ''}`}>
                 <Icon name="chevron" size={12} />
               </span>

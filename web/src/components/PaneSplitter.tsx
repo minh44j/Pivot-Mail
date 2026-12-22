@@ -52,12 +52,14 @@ export function PaneSplitter(props: { kind: SplitKind; label: string; value: num
     const start = kind === 'folders' ? folders?.getBoundingClientRect() : list?.getBoundingClientRect()
     if (!start) return
     e.preventDefault()
+    // The bar sits in the gap beside the pane: where it is held is not the pane's edge.
+    const hold = vertical ? e.clientX - start.right : e.clientY - start.bottom
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
     target.dataset.drag = '1'
     let last = current()
     const move = (ev: PointerEvent) => {
-      last = clamp(vertical ? ev.clientX - start.left : ev.clientY - start.top)
+      last = clamp((vertical ? ev.clientX - start.left : ev.clientY - start.top) - hold)
       show(last)
     }
     const up = () => {

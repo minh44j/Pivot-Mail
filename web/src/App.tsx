@@ -52,7 +52,7 @@ import { Welcome } from './components/Welcome'
 import { fetchWeather } from './weather'
 import type { Weather } from './weather'
 import { Notices } from './components/Notices'
-import type { HistoryItem } from './components/Toolbar'
+import type { BarProps, HistoryItem } from './components/Toolbar'
 import type { Notice, NoticeKind } from './components/Notices'
 import { sanitizeEmailHtml, splitQuotedText } from './mailhtml'
 import { ImmersiveReader, ReadAloudBar, canSpeak, detectLang, googleTranslateUrl, langName, sentences, speak, targetFor, translateHere } from './components/ReadTools'
@@ -71,7 +71,9 @@ import type { WhenMode } from './when'
 import { OriginalDialog } from './components/OriginalDialog'
 import { buildMessageDoc } from './printdoc'
 import { ConfirmDialog } from './components/ConfirmDialog'
-import { Toolbar } from './components/Toolbar'
+import { Rail, SideHead, Toolbar } from './components/Toolbar'
+import { SearchBox } from './components/SearchBox'
+import { useWide } from './wide'
 import { FolderPane } from './components/FolderPane'
 import type { FolderSel } from './components/FolderPane'
 import { MessageList } from './components/MessageList'
@@ -328,6 +330,7 @@ export default function App() {
     movingTimer.current = window.setTimeout(() => setFoldersMoving(false), 360)
     setFoldersOpen(!foldersOpen)
   }
+  const wide = useWide()
   const [notif, setNotif] = useState(platform.notificationState())
   const noticeSeq = useRef(0)
   // Nobody is offered a preview any more: the sign-in screen has no such door, and a "stay in the preview" choice remembered by an older
@@ -3502,6 +3505,74 @@ export default function App() {
   /** Signed in, but no mailbox connected yet: the usual screen, with a welcome in place of the mail. */
   const noMailbox = Boolean(authUser) && accountsTried && realAccounts !== null && realAccounts.length === 0
 
+  /** The controls around the mail: one set, shown as the rail and the folder heading on a computer, or as the top bar on a phone. */
+  const bar: BarProps = {
+    dark: theme === 'dark',
+    onDark: (v) => setTheme(v ? 'dark' : 'light'),
+    query,
+    onQuery: setQuery,
+    recent,
+    saved,
+    searchIn,
+    onSearchIn: setSearchIn,
+    hereLabel: isNamedScope(sel) ? null : title,
+    onCommit: commitSearch,
+    onWarmSearch: warmSearch,
+    onSave: (q) => setSaved([q, ...saved.filter((x) => x !== q)].slice(0, 12)),
+    onRemoveSaved: (q) => setSaved(saved.filter((x) => x !== q)),
+    threaded,
+    pane,
+    density,
+    notifications: notif,
+    onNew: () => openCompose(),
+    onThreaded: setThreaded,
+    onPane: changePane,
+    onDensity: changeDensity,
+    onEnableNotifications: () => void platform.requestNotifications().then(setNotif),
+    refOpen,
+    onRef: (anchor) => {
+          if (refOpen && anchor) setRefOpen(false)
+          else {
+            setRefAnchor(anchor ?? null)
+            setRefOpen(true)
+          }
+        },
+    signedInAs: authUser?.email,
+    canSwitchRole: !authUser || authUser.role === 'admin',
+    onSignOut: () => {
+          if (authUser && outboxRef.current.some((j) => j.stage === 'send')) {
+            showToast('A message is still sending. Try again in a moment.')
+            return
+          }
+          if (authUser) void forgetPersonalData().then(() => signOut()).then(() => { setAuthUser(null); setAuthError(null); setMessages([]); setRealAccounts(null); restartClean() })
+          setEntered(false)
+        },
+    role,
+    onRole: setRole,
+    onPerformance: openPerformance,
+    onSettings: () => setScreen('settings'),
+    onHelp: () => setHelp(true),
+    registerSearch: setSearchEl,
+    weather,
+    subtitle: authUser?.title?.trim() || [authUser ? (role === 'admin' ? 'Administrator' : 'Staff') : 'Preview', authUser ? (authUser.company === 'tmc' ? 'Pivot Travel Management' : 'Pivot Shipping') : ''].filter(Boolean).join(' · '),
+    userName: authUser?.name?.trim() || (authUser ? authUser.email.split('@')[0] ?? '' : 'Staff'),
+    userPicture: authUser?.picture,
+    history: noticeLog,
+    unseen: noticeLog.filter((h) => h.id > seenLog).length,
+    onSeen: () => setSeenLog(noticeLog[0]?.id ?? seenLog),
+    onClearHistory: () => setNoticeLog([]),
+    foldersOpen,
+    onToggleFolders: toggleFolders,
+  }
+  /** A folder picked in the sidebar or the rail shows that folder: a search under way ends (Minhaj 2026-11-22). */
+  const pickFolder = (s: FolderSel) => {
+    parkCompose()
+    setQuery('')
+    setSel(s)
+    setSelectedId(null)
+    setView('list')
+  }
+
   return (
     <SettingsContext.Provider value={settingsValue}>
     <>
@@ -3515,69 +3586,23 @@ export default function App() {
       data-density={density}
       style={{ '--folders-w': panes.folders ? `${panes.folders}px` : undefined, '--list-w': panes.list ? `${panes.list}px` : undefined, '--list-h': panes.height ? `${panes.height}px` : undefined } as CSSProperties}
     >
-      <Toolbar
-        dark={theme === 'dark'}
-        onDark={(v) => setTheme(v ? 'dark' : 'light')}
-        query={query}
-        onQuery={setQuery}
-        recent={recent}
-        saved={saved}
-        searchIn={searchIn}
-        onSearchIn={setSearchIn}
-        hereLabel={isNamedScope(sel) ? null : title}
-        onCommit={commitSearch}
-        onWarmSearch={warmSearch}
-        onSave={(q) => setSaved([q, ...saved.filter((x) => x !== q)].slice(0, 12))}
-        onRemoveSaved={(q) => setSaved(saved.filter((x) => x !== q))}
-        threaded={threaded}
-        pane={pane}
-        density={density}
-        notifications={notif}
-        onNew={() => openCompose()}
-        onThreaded={setThreaded}
-        onPane={changePane}
-        onDensity={changeDensity}
-        onEnableNotifications={() => void platform.requestNotifications().then(setNotif)}
-        refOpen={refOpen}
-        onRef={(anchor) => {
-          if (refOpen && anchor) setRefOpen(false)
-          else {
-            setRefAnchor(anchor ?? null)
-            setRefOpen(true)
-          }
-        }}
-        signedInAs={authUser?.email}
-        canSwitchRole={!authUser || authUser.role === 'admin'}
-        onSignOut={() => {
-          if (authUser && outboxRef.current.some((j) => j.stage === 'send')) {
-            showToast('A message is still sending. Try again in a moment.')
-            return
-          }
-          if (authUser) void forgetPersonalData().then(() => signOut()).then(() => { setAuthUser(null); setAuthError(null); setMessages([]); setRealAccounts(null); restartClean() })
-          setEntered(false)
-        }}
-        role={role}
-        onRole={setRole}
-        onPerformance={openPerformance}
-        onSettings={() => setScreen('settings')}
-        onHelp={() => setHelp(true)}
-        registerSearch={setSearchEl}
-        weather={weather}
-        subtitle={authUser?.title?.trim() || [authUser ? (role === 'admin' ? 'Administrator' : 'Staff') : 'Preview', authUser ? (authUser.company === 'tmc' ? 'Pivot Travel Management' : 'Pivot Shipping') : ''].filter(Boolean).join(' · ')}
-        userName={authUser?.name?.trim() || (authUser ? authUser.email.split('@')[0] ?? '' : 'Staff')}
-        userPicture={authUser?.picture}
-        history={noticeLog}
-        unseen={noticeLog.filter((h) => h.id > seenLog).length}
-        onSeen={() => setSeenLog(noticeLog[0]?.id ?? seenLog)}
-        onClearHistory={() => setNoticeLog([])}
-        foldersOpen={foldersOpen}
-        onToggleFolders={toggleFolders}
-      />
+      {wide ? (
+        <Rail
+          {...bar}
+          accounts={accountList}
+          unread={(id) => (realMode ? (inboxUnread[id] ?? 0) : messages.filter((m) => m.accountId === id && m.folder === 'inbox' && m.unread).length)}
+          current={sel.kind === 'all' ? 'all' : sel.accountId}
+          onAccount={(id) => pickFolder(id === 'all' ? { accountId: sel.accountId, kind: 'all', id: 'inbox' } : { accountId: id, kind: 'folder', id: 'inbox' })}
+        />
+      ) : (
+        <Toolbar {...bar} />
+      )}
       {(!online || sim === 'syncfail' || sim === 'ratelimit') && (
         <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
       )}
       <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined} data-shift={shifting ?? undefined}>
         <FolderPane
+          head={wide ? <SideHead {...bar} /> : undefined}
           accounts={accountList}
           onMoveAccount={moveAccount}
           sample={!realMode}
@@ -3601,14 +3626,7 @@ export default function App() {
           folders={foldersView}
           onFolderAction={folderAction}
           onReorder={reorderFolder}
-          onSelect={(s) => {
-            // A folder picked in the sidebar shows that folder: a search under way ends (Minhaj 2026-11-22).
-            parkCompose()
-            setQuery('')
-            setSel(s)
-            setSelectedId(null)
-            setView('list')
-          }}
+          onSelect={pickFolder}
           onDropMessage={dropMessages}
         />
         {noMailbox && authUser ? (
@@ -3621,6 +3639,24 @@ export default function App() {
         ) : (
           <>
         <MessageList
+          top={
+            wide ? (
+              <SearchBox
+                query={query}
+                onQuery={setQuery}
+                recent={recent}
+                saved={saved}
+                searchIn={searchIn}
+                onSearchIn={setSearchIn}
+                hereLabel={bar.hereLabel}
+                onCommit={commitSearch}
+                onSave={bar.onSave}
+                onRemoveSaved={bar.onRemoveSaved}
+                registerSearch={setSearchEl}
+                onWarm={warmSearch}
+              />
+            ) : undefined
+          }
           chips={queryChips}
           onRemoveChip={removeChip}
           scopeChip={query.trim() !== '' ? (searchIn === 'all' ? 'All folders' : searchIn === 'here' ? title : `In ${SEARCH_SCOPES.find((o) => o.id === searchIn)?.label ?? ''}`) : null}

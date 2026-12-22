@@ -1,7 +1,8 @@
 import { refGeneratorOn } from '../features'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Density, PaneLayout } from '../types'
+import type { Account, Density, PaneLayout } from '../types'
+import { accountStyle } from '../accountColour'
 import { initials } from '../util'
 import { BrandLogo } from './BrandLogo'
 import { Icon } from './Icon'
@@ -18,7 +19,7 @@ export interface HistoryItem {
   at: Date
 }
 
-interface Props {
+export interface BarProps {
   threaded: boolean
   pane: PaneLayout
   density: Density
@@ -74,8 +75,8 @@ interface Props {
 
 const greeting = (d = new Date()): string => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening')
 
-function Menu(props: { label: string; className?: string; trigger: (open: boolean) => ReactNode; onOpen?: () => void; align?: 'left' | 'right'; children: (close: () => void) => ReactNode }) {
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+function Menu(props: { label: string; className?: string; trigger: (open: boolean) => ReactNode; onOpen?: () => void; align?: 'left' | 'right' | 'side'; children: (close: () => void) => ReactNode }) {
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   const open = pos !== null
@@ -120,10 +121,12 @@ function Menu(props: { label: string; className?: string; trigger: (open: boolea
     if (open) return shut()
     const r = btn.current?.getBoundingClientRect()
     if (!r) return
+    props.onOpen?.()
+    // From the rail: beside the button, growing upwards (the button sits at the foot of the window).
+    if (props.align === 'side') return setPos({ bottom: Math.max(8, window.innerHeight - r.bottom), left: r.right + 10 })
     const width = 264
     const left = props.align === 'right' ? r.right - width : r.left
     setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) })
-    props.onOpen?.()
   }
 
   return (
@@ -132,7 +135,7 @@ function Menu(props: { label: string; className?: string; trigger: (open: boolea
         {props.trigger(open)}
       </button>
       {pos && (
-        <div ref={pop} className={`popover${leaving ? ' leaving' : ''}`} role="menu" style={{ top: pos.top, left: pos.left }}>
+        <div ref={pop} className={`popover${props.align === 'side' ? ' from-side' : ''}${leaving ? ' leaving' : ''}`} role="menu" style={pos}>
           {props.children(shut)}
         </div>
       )}
@@ -151,33 +154,12 @@ function Check(props: { checked: boolean; label: string; role: 'menuitemcheckbox
 
 const ago = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-export function Toolbar(p: Props) {
-  const first = p.userName.trim().split(/\s+/)[0] || 'there'
-  const notifLabel =
-    p.notifications === 'granted'
-      ? 'Desktop notifications on'
-      : p.notifications === 'denied'
-        ? 'Notifications blocked in browser'
-        : p.notifications === 'unsupported'
-          ? 'Notifications unavailable'
-          : 'Turn on desktop notifications'
+type Part = { p: BarProps; side?: boolean }
 
+/** New mail, with its small menu. */
+function NewMail({ p }: Part) {
   return (
-    <header className="topbar" aria-label="Mail toolbar">
-      {/* One row (Minhaj 2026-11-26): the message-action ribbon is gone; every action lives next to the mail (subject row,
-          hover buttons, right-click, ⋯) and Templates in the New mail window. Menu button and logo above the folders, then
-          New mail, search and the person's own controls. */}
-      <div className="tp-brand">
-        <button type="button" className="cb-hamburger" onClick={p.onToggleFolders} aria-label={p.foldersOpen ? 'Hide folders' : 'Show folders'} aria-pressed={p.foldersOpen}>
-          <Icon name="menu" size={20} />
-        </button>
-        <h1 className="logo-h1">
-          <BrandLogo tile={false} />
-        </h1>
-      </div>
-
-      <div className="tp-main">
-        <div className="newsplit">
+    <div className="newsplit">
         <button type="button" className="nm-btn" onClick={p.onNew} aria-label="New mail">
           <Icon name="plus" size={16} />
           <span>New mail</span>
@@ -215,41 +197,15 @@ export function Toolbar(p: Props) {
           )}
         </Menu>
       </div>
-          {refGeneratorOn() && (
-        <button
-          type="button"
-          className="cb tp-ref"
-          data-ref-anchor
-          aria-haspopup="dialog"
-          aria-expanded={p.refOpen}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect()
-            p.onRef({ left: r.left, right: r.right, bottom: r.bottom })
-          }}
-        >
-          <Icon name="hash" size={17} tone="teal" />
-          <span className="cb-label">Ref No.</span>
-        </button>
-        )}
-        <SearchBox
-          query={p.query}
-          onQuery={p.onQuery}
-          recent={p.recent}
-          saved={p.saved}
-          searchIn={p.searchIn}
-          onSearchIn={p.onSearchIn}
-          hereLabel={p.hereLabel}
-          onCommit={p.onCommit}
-          onSave={p.onSave}
-          onRemoveSaved={p.onRemoveSaved}
-          registerSearch={p.registerSearch}
-          onWarm={p.onWarmSearch}
-        />
-        <div className="tp-right">
-          <Menu
+  )
+}
+
+function BellMenu({ p, side }: Part) {
+  return (
+    <Menu
             label={p.unseen > 0 ? `Notifications, ${p.unseen} new` : 'Notifications'}
             className="tp-icon tp-bell"
-            align="right"
+            align={side ? 'side' : 'right'}
             onOpen={p.onSeen}
             trigger={() => (
               <>
@@ -293,8 +249,20 @@ export function Toolbar(p: Props) {
               </>
             )}
           </Menu>
+  )
+}
 
-          <Menu label="Settings" className="tp-icon tp-gear" align="right" trigger={() => <Icon name="settings" size={18} />}>
+function GearMenu({ p, side }: Part) {
+  const notifLabel =
+    p.notifications === 'granted'
+      ? 'Desktop notifications on'
+      : p.notifications === 'denied'
+        ? 'Notifications blocked in browser'
+        : p.notifications === 'unsupported'
+          ? 'Notifications unavailable'
+          : 'Turn on desktop notifications'
+  return (
+    <Menu label="Settings" className="tp-icon tp-gear" align={side ? 'side' : 'right'} trigger={() => <Icon name="settings" size={18} />}>
             {(close) => (
               <>
                 <button
@@ -371,24 +339,26 @@ export function Toolbar(p: Props) {
               </>
             )}
           </Menu>
+  )
+}
 
-          {p.weather && (
-            <span className="tp-weather" role="img" aria-label={`Weather: ${p.weather.temp}°`} title={`${p.weather.temp}°`}>
-              <WeatherArt kind={p.weather.kind} />
-            </span>
-          )}
-          <Menu
+function AccountMenu({ p, side }: Part) {
+  const first = p.userName.trim().split(/\s+/)[0] || 'there'
+  return (
+    <Menu
             label={`Account menu for ${p.userName}`}
             className="tp-avatar"
-            align="right"
+            align={side ? 'side' : 'right'}
             trigger={() => (
               <>
-                <span className="tp-who">
-                  <span className="tp-name">{p.userName}</span>
-                  <span className="tp-sub">{p.subtitle}</span>
-                </span>
+                {!side && (
+                  <span className="tp-who">
+                    <span className="tp-name">{p.userName}</span>
+                    <span className="tp-sub">{p.subtitle}</span>
+                  </span>
+                )}
                 <Avatar name={p.userName} picture={p.userPicture} />
-                <Icon name="chevron" size={12} />
+                {!side && <Icon name="chevron" size={12} />}
               </>
             )}
           >
@@ -454,6 +424,68 @@ export function Toolbar(p: Props) {
               </>
             )}
           </Menu>
+  )
+}
+
+/** Phones: the bar across the top. On a computer the same controls sit in the rail and above the folders (Rail, SideHead). */
+export function Toolbar(p: BarProps) {
+  return (
+    <header className="topbar" aria-label="Mail toolbar">
+      {/* One row (Minhaj 2026-11-26): the message-action ribbon is gone; every action lives next to the mail (subject row,
+          hover buttons, right-click, ⋯) and Templates in the New mail window. Menu button and logo above the folders, then
+          New mail, search and the person's own controls. */}
+      <div className="tp-brand">
+        <button type="button" className="cb-hamburger" onClick={p.onToggleFolders} aria-label={p.foldersOpen ? 'Hide folders' : 'Show folders'} aria-pressed={p.foldersOpen}>
+          <Icon name="menu" size={20} />
+        </button>
+        <h1 className="logo-h1">
+          <BrandLogo tile={false} />
+        </h1>
+      </div>
+
+      <div className="tp-main">
+        <NewMail p={p} />
+          {refGeneratorOn() && (
+        <button
+          type="button"
+          className="cb tp-ref"
+          data-ref-anchor
+          aria-haspopup="dialog"
+          aria-expanded={p.refOpen}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            p.onRef({ left: r.left, right: r.right, bottom: r.bottom })
+          }}
+        >
+          <Icon name="hash" size={17} tone="teal" />
+          <span className="cb-label">Ref No.</span>
+        </button>
+        )}
+        <SearchBox
+          query={p.query}
+          onQuery={p.onQuery}
+          recent={p.recent}
+          saved={p.saved}
+          searchIn={p.searchIn}
+          onSearchIn={p.onSearchIn}
+          hereLabel={p.hereLabel}
+          onCommit={p.onCommit}
+          onSave={p.onSave}
+          onRemoveSaved={p.onRemoveSaved}
+          registerSearch={p.registerSearch}
+          onWarm={p.onWarmSearch}
+        />
+        <div className="tp-right">
+          <BellMenu p={p} />
+
+          <GearMenu p={p} />
+
+          {p.weather && (
+            <span className="tp-weather" role="img" aria-label={`Weather: ${p.weather.temp}°`} title={`${p.weather.temp}°`}>
+              <WeatherArt kind={p.weather.kind} />
+            </span>
+          )}
+          <AccountMenu p={p} />
         </div>
       </div>
 
@@ -527,5 +559,65 @@ function WeatherArt({ kind }: { kind: Weather['kind'] }) {
         </>
       )}
     </svg>
+  )
+}
+
+/** The top of the folder pane: the name, whose mailboxes these are, and New mail. */
+export function SideHead(p: BarProps) {
+  return (
+    <div className="side-head">
+      <div className="side-title">
+        <h1 className="logo-h1">
+          <BrandLogo tile={false} />
+          <small>{p.userName}</small>
+        </h1>
+        {p.weather && (
+          <span className="side-weather" role="img" aria-label={`Weather: ${p.weather.temp}°`} title={`${p.weather.temp}°`}>
+            <WeatherArt kind={p.weather.kind} />
+          </span>
+        )}
+      </div>
+      <NewMail p={p} />
+    </div>
+  )
+}
+
+/** The narrow strip at the left edge (computer): the folder switch, one round button per mailbox, and the person's own controls. */
+export function Rail(p: BarProps & { accounts: Account[]; unread: (id: string) => number; current: string | 'all' | null; onAccount: (id: string | 'all') => void }) {
+  return (
+    <aside className="rail" aria-label="Mailboxes and settings">
+      <button type="button" className="rail-btn" onClick={p.onToggleFolders} aria-label={p.foldersOpen ? 'Hide folders' : 'Show folders'} title={p.foldersOpen ? 'Hide folders' : 'Show folders'} aria-pressed={p.foldersOpen}>
+        <Icon name="sidebar" size={18} />
+      </button>
+      {!p.foldersOpen && (
+        <button type="button" className="rail-btn rail-new" onClick={p.onNew} aria-label="New mail" title="New mail">
+          <Icon name="compose" size={17} />
+        </button>
+      )}
+      <hr />
+      <div className="rail-accounts">
+        {p.accounts.length > 1 && (
+          <button type="button" className="rail-acc rail-all" aria-current={p.current === 'all'} aria-label="All inboxes" title="All inboxes" onClick={() => p.onAccount('all')}>
+            <span>
+              <Icon name="layers" size={16} />
+            </span>
+          </button>
+        )}
+        {p.accounts.map((a, i) => {
+          const n = p.unread(a.id)
+          return (
+            <button key={a.id} type="button" className="rail-acc" style={accountStyle(i)} aria-current={p.current === a.id} aria-label={`${a.name}${n > 0 ? `, ${n} unread` : ''}`} title={`${a.name}\n${a.email}`} onClick={() => p.onAccount(a.id)}>
+              <span>{(a.name.trim() || a.email).charAt(0).toUpperCase()}</span>
+              {n > 0 && <i aria-hidden="true" />}
+            </button>
+          )
+        })}
+      </div>
+      <div className="rail-end">
+        <BellMenu p={p} side />
+        <GearMenu p={p} side />
+        <AccountMenu p={p} side />
+      </div>
+    </aside>
   )
 }

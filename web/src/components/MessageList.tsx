@@ -1,16 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Density, Message, Row } from '../types'
 import { formatListTime, groupLabel } from '../util'
 import { useSettings } from '../settings'
 import { SMART } from '../smart'
 import type { SmartKey } from '../smart'
 import { fmtWhen } from '../when'
-import { Icon } from './Icon'
+import { SolidIcon as Icon } from './Icon'
 import { EmptyState, type EmptyKind } from './EmptyState'
 import { SenderAvatar } from './SenderAvatar'
 import { FOLDER_TAG } from '../searchScope'
 
 interface Props {
+  /** Above the list's own heading: the search box (computer) */
+  top?: ReactNode
   chips: string[]
   onRemoveChip: (tok: string) => void
   /** While searching somewhere other than the open folder: where ("Sent", "All folders") */
@@ -75,7 +78,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', searchingMore = false, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
+export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', searchingMore = false, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -413,6 +416,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
 
   return (
     <section className="list" aria-label="Message list" data-multi={picked.length > 1 ? 'true' : undefined}>
+      {top && <div className="list-top look">{top}</div>}
       <header className="list-head">
         <button type="button" className="icon-btn only-mobile" onClick={onBack} aria-label="Back to folders">
           <Icon name="back" />

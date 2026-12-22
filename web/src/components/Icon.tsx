@@ -1,5 +1,7 @@
 import * as Mini from '@heroicons/react/20/solid'
 import * as Micro from '@heroicons/react/16/solid'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Archive, ArrowRight, Ban, Baseline, Bell, BellOff, Boxes, Building2, Calendar, Car, CaseSensitive, Check, ChevronDown, ChevronLeft, CircleAlert, Clock, Cloud, Columns2, Copy, Crop, Download, Ellipsis, ExternalLink, File, Flag, FlipHorizontal2, Folder, Forward, Hash, Highlighter, Hotel, IdCard, Image, Inbox, IndentDecrease, IndentIncrease, Layers, LayoutTemplate, Link, List, ListOrdered, Lock, MailOpen, Maximize2, Menu, MessagesSquare, Minimize2, Minus, Moon, OctagonAlert, Omega, Package, Paintbrush, PanelLeft, Paperclip, PilcrowLeft, PilcrowRight, Pin, Plane, Plus, Printer, Redo2, RemoveFormatting, Reply, ReplyAll, RotateCw, ScanLine, Search, Send, Settings2, ShieldCheck, Ship, Smile, Sparkles, SquarePen, Strikethrough, Subscript, Sun, Superscript, Table, Tag, Trash2, TriangleAlert, Truck, Undo2, User, Users, X, Zap, ZoomIn } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, SVGProps } from 'react'
 
 /**
@@ -118,11 +120,127 @@ const DRAWN = {
   plane: 'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z',
 } as const
 
-export type IconName = keyof typeof HERO | keyof typeof DRAWN
+type SolidName = keyof typeof HERO | keyof typeof DRAWN
+
+/**
+ * The line icons used everywhere outside the message list (Minhaj, 2026-12-22: the Hyperbox look, with the list as it was).
+ * Lucide, 1.5 line. A name that is not here keeps its solid drawing.
+ */
+const LINE: Partial<Record<SolidName | 'sidebar' | 'layers', LucideIcon>> = {
+  compose: SquarePen,
+  trash: Trash2,
+  archive: Archive,
+  reply: Reply,
+  forward: Forward,
+  tag: Tag,
+  flag: Flag,
+  clip: Paperclip,
+  search: Search,
+  inbox: Inbox,
+  send: Send,
+  draft: File,
+  chevron: ChevronDown,
+  back: ChevronLeft,
+  close: X,
+  template: LayoutTemplate,
+  check: Check,
+  users: Users,
+  eye: MailOpen,
+  folder: Folder,
+  download: Download,
+  bell: Bell,
+  layout: Columns2,
+  threads: MessagesSquare,
+  menu: Menu,
+  lock: Lock,
+  listBullet: List,
+  undo: Undo2,
+  redo: Redo2,
+  strike: Strikethrough,
+  table: Table,
+  image: Image,
+  hrule: Minus,
+  emoji: Smile,
+  highlight: Highlighter,
+  importance: CircleAlert,
+  listNumber: ListOrdered,
+  link: Link,
+  alignLeft: AlignLeft,
+  alignRight: AlignRight,
+  sun: Sun,
+  moon: Moon,
+  cloud: Cloud,
+  storm: Zap,
+  sparkle: Sparkles,
+  arrow: ArrowRight,
+  building: Building2,
+  junk: OctagonAlert,
+  block: Ban,
+  safe: ShieldCheck,
+  unsubscribe: BellOff,
+  warn: TriangleAlert,
+  pin: Pin,
+  print: Printer,
+  popout: ExternalLink,
+  user: User,
+  more: Ellipsis,
+  copy: Copy,
+  settings: Settings2,
+  important: CircleAlert,
+  hash: Hash,
+  expand: Maximize2,
+  collapse: Minimize2,
+  clock: Clock,
+  plus: Plus,
+  passport: IdCard,
+  hotel: Hotel,
+  truck: Truck,
+  package: Package,
+  boxes: Boxes,
+  clearance: ShieldCheck,
+  replyAll: ReplyAll,
+  findReplace: Search,
+  calendar: Calendar,
+  screenshot: ScanLine,
+  textColor: Baseline,
+  symbol: Omega,
+  sidebar: PanelLeft,
+  layers: Layers,
+  alignCenter: AlignCenter,
+  justify: AlignJustify,
+  ltr: PilcrowRight,
+  rtl: PilcrowLeft,
+  indent: IndentIncrease,
+  outdent: IndentDecrease,
+  superscript: Superscript,
+  subscript: Subscript,
+  painter: Paintbrush,
+  textCase: CaseSensitive,
+  clearFormat: RemoveFormatting,
+  zoom: ZoomIn,
+  crop: Crop,
+  rotate: RotateCw,
+  flip: FlipHorizontal2,
+  car: Car,
+  ship: Ship,
+  plane: Plane,
+}
+
+export type IconName = SolidName | 'sidebar' | 'layers'
 
 export type Tone = 'red' | 'orange' | 'blue' | 'purple' | 'green' | 'teal' | 'gray'
 
-export function Icon({ name, size = 18, tone, className: extra }: { name: IconName; size?: number; tone?: Tone; className?: string }) {
+type IconProps = { size?: number; tone?: Tone; className?: string }
+
+export function Icon({ name, ...p }: IconProps & { name: IconName }) {
+  const Line = LINE[name]
+  if (!Line) return <SolidIcon name={name as SolidName} {...p} />
+  const cls = [p.tone ? `ic ic-${p.tone}` : '', p.className ?? ''].filter(Boolean).join(' ') || undefined
+  return <Line size={p.size ?? 18} strokeWidth={1.5} absoluteStrokeWidth={false} className={cls} aria-hidden="true" focusable="false" />
+}
+
+/** The solid drawing: the message list only. */
+export function SolidIcon({ name, size = 18, tone, className: extra }: { name: SolidName; size?: number; tone?: Tone; className?: string }) {
   const className = [tone ? `ic ic-${tone}` : '', extra ?? ''].filter(Boolean).join(' ') || undefined
   if (name in HERO) {
     const [mini, micro] = HERO[name as keyof typeof HERO] as [Hero, Hero]
