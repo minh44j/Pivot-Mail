@@ -6,7 +6,7 @@
 */
 :root,
 .look {
-  --font: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Arial, sans-serif;
+  --font: 'Geist Variable', 'Noto Kufi Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Arial, sans-serif;
   --ground: #e9eaee;
   --content: #ffffff;
   --sidebar: #ffffff;
@@ -966,8 +966,19 @@
   :root .msg:only-of-type > :not(.msg-head) { margin-inline: 0; }
   :root .msg:only-of-type > .msg-actions { margin-left: -8px; }
 }
-:root .react-add { border-style: solid; border-color: transparent; color: var(--label-3); }
-:root .react-add:hover { background: var(--fill); color: var(--label); }
+/* React: a smiley beside the arrow at the top right of the mail. */
+.react-add { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--label-2); cursor: pointer; transition: background-color var(--t-hover) ease, color var(--t-hover) ease; }
+.react-add:is(:hover, [aria-expanded='true']) { background: var(--fill); color: var(--label); }
+:root .react-pick { padding: 5px; border-radius: 999px; transform-origin: top right; }
+:root .react-pick button { width: 40px; height: 40px; border-radius: 50%; font-size: 22px; line-height: 1; animation: emoji-in var(--t-move) var(--ease) backwards; }
+.react-pick button:disabled { opacity: 0.35; cursor: default; }
+@keyframes emoji-in { from { opacity: 0; transform: translateY(8px) scale(0.5); } }
+@media (pointer: coarse) {
+  .react-add { width: 40px; height: 40px; margin: -6px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .react-pick button { animation: none; }
+}
 /* Earlier mails quoted under this one: a line across the mail, with what is behind it in the middle. */
 .earlier { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .earlier::before, .earlier::after { content: ''; flex: 1; height: 1px; background: var(--separator); }
@@ -1103,10 +1114,7 @@
   :root .perf-head .head-divider { display: none; }
 }
 :root .side-title h1 { font-weight: var(--fw-text); }
-:root .reactions { margin-left: 10px; }
-@media (min-width: 600px) {
-  :root .msg:only-of-type > .reactions { margin-left: -6px; }
-}
+
 
 /* ---------- motion (MOTION_DESIGN_SYSTEM.md; the parts that need code are in motion.ts) ---------- */
 

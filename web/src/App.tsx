@@ -1841,12 +1841,12 @@ export default function App() {
   const replyHeaders = (m: Message) => ({ inReplyTo: m.rfcId || undefined, references: [m.rfcRefs, m.rfcId].filter(Boolean).join(' ') || undefined })
   const reSubject = (s: string) => (/^re:/i.test(s) ? s : `Re: ${s}`)
 
-  const reactTo = async (m: Message, emoji: string) => {
+  const reactTo = async (m: Message, emoji: string): Promise<boolean> => {
     if (!realMode) {
       setMessages((prev) => [...prev, { ...m, id: `react-${stamp()}`, folder: 'sent', from: { name: 'You', email: m.to[0]?.email ?? '' }, to: [m.from], cc: [], reaction: emoji, rfcId: undefined, rfcInReplyTo: m.rfcId, date: new Date().toISOString(), unread: false, attachments: [], calendar: undefined }])
-      return
+      return true
     }
-    const ok = await sendSmall(m, (acc) => ({
+    return sendSmall(m, (acc) => ({
       from: { name: acc.name, email: acc.email },
       to: [m.from],
       cc: [],
@@ -1858,7 +1858,6 @@ export default function App() {
       reaction: emoji,
       ...replyHeaders(m),
     }))
-    if (ok) showToast(`Reacted ${emoji}`)
   }
 
   const invite = {
@@ -3757,7 +3756,7 @@ export default function App() {
             mine={accounts.map((a) => a.email)}
             translations={translations}
             onTranslation={(m, act) => (act === 'close' ? setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n }) : void translateMsg(m, act))}
-            onReact={(m, e) => void reactTo(m, e)}
+            onReact={reactTo}
             invite={invite}
             onMailTo={(e) => openCompose({ to: e })}
             onSearchFor={(q) => {

@@ -162,3 +162,38 @@ export function installRest(): void {
   for (const e of ['blur', 'focus'] as const) window.addEventListener(e, set)
   document.addEventListener('visibilitychange', set)
 }
+
+/** A reaction: the chosen emoji flies in a small arc from where it was pressed to its place on the mail, and lands with a pop. */
+export function flyTo(emoji: string, from: DOMRect, to: HTMLElement | null | undefined): void {
+  if (!to || reduced()) return
+  const end = (to.firstElementChild ?? to).getBoundingClientRect()
+  const x = end.left + end.width / 2 - (from.left + from.width / 2)
+  const y = end.top + end.height / 2 - (from.top + from.height / 2)
+  const FLY = 460
+  const box = goingBox()
+  const add = (size: number, left: number, top: number) => {
+    const s = document.createElement('span')
+    s.textContent = emoji
+    Object.assign(s.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, width: '40px', height: '40px', margin: '-20px', display: 'grid', placeItems: 'center', fontSize: `${size}px`, zIndex: '95' })
+    box.append(s)
+    return s
+  }
+  add(30, from.left + from.width / 2, from.top + from.height / 2).animate(
+    [
+      { transform: 'scale(0.75)', easing: 'cubic-bezier(0.2, 0.8, 0.4, 1)' },
+      { transform: `translate(${x * 0.45}px, ${Math.min(0, y) - 26}px) scale(1.5) rotate(-10deg)`, offset: 0.5, easing: 'cubic-bezier(0.5, 0, 0.8, 0.5)' },
+      { transform: `translate(${x}px, ${y}px) scale(0.5)` },
+    ],
+    { duration: FLY, fill: 'forwards' },
+  ).onfinish = (e) => ((e.target as Animation).effect as KeyframeEffect).target?.remove()
+  // The chip waits for it, then gives a little under the landing; a few small ones scatter.
+  to.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1.18)', offset: 0.45 }, { opacity: 1, transform: 'none' }], { duration: 300, delay: FLY - 30, fill: 'backwards', easing: 'ease-out' })
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 - Math.PI / 2
+    add(11, end.left + end.width / 2, end.top + end.height / 2).animate(
+      [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: `translate(${Math.cos(a) * 14}px, ${Math.sin(a) * 14}px)`, offset: 0.35 }, { opacity: 0, transform: `translate(${Math.cos(a) * 30}px, ${Math.sin(a) * 30}px) scale(0.6)` }],
+      { duration: 480, delay: FLY - 20, fill: 'both', easing: 'ease-out' },
+    )
+  }
+  setTimeout(() => box.remove(), FLY + 520)
+}

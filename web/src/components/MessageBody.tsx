@@ -1,3 +1,5 @@
+import { ARABIC_FACE } from '../arabicFont'
+import { arabicFirst, arabicFirstCss } from '../arabicFirst'
 import { zoomKey } from '../zoomkeys'
 import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,13 +12,13 @@ import type { Message } from '../types'
 import { countEarlier, sanitizeEmailHtml, splitQuotedHtml, splitQuotedText } from '../mailhtml'
 import { inlineImageUri } from '../gmail/inline'
 
-const CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'"
+const CSP = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src " + (typeof location === 'undefined' ? "'none'" : location.origin)
 
 const FRAME_CSS = `
 html,body{margin:0;padding:0;height:auto!important;min-height:0!important}
 html{overflow-y:hidden}
 #pm-mail{display:flow-root}
-body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;overflow-wrap:anywhere;word-break:break-word}
+body{font:14px/1.55 'Noto Kufi Arabic',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;overflow-wrap:anywhere;word-break:break-word}
 img{max-width:100%;height:auto}
 table{max-width:100%;border-collapse:collapse}
 a{color:#0a58b8}
@@ -77,14 +79,14 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   // Mail is written for a white page. In the dark theme it is shown on a white sheet (with some room around the text) rather than guessed into dark colours.
   const dark = document.documentElement.dataset.theme === 'dark'
   // "Full window height" (100vh) is turned off by the cleaner, in style values only (never inside a picture's data).
-  const safe = html
+  const safe = useMemo(() => arabicFirst(html), [html])
   // The mail's own (cleaned) style sheet comes after the base look so it wins, as in Gmail; the white sheet in dark mode last.
-  const own = css ? `<style>${css}</style>` : ''
+  const own = css ? `<style>${arabicFirstCss(css)}</style>` : ''
   // "Dark background" (the reading pane's sun / moon): the mail's colours are turned over, pictures turned back.
   const sheet = darkMail
     ? '<style>html{background:#fff!important;filter:invert(.9) hue-rotate(180deg)}body{padding:12px 14px!important}img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}</style>'
     : dark ? '<style>html{background:#fff!important}body{padding:12px 14px!important}</style>' : ''
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><base target="_blank"><style>${FRAME_CSS}</style>${own}${sheet}</head><body><div id="pm-mail">${safe}</div></body></html>`
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><base target="_blank"><style>${ARABIC_FACE}${FRAME_CSS}</style>${own}${sheet}</head><body><div id="pm-mail">${safe}</div></body></html>`
 
   /**
    * The frame is as tall as the mail's own content (a wrapper around it), plus the page's padding. Measuring the frame's page

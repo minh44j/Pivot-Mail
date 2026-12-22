@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Message } from '../types'
 import { ANSWER_WORD, parseInvite } from '../ics'
@@ -13,61 +13,87 @@ export interface Reaction {
   mine: boolean
 }
 
-/** Reactions on a mail (Gmail emoji reactions; Minhaj 2026-12-08): the chips, and a button to add one. */
-export function ReactionRow({ list, onReact }: { list: Reaction[]; onReact?: (emoji: string) => void }) {
-  const [pick, setPick] = useState<DOMRect | null>(null)
-  useEffect(() => {
-    if (!pick) return
-    const close = () => setPick(null)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('mousedown', close)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('keydown', key)
-    return () => {
-      window.removeEventListener('mousedown', close)
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('keydown', key)
-    }
-  }, [pick])
+/** The reactions on a mail (Gmail emoji reactions; Minhaj 2026-12-08), under the names at its top. */
+export function ReactionChips({ list }: { list: Reaction[] }) {
   const groups = new Map<string, Reaction[]>()
   for (const r of list) groups.set(r.emoji, [...(groups.get(r.emoji) ?? []), r])
-  if (groups.size === 0 && !onReact) return null
+  if (groups.size === 0) return null
   return (
-    <div className="reactions">
+    <span className="reactions">
       {[...groups].map(([emoji, rs]) => (
-        <span key={emoji} className={`reaction${rs.some((r) => r.mine) ? ' mine' : ''}`} title={rs.map((r) => r.who).join(', ')}>
+        <span key={emoji} data-emoji={emoji} className={`reaction${rs.some((r) => r.mine) ? ' mine' : ''}`} title={rs.map((r) => r.who).join(', ')}>
           <span aria-hidden="true">{emoji}</span> {rs.length}
           <span className="sr-only">{`${emoji} from ${rs.map((r) => r.who).join(', ')}`}</span>
         </span>
       ))}
-      {onReact && (
-        <button
-          type="button"
-          className="react-add"
-          aria-label="React"
-          title="React"
-          aria-haspopup="menu"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect()
-            setPick((p) => (p ? null : r))
-          }}
-        >
-          <Icon name="emoji" size={15} />
-        </button>
-      )}
+    </span>
+  )
+}
+
+/** The smiley at the top right of a mail, and the row of emojis it opens. `from` is where the chosen emoji was, for its flight. */
+export function ReactButton({ mine, onReact }: { mine: string[]; onReact: (emoji: string, from: DOMRect) => void }) {
+  const [pick, setPick] = useState<DOMRect | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!pick) return
+    const close = (e: Event) => !(e.target instanceof Node && button.current?.contains(e.target)) && setPick(null)
+    const key = (e: KeyboardEvent) => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+      if (e.key !== 'Escape' && !step) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!step) {
+        setPick(null)
+        button.current?.focus()
+        return
+      }
+      const all = Array.from(box.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+      all[(all.indexOf(document.activeElement as HTMLButtonElement) + step + all.length) % all.length]?.focus()
+    }
+    box.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    window.addEventListener('mousedown', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [pick])
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="react-add"
+        aria-label="React"
+        title="React"
+        aria-haspopup="menu"
+        aria-expanded={pick !== null}
+        onClick={(e) => {
+          e.stopPropagation() // the line around it folds the mail
+          const r = e.currentTarget.getBoundingClientRect()
+          setPick((p) => (p ? null : r))
+        }}
+      >
+        <Icon name="emoji" size={18} />
+      </button>
       {pick &&
-        onReact &&
         createPortal(
-          <div className="react-pick" role="menu" aria-label="Reactions" style={{ left: Math.max(8, Math.min(pick.left, window.innerWidth - 290)), top: pick.bottom + 6 }} onMouseDown={(e) => e.stopPropagation()}>
-            {REACTIONS.map((x) => (
+          <div ref={box} className="react-pick" role="menu" aria-label="Reactions" style={{ left: Math.max(8, Math.min(pick.right - 294, window.innerWidth - 302)), top: pick.bottom + 6 }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+            {REACTIONS.map((x, i) => (
               <button
                 key={x}
                 type="button"
                 role="menuitem"
-                aria-label={`React ${x}`}
-                onClick={() => {
+                aria-label={mine.includes(x) ? `You reacted ${x}` : `React ${x}`}
+                disabled={mine.includes(x)}
+                style={{ animationDelay: `${i * 18}ms` }}
+                onClick={(e) => {
+                  const from = e.currentTarget.getBoundingClientRect()
                   setPick(null)
-                  onReact(x)
+                  onReact(x, from)
                 }}
               >
                 {x}
@@ -76,7 +102,7 @@ export function ReactionRow({ list, onReact }: { list: Reaction[]; onReact?: (em
           </div>,
           document.body,
         )}
-    </div>
+    </>
   )
 }
 

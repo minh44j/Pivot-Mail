@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment, Message, Person } from '../types'
 import { formatFullDate } from '../util'
-import { glide } from '../motion'
+import { flyTo, glide } from '../motion'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
 import { ContextMenu } from './ContextMenu'
@@ -12,7 +12,7 @@ import { MessageBody } from './MessageBody'
 import { ReaderFind } from './ReaderFind'
 import { SenderCard } from './SenderCard'
 import { MailDetails, RecipientLine } from './MailDetails'
-import { InviteCard, ReactionRow } from './MailExtras'
+import { InviteCard, ReactButton, ReactionChips } from './MailExtras'
 import { TranslationBox } from './ReadTools'
 import type { Reaction } from './MailExtras'
 import type { Answer, Invite } from '../ics'
@@ -57,7 +57,8 @@ interface Props {
   onSearchFor?: (q: string) => void
   /** The person's own mailboxes: shown as "You" */
   mine?: string[]
-  onReact?: (m: Message, emoji: string) => void
+  /** True once it was sent */
+  onReact?: (m: Message, emoji: string) => Promise<boolean>
   translations?: Record<string, { text: string; from: string; to: string } | 'busy'>
   /** 'close' hides the translation; a language code translates again into it */
   onTranslation?: (m: Message, act: string) => void
@@ -71,6 +72,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
   const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
   // Mails whose full list of people (From, To, Cc, Bcc) is open.
+  const [sending, setSending] = useState<{ id: string; emoji: string }[]>([])
   const [details, setDetails] = useState<Set<string>>(new Set())
   // Reset expansion when the conversation changes, derived during render (no effect).
   const [state, setState] = useState<{ key: string; open: Set<string> }>({ key: lastId, open: new Set([lastId]) })
@@ -225,6 +227,18 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     if (!parent) return
     reactionsOf.set(parent.id, [...(reactionsOf.get(parent.id) ?? []), { emoji: r.reaction, who: r.from.name || r.from.email, mine: r.folder === 'sent' }])
   })
+  // Just pressed, not back from Gmail yet: shown at once, and taken off again if it could not be sent.
+  for (const s of sending) {
+    const l = reactionsOf.get(s.id) ?? []
+    if (!l.some((r) => r.mine && r.emoji === s.emoji)) reactionsOf.set(s.id, [...l, { emoji: s.emoji, who: 'You', mine: true }])
+  }
+  const react = async (m: Message, emoji: string, from: DOMRect) => {
+    if (!onReact) return
+    const it = { id: m.id, emoji }
+    glide(() => parts(m.id), () => setSending((l) => [...l, it]))
+    flyTo(emoji, from, scrollBox.current?.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(m.id)}"] .reaction[data-emoji="${emoji}"]`))
+    if (!(await onReact(m, emoji))) glide(() => parts(m.id), () => setSending((l) => l.filter((x) => x !== it)))
+  }
   const subject = messages[messages.length - 1]?.subject ?? ''
   const isDraft = messages[messages.length - 1]?.folder === 'drafts'
   return (
@@ -397,6 +411,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                       &lt;{addr(m.from.email, m.from.name)}&gt;
                     </small>
                     <RecipientLine m={m} mine={mine} open={details.has(m.id)} onToggle={() => toggleDetails(m.id)} {...people} />
+                    <ReactionChips list={reactionsOf.get(m.id) ?? []} />
                   </span>
                 ) : (
                   /* Folded: one slim line, like a list row: who, the start of what they wrote, when. */
@@ -407,6 +422,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   </span>
                 )}
                 {(m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
+                {expanded && !isDraft && m.folder !== 'drafts' && onReact && <ReactButton mine={(reactionsOf.get(m.id) ?? []).filter((r) => r.mine).map((r) => r.emoji)} onReact={(e, from) => void react(m, e, from)} />}
                 <button
                   type="button"
                   className="msg-chev"
@@ -424,7 +440,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               {expanded && (
                 <>
                   {details.has(m.id) && <MailDetails m={m} mine={mine} {...people} onCopyAll={(xs) => copy(xs.map((p) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email)).join('; '))} />}
-                  {messages.length > 1 && !isDraft && (
+                  {shown.length > 1 && !isDraft && (
                     <div className="msg-actions" role="toolbar" aria-label={`Actions for the message from ${m.from.name}`}>
                       <button type="button" data-tone="blue" onClick={() => onReplyTo(false, m)} aria-label={`Reply to ${m.from.name}`}>
                         <Icon name="reply" size={15} /> Reply
@@ -487,7 +503,6 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                       })()}
                     />
                   )}
-                  {!isDraft && m.folder !== 'drafts' && <ReactionRow list={reactionsOf.get(m.id) ?? []} onReact={onReact ? (e) => onReact(m, e) : undefined} />}
                 </>
               )}
             </article>
