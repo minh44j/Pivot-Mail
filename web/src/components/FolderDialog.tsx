@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
@@ -19,6 +20,7 @@ interface Props {
 
 /** Create, rename and delete confirmation for custom folders. */
 export function FolderDialog({ state, accountName, existing, count, onSubmit, onClose }: Props) {
+  usePhoneBack(onClose)
   const [value, setValue] = useState(state.mode === 'rename' ? state.name : '')
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)

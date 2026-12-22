@@ -3,8 +3,9 @@ import { arabicFirst, arabicFirstCss } from '../arabicFirst'
 import { zoomKey } from '../zoomkeys'
 import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { platform } from '../platform'
+import { useWide } from '../wide'
 import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { Icon } from './Icon'
@@ -118,9 +119,81 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
     }
     setH(next)
   }
+  // On a phone a mail made for a computer (a 600 px newsletter) is made as small as the screen, as Gmail and Outlook do, instead of
+  // being cut off. `fit` is how small, `near` how much closer the person has gone with two fingers (or a double tap).
+  const phone = !useWide()
+  const [fit, setFit] = useState(1)
+  const [near, setNear] = useState(1)
+  const nearNow = useRef(1)
+  const holder = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  const fitNow = useRef(1)
+  const refit = () => {
+    const f = ref.current
+    const d = f?.contentDocument
+    const box = holder.current?.clientWidth ?? 0
+    const wrap = d?.getElementById('pm-mail')
+    if (!phone || !f || !d?.body || !wrap || !box) return
+    setRoom(box)
+    const wide = Math.max(wrap.scrollWidth, d.body.scrollWidth)
+    if (wide <= f.clientWidth + 2) return
+    const next = Math.max(0.35, box / wide)
+    if (next < fitNow.current - 0.005) {
+      fitNow.current = next
+      setFit(next)
+    }
+  }
+  useEffect(() => {
+    fitNow.current = 1
+    nearNow.current = 1
+    setFit(1)
+    setNear(1)
+  }, [html])
+  const scale = fit * near
+  const goNear = (k: number, atX: number) => {
+    const next = Math.min(3, Math.max(1, k))
+    const h2 = holder.current
+    if (!h2 || Math.abs(next - nearNow.current) < 0.01) return
+    // What is between the fingers stays between the fingers.
+    const x = (h2.scrollLeft + atX) / nearNow.current
+    nearNow.current = next
+    flushSync(() => setNear(next))
+    h2.scrollLeft = x * next - atX
+  }
+  const pinch = (d: Document) => {
+    let start = 0
+    let from = 1
+    let tap = 0
+    const gap = (e: TouchEvent) => Math.hypot((e.touches[0]?.screenX ?? 0) - (e.touches[1]?.screenX ?? 0), (e.touches[0]?.screenY ?? 0) - (e.touches[1]?.screenY ?? 0))
+    d.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 2) return
+      start = gap(e)
+      from = nearNow.current
+    }, { passive: true })
+    d.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 2 || !start) return
+      if (e.cancelable) e.preventDefault()
+      const left = holder.current?.getBoundingClientRect().left ?? 0
+      goNear(from * (gap(e) / start), ((e.touches[0]?.screenX ?? 0) + (e.touches[1]?.screenX ?? 0)) / 2 - left)
+    }, { passive: false })
+    d.addEventListener('touchend', (e) => {
+      if (start) {
+        if (e.touches.length === 0) start = 0
+        return
+      }
+      const t = e.changedTouches[0]
+      const now = e.timeStamp
+      if (t && now - tap < 300 && !linkUnder(e.target)) goNear(nearNow.current > 1.05 ? 1 : 2, t.screenX - (holder.current?.getBoundingClientRect().left ?? 0))
+      tap = now
+    })
+  }
+  const linkUnder = (t: EventTarget | null) => Boolean((t as Element | null)?.closest?.('a, button'))
   // Measured while the mail settles (as before), and again whenever a picture inside finishes loading, however late.
   useEffect(() => {
-    const t = window.setInterval(measure, 400)
+    const t = window.setInterval(() => {
+      refit()
+      measure()
+    }, 400)
     const stop = window.setTimeout(() => window.clearInterval(t), 4000)
     return () => {
       window.clearInterval(t)
@@ -132,9 +205,11 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   const [hover, setHover] = useState<{ href: string; left: number; bottom: number } | null>(null)
   const [copied, setCopied] = useState<{ x: number; y: number; text: string } | null>(null)
   const onLoad = () => {
+    refit()
     measure()
     const f = ref.current
     const d = f?.contentDocument
+    if (phone && d) pinch(d)
     d?.addEventListener('load', measure, true) // (capture: image load events do not bubble)
     f?.contentWindow?.addEventListener('resize', measure) // a wider or narrower window or reading pane re-wraps the text
     if (!f || !d) return
@@ -215,6 +290,7 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   }
   return (
     <>
+    <div ref={holder} className="html-hold" data-near={near > 1 || undefined} style={phone && scale !== 1 ? { height: Math.ceil(h * scale) } : undefined}>
     <iframe
       ref={ref}
       className="html-frame"
@@ -222,9 +298,10 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="no-referrer"
       srcDoc={doc}
-      style={darkMail ? { height: h, background: '#1a1a1a', borderRadius: 10 } : dark ? { height: h, background: '#fff', borderRadius: 10 } : { height: h }}
+      style={{ height: h, ...(phone && room ? { width: room / fit, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: '0 0' } : {}), ...(darkMail ? { background: '#1a1a1a', borderRadius: 10 } : dark ? { background: '#fff', borderRadius: 10 } : {}) }}
       onLoad={onLoad}
     />
+    </div>
     {menu && createPortal(<ContextMenu x={menu.x} y={menu.y} entries={entries()} onClose={() => setMenu(null)} />, document.body)}
     {hover &&
       createPortal(

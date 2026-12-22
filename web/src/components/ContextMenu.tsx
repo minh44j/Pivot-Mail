@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { Colour } from '../types'
+import { useBack } from '../phone/back'
+import { useDragAway } from '../phone/drag'
 import { useSettings } from '../settings'
+import { useWide } from '../wide'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 
@@ -21,16 +25,20 @@ interface Props {
 export function ContextMenu({ x, y, entries, onClose }: Props) {
   const { colours } = useSettings()
   const ref = useRef<HTMLDivElement>(null)
+  // On a phone the same menu is a sheet from the bottom, over a dark ground.
+  const phone = !useWide()
+  useBack(phone, onClose)
+  useDragAway(ref, 'down', onClose, phone)
 
   // Keep the whole menu on screen whatever its height (measured after it is drawn).
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || phone) return
     el.style.maxHeight = `${window.innerHeight - 16}px`
     el.style.overflowY = 'auto'
     const h = el.offsetHeight // (its real height: the opening animation draws it a little smaller)
     el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - h - 8))}px`
-  }, [y, entries.length])
+  }, [y, entries.length, phone])
 
   // The first item takes the focus once, when the menu opens; not again when the app around it redraws (that moved the
   // arrow-key highlight back to the top every few seconds, the same flaw as the Reference number window, 2026-11-22).
@@ -41,7 +49,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
     const el = ref.current
     if (!el) return
     const onDown = (e: PointerEvent) => {
-      if (!el.contains(e.target as Node)) onClose()
+      if (!phone && !el.contains(e.target as Node)) onClose()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -61,18 +69,19 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
     }
     window.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
-    window.addEventListener('blur', onClose)
-    window.addEventListener('resize', onClose)
+    // (a phone's keyboard going away also changes the size of the window: the sheet stays)
+    if (!phone) window.addEventListener('blur', onClose)
+    if (!phone) window.addEventListener('resize', onClose)
     return () => {
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('blur', onClose)
       window.removeEventListener('resize', onClose)
     }
-  }, [onClose])
+  }, [onClose, phone])
 
-  return (
-    <div ref={ref} className="ctx mctx" role="menu" style={{ left: Math.max(8, Math.min(x, window.innerWidth - 248)), top: Math.max(8, Math.min(y, window.innerHeight - 440)) }}>
+  const menu = (
+    <div ref={ref} className={`ctx mctx${phone ? ' sheet' : ''}`} role="menu" style={phone ? undefined : { left: Math.max(8, Math.min(x, window.innerWidth - 248)), top: Math.max(8, Math.min(y, window.innerHeight - 440)) }}>
       {entries.map((en, i) => {
         if (en.type === 'sep') return <div key={i} className="menu-sep" role="separator" />
         if (en.type === 'head') {
@@ -133,5 +142,13 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
         )
       })}
     </div>
+  )
+  if (!phone) return menu
+  return createPortal(
+    <>
+      <div className="sheet-shade" onClick={onClose} />
+      {menu}
+    </>,
+    document.body,
   )
 }

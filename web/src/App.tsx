@@ -81,6 +81,8 @@ import { composerExit } from './motion'
 import { inTurn, keptDraft, newKey, newest, replaced, saving, setKept, settled } from './draftKeep'
 import { useWide } from './wide'
 import { FolderPane } from './components/FolderPane'
+import { PhoneMail } from './phone/PhoneMail'
+import { accountColour } from './accountColour'
 import type { FolderSel } from './components/FolderPane'
 import { MessageList } from './components/MessageList'
 import { ReadingPane } from './components/ReadingPane'
@@ -431,9 +433,11 @@ export default function App() {
     undoStack.current.push(group)
   }, [])
 
-  const undo = () => {
+  /** `at`: that very change (the Undo button on its notice), not simply the last one. */
+  const undo = (at?: object) => {
     if (realMode) {
-      const entry = realUndo.current.pop()
+      const i = at ? realUndo.current.findIndex((x) => x === at || x.before === at) : realUndo.current.length - 1
+      const entry = i < 0 ? undefined : realUndo.current.splice(i, 1)[0]
       if (!entry) {
         showToast('Nothing to undo')
         return
@@ -443,7 +447,8 @@ export default function App() {
       void entry.inverse().catch(() => showToast('Gmail could not undo that change. Refresh the folder to see the real state.'))
       return
     }
-    const snap = undoStack.current.pop()
+    const j = at ? undoStack.current.findIndex((x) => x === at) : undoStack.current.length - 1
+    const snap = j < 0 ? undefined : undoStack.current.splice(j, 1)[0]
     if (!snap) {
       showToast('Nothing to undo')
       return
@@ -1574,13 +1579,20 @@ export default function App() {
     })
   }, [messages, accountId, sel, inSearchScope, listQuery, liveOn, liveSearch, realMode, realAccounts, now])
   const smartCounts = useMemo(() => Object.fromEntries(SMART.map((d) => [d.id, scope.filter((m) => d.test(m, now)).length])) as Record<SmartKey, number>, [scope, now])
-  const toggleSmart = (k: SmartKey) => setSmart((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
+  /** On a phone the mail opened while a filter is on stays in the list: "Unread" used to drop it the moment it was read, and the reading area went blank. */
+  const [keptId, setKeptId] = useState<string | null>(null)
+  const toggleSmart = (k: SmartKey) => {
+    setKeptId(null)
+    setSmart((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
+  }
 
   const rows = useMemo<Row[]>(() => {
     const parsed = parseQuery(listQuery)
     prepareMemo(rowsMemo.current, parsed)
     const active = new Set(smart)
-    const inScope = scope.filter((m) => (liveOn || matchesMemo(m, parsed, rowsMemo.current)) && smartMatches(m, active, now))
+    const kept = !wide && active.size > 0 && keptId ? messages.find((m) => m.id === keptId) : undefined
+    const keep = (m: Message) => kept !== undefined && m.accountId === kept.accountId && (threaded ? m.threadId === kept.threadId : m.id === kept.id)
+    const inScope = scope.filter((m) => (liveOn || matchesMemo(m, parsed, rowsMemo.current)) && (smartMatches(m, active, now) || keep(m)))
     inScope.sort((a, b) => (!!a.pinned === !!b.pinned ? b.date.localeCompare(a.date) : a.pinned ? -1 : 1))
     if (!threaded) return inScope.map((msg) => ({ msg, count: 1, unread: msg.unread }))
     const byThread = new Map<string, Row>()
@@ -1607,7 +1619,7 @@ export default function App() {
       if (all && all.length > 1) row.kids = [...all].sort((a, b) => b.date.localeCompare(a.date))
     }
     return out
-  }, [scope, listQuery, smart, now, threaded, liveOn, messages])
+  }, [scope, listQuery, smart, now, threaded, liveOn, messages, keptId, wide])
 
   // The row's newest message changes when a reply arrives; the conversation stays selected.
   const selectedRow = useMemo(() => {
@@ -1655,6 +1667,7 @@ export default function App() {
     (id: string) => {
       parkCompose()
       setSelectedId(id)
+      setKeptId(id)
       setSingle(null)
       setPicked([])
       anchorId.current = id
@@ -2586,7 +2599,7 @@ export default function App() {
             realUndo.current.push({ before, inverse: async () => void (await call(['UNREAD'], [])) })
             inboxUnreadStale.current = true
             void pollRef.current()
-            showToast(`${total} message${total === 1 ? '' : 's'} marked as read. ${combo('Z')} to undo.`)
+            showToast(`${total} message${total === 1 ? '' : 's'} marked as read.${wide ? ` ${combo('Z')} to undo.` : ''}`)
           },
           () => {
             restoreLocal(before)
@@ -2596,7 +2609,7 @@ export default function App() {
       return
     }
     patch(ids, { unread: false })
-    showToast(`${ids.length} message${ids.length === 1 ? '' : 's'} marked as read. ${combo('Z')} to undo.`)
+    showToast(`${ids.length} message${ids.length === 1 ? '' : 's'} marked as read.${wide ? ` ${combo('Z')} to undo.` : ''}`)
   }
   const emptyDeleted = () => {
     if (realMode) {
@@ -2879,6 +2892,19 @@ export default function App() {
     }, 900)
   }
 
+  /** Pull to refresh (phone): silent when it worked, one line when it did not. */
+  const refresh = async (): Promise<void> => {
+    if (!online) return showToast('You are offline.')
+    if (!realMode) {
+      await new Promise((r) => window.setTimeout(r, 700))
+      setLastSync(new Date())
+      return
+    }
+    const before = failStreak.current
+    const [folder, poll] = await Promise.allSettled([syncTarget(sel, true), pollAll()])
+    if (folder.status === 'rejected' || folder.value === false || poll.status === 'rejected' || failStreak.current > before) showToast('Sync failed. Check the connection and try again.')
+  }
+
   type BulkOp =
     | { kind: 'delete' }
     | { kind: 'archive' }
@@ -2893,7 +2919,7 @@ export default function App() {
     | { kind: 'ignore' }
 
   /** Rows the keyboard and toolbar act on: the whole selection, or the open conversation. */
-  const selRows = (): string[] => (multi ? pickedRows : selectedId ? [selectedId] : [])
+  const selRows = (): string[] => (multi || (!wide && pickedRows.length > 0) ? pickedRows : selectedId ? [selectedId] : [])
   /** Rows a row-level action (hover bar, right-click, drag) acts on. */
   const rowsFor = (id: string): string[] => (multi && pickedRows.includes(id) ? pickedRows : [id])
 
@@ -2918,6 +2944,17 @@ export default function App() {
     setMessages((prev) => prev.map((m) => byId.get(m.id) ?? m))
   }
 
+  /** Says what was done, with the way back: the keys on a computer, a button on a phone. */
+  const doneToast = (text: string) => {
+    if (wide) return showToast(`${text} · ${MOD}+Z to undo`)
+    const entry = realMode ? realUndo.current.at(-1) : undoStack.current.at(-1)
+    showToast(text, { action: { label: 'Undo', onClick: () => undoRef.current(entry) }, duration: 5000 })
+  }
+  const undoRef = useRef(undo)
+  useEffect(() => {
+    undoRef.current = undo
+  })
+
   /** Changes to real mail: shown at once, sent to Gmail, and put back (with a message) if Gmail refuses. */
   const runReal = async (rowIds: string[], op: BulkOp) => {
     if (!online) return showToast('You are offline, so this cannot be done yet. Try again when you are back online.')
@@ -2929,12 +2966,13 @@ export default function App() {
     const threads = threadsOf(group)
     const leave = (label: string) => {
       if (selectedId && rowIds.includes(selectedId)) {
-        const next = nextRowAfter(rowIds)
-        setSelectedId(next ? next.msg.id : null)
+        const next = wide ? nextRowAfter(rowIds) : undefined
+        // A phone goes back to the list, as its other mail apps do.
+        if (wide) setSelectedId(next ? next.msg.id : null)
         if (!next) setView('list')
       }
       setPicked([])
-      showToast(`${label}${many} · ${MOD}+Z to undo`)
+      doneToast(`${label}${many}`)
     }
     const ids = new Set(mids)
     const patchLocal = (f: (m: Message) => Partial<Message>) => setMessages((prev) => prev.map((m) => (ids.has(m.id) ? { ...m, ...f(m) } : m)))
@@ -2944,7 +2982,7 @@ export default function App() {
     let label = ''
     let remote: () => Promise<unknown>
     let inverse: () => Promise<void>
-    let finish = () => showToast(`${label}${many} · ${MOD}+Z to undo`)
+    let finish = () => doneToast(`${label}${many}`)
 
     switch (op.kind) {
       case 'delete':
@@ -3097,12 +3135,13 @@ export default function App() {
     const many = rowIds.length > 1 ? ` (${rowIds.length} conversations)` : ''
     const leave = (label: string) => {
       if (selectedId && rowIds.includes(selectedId)) {
-        const next = nextRowAfter(rowIds)
-        setSelectedId(next ? next.msg.id : null)
+        const next = wide ? nextRowAfter(rowIds) : undefined
+        // A phone goes back to the list, as its other mail apps do.
+        if (wide) setSelectedId(next ? next.msg.id : null)
         if (!next) setView('list')
       }
       setPicked([])
-      showToast(`${label}${many} · ${MOD}+Z to undo`)
+      doneToast(`${label}${many}`)
     }
     switch (op.kind) {
       case 'delete':
@@ -3239,6 +3278,8 @@ export default function App() {
     const allFlagged = group.every((x) => x.flagged)
     const targets = (['inbox', 'archive', 'deleted'] as const).filter((f) => f !== m.folder)
     const out: MenuEntry[] = []
+    // The phone's own screen already has Reply and Forward; it has no second window.
+    const phoneHas = new Set(['Reply', 'Reply all', 'Forward', 'Open in new window'])
     if (bulkMode) out.push({ type: 'head', label: `${rowIds.length} conversations selected` })
     else
       out.push(
@@ -3283,6 +3324,8 @@ export default function App() {
         danger: f === 'deleted',
       })),
     )
+    if (!wide && !bulkMode && view === 'read') return out.filter((e) => e.type !== 'item' || !phoneHas.has(e.label))
+    if (!wide) return out.filter((e) => e.type !== 'item' || e.label !== 'Open in new window')
     return out
   }
 
@@ -3712,35 +3755,18 @@ export default function App() {
     setView('list')
   }
 
-  return (
-    <SettingsContext.Provider value={settingsValue}>
-    <>
-    <Tooltips />
-    {!noMailbox && (
-        <a className="skip-link" href="#message-list" onClick={(e) => { e.preventDefault(); document.getElementById('message-list')?.focus() }}>
-      Skip to message list
-    </a>
-    )}
-    <div
-      className={`app${sim === 'offline' || !netOnline || sim === 'syncfail' || sim === 'ratelimit' ? ' has-banner' : ''}`}
-      data-density={density}
-      style={{ '--folders-w': panes.folders ? `${panes.folders}px` : undefined, '--list-w': panes.list ? `${panes.list}px` : undefined, '--list-h': panes.height ? `${panes.height}px` : undefined } as CSSProperties}
-    >
-      {wide ? (
-        <Rail
-          {...bar}
-          accounts={accountList}
-          unread={(id) => (realMode ? (inboxUnread[id] ?? 0) : messages.filter((m) => m.accountId === id && m.folder === 'inbox' && m.unread).length)}
-          current={sel.kind === 'all' ? 'all' : sel.accountId}
-          onAccount={(id) => pickFolder(id === 'all' ? { accountId: sel.accountId, kind: 'all', id: 'inbox' } : { accountId: id, kind: 'folder', id: 'inbox' })}
-        />
-      ) : (
-        <Toolbar {...bar} />
-      )}
-      {(!online || sim === 'syncfail' || sim === 'ratelimit') && (
-        <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
-      )}
-      <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined} data-shift={shifting ?? undefined}>
+  /** Delete or archive the open mail. On a phone the list comes back at once, without waiting for Gmail. */
+  const leaveWith = (action: 'delete' | 'archive') => {
+    if (!selectedRow) return
+    if (!wide) setView('list')
+    rowAction(selectedRow.msg.id, action)
+  }
+  const headActions = [
+    ...(scope.some((m) => m.unread) ? [{ label: 'Mark all as read', onClick: markAllRead }] : []),
+    ...(sel.kind === 'folder' && sel.id === 'deleted' && scope.length > 0 ? [{ label: 'Empty folder', onClick: () => setConfirmEmpty(true), danger: true }] : []),
+  ]
+  const selIndex = Math.max(0, accountList.findIndex((a) => a.id === accountId))
+  const folderPane = (
         <FolderPane
           head={wide ? <SideHead {...bar} /> : undefined}
           accounts={accountList}
@@ -3768,7 +3794,124 @@ export default function App() {
           onReorder={reorderFolder}
           onSelect={pickFolder}
           onDropMessage={dropMessages}
+          folded={!wide}
         />
+  )
+  const readingPane = (
+          <ReadingPane
+            messages={thread}
+            empty={scene}
+            placeholder={selCase ? <CasePanel key={selCase.ref} c={selCase} onSave={(ch) => saveCase(selCase.ref, ch)} onNewMail={(subject) => openCompose({ subject })} onToast={showToast} /> : undefined}
+            onReply={() => reply(false)}
+            onReplyAll={() => reply(true)}
+            onForward={() => forward()}
+            onReplyTo={reply}
+            onForwardMsg={forward}
+            onMoreMsg={(m, x, y) => setCtx({ id: m.id, x, y })}
+            onBack={() => setView('list')}
+            onToast={showToast}
+            onForwardWith={(files: Attachment[]) => openCompose({ attachments: files })}
+            onDelete={() => leaveWith('delete')}
+            phone={wide ? undefined : { onArchive: () => leaveWith('archive') }}
+            onFlag={() => selectedRow && rowAction(selectedRow.msg.id, 'flag')}
+            onUnread={() => selectedRow && rowAction(selectedRow.msg.id, 'unread')}
+            banner={readerBanner}
+            onEditDraft={() => selectedRow && openDraft(selectedRow.msg)}
+            onMore={(x, y) => selectedRow && setCtx({ id: selectedRow.msg.id, x, y })}
+            onPrint={() => selectedRow && printThread(selectedRow.msg)}
+            onPopout={() => selectedRow && popOut(selectedRow.msg)}
+            onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
+            onUnsubscribe={(m) => setUnsub(m)}
+            personInfo={personInfo}
+            mine={accounts.map((a) => a.email)}
+            translations={translations}
+            onTranslation={(m, act) => (act === 'close' ? setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n }) : void translateMsg(m, act))}
+            onReact={reactTo}
+            invite={invite}
+            onMailTo={(e) => openCompose({ to: e })}
+            onSearchFor={(q) => {
+              setQuery(q)
+              window.setTimeout(() => searchEl.current?.focus(), 0)
+            }}
+            flagged={Boolean(selectedRow?.msg.flagged)}
+            unread={Boolean(selectedRow?.unread)}
+          />
+  )
+
+  return (
+    <SettingsContext.Provider value={settingsValue}>
+    <>
+    <Tooltips />
+    {!noMailbox && wide && (
+        <a className="skip-link" href="#message-list" onClick={(e) => { e.preventDefault(); document.getElementById('message-list')?.focus() }}>
+      Skip to message list
+    </a>
+    )}
+    <div
+      className={`app${sim === 'offline' || !netOnline || sim === 'syncfail' || sim === 'ratelimit' ? ' has-banner' : ''}`}
+      data-density={density}
+      style={{ '--folders-w': panes.folders ? `${panes.folders}px` : undefined, '--list-w': panes.list ? `${panes.list}px` : undefined, '--list-h': panes.height ? `${panes.height}px` : undefined } as CSSProperties}
+    >
+      {wide ? (
+        <Rail
+          {...bar}
+          accounts={accountList}
+          unread={(id) => (realMode ? (inboxUnread[id] ?? 0) : messages.filter((m) => m.accountId === id && m.folder === 'inbox' && m.unread).length)}
+          current={sel.kind === 'all' ? 'all' : sel.accountId}
+          onAccount={(id) => pickFolder(id === 'all' ? { accountId: sel.accountId, kind: 'all', id: 'inbox' } : { accountId: id, kind: 'folder', id: 'inbox' })}
+        />
+      ) : (
+        noMailbox && <Toolbar {...bar} />
+      )}
+      {(wide || noMailbox) && (!online || sim === 'syncfail' || sim === 'ratelimit') && (
+        <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
+      )}
+      {!wide && !noMailbox ? (
+        <PhoneMail
+          bar={bar}
+          view={view}
+          setView={setView}
+          title={title}
+          mailbox={sel.kind === 'all' ? null : { name: accountList[selIndex]?.name || accountList[selIndex]?.email || '?', colour: accountColour(selIndex) }}
+          subtitle={sel.kind === 'all' ? (accountList.length === 1 ? (accountList[0]?.email ?? '') : `${accountList.length} mailboxes`) : (accountList[selIndex]?.email ?? '')}
+          sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
+          onRefresh={refresh}
+          banner={
+            !online || sim === 'syncfail' || sim === 'ratelimit' ? (
+              <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
+            ) : undefined
+          }
+          rows={rows}
+          accounts={sel.kind === 'all' || (query.trim() !== '' && accountList.length > 1) ? Object.fromEntries(accountList.map((x, i) => [x.id, { name: x.name, colour: accountColour(i) }])) : undefined}
+          showFolder={query.trim() !== '' && searchIn === 'all'}
+          identity={`${sel.kind}/${sel.id}/${sel.accountId}|${query.trim()}|${searchIn}|${smart.join(',')}`}
+          emptyText={emptyText}
+          emptyKind={emptyKind}
+          loading={listLoading}
+          searchingMore={searchingDeep}
+          error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
+          smart={smart}
+          showSmart={showSmart}
+          onSmart={toggleSmart}
+          picked={pickedRows}
+          setPicked={setPicked}
+          onOpen={(id) => {
+            const m = messages.find((x) => x.id === id)
+            if (m?.folder === 'drafts') openDraft(m)
+            else select(id)
+          }}
+          onAction={(ids, a) => runOp(ids, { kind: a === 'flag' ? 'toggleFlag' : a === 'unread' ? 'toggleRead' : a })}
+          onMove={() => setJump('move')}
+          onPickedMore={() => pickedRows[0] && setCtx({ id: pickedRows[0], x: 0, y: 0 })}
+          anyUnread={pickedRows.length > 0 && rows.some((r) => pickedRows.includes(r.msg.id) && r.unread)}
+          headActions={headActions}
+          folders={folderPane}
+          reader={readingPane}
+          unread={totalUnread}
+        />
+      ) : (
+      <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined} data-shift={shifting ?? undefined}>
+        {folderPane}
         {noMailbox && authUser ? (
           <Welcome
             name={authUser.name || authUser.email.split('@')[0] || ''}
@@ -3809,7 +3952,7 @@ export default function App() {
           showSmart={showSmart}
           onToggleSmart={toggleSmart}
           title={query.trim() !== '' ? 'Results' : title}
-          subtitle={sel.kind === 'all' ? `${accountList.length} mailboxes` : (accountList.find((a) => a.id === accountId)?.email ?? '')}
+          subtitle={sel.kind === 'all' ? (accountList.length === 1 ? (accountList[0]?.email ?? '') : `${accountList.length} mailboxes`) : (accountList.find((a) => a.id === accountId)?.email ?? '')}
           accountNames={sel.kind === 'all' ? Object.fromEntries(accountList.map((x) => [x.id, x.name])) : undefined}
           picked={pickedRows}
           onRowClick={rowClick}
@@ -3828,10 +3971,7 @@ export default function App() {
           searchingMore={searchingDeep}
           onOpen={openMessage}
           sample={!realMode}
-          actions={[
-            ...(scope.some((m) => m.unread) ? [{ label: 'Mark all as read', onClick: markAllRead }] : []),
-            ...(sel.kind === 'folder' && sel.id === 'deleted' && scope.length > 0 ? [{ label: 'Empty folder', onClick: () => setConfirmEmpty(true), danger: true }] : []),
-          ]}
+          actions={headActions}
           error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
           sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
           loading={listLoading}
@@ -3858,51 +3998,14 @@ export default function App() {
             onClear={() => setPicked([])}
           />
         )}
-        {showReader && !multi && (
-          <ReadingPane
-            messages={thread}
-            empty={scene}
-            placeholder={selCase ? <CasePanel key={selCase.ref} c={selCase} onSave={(ch) => saveCase(selCase.ref, ch)} onNewMail={(subject) => openCompose({ subject })} onToast={showToast} /> : undefined}
-            onReply={() => reply(false)}
-            onReplyAll={() => reply(true)}
-            onForward={() => forward()}
-            onReplyTo={reply}
-            onForwardMsg={forward}
-            onMoreMsg={(m, x, y) => setCtx({ id: m.id, x, y })}
-            onBack={() => setView('list')}
-            onToast={showToast}
-            onForwardWith={(files: Attachment[]) => openCompose({ attachments: files })}
-            onDelete={() => selectedRow && rowAction(selectedRow.msg.id, 'delete')}
-            onFlag={() => selectedRow && rowAction(selectedRow.msg.id, 'flag')}
-            onUnread={() => selectedRow && rowAction(selectedRow.msg.id, 'unread')}
-            banner={readerBanner}
-            onEditDraft={() => selectedRow && openDraft(selectedRow.msg)}
-            onMore={(x, y) => selectedRow && setCtx({ id: selectedRow.msg.id, x, y })}
-            onPrint={() => selectedRow && printThread(selectedRow.msg)}
-            onPopout={() => selectedRow && popOut(selectedRow.msg)}
-            onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
-            onUnsubscribe={(m) => setUnsub(m)}
-            personInfo={personInfo}
-            mine={accounts.map((a) => a.email)}
-            translations={translations}
-            onTranslation={(m, act) => (act === 'close' ? setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n }) : void translateMsg(m, act))}
-            onReact={reactTo}
-            invite={invite}
-            onMailTo={(e) => openCompose({ to: e })}
-            onSearchFor={(q) => {
-              setQuery(q)
-              window.setTimeout(() => searchEl.current?.focus(), 0)
-            }}
-            flagged={Boolean(selectedRow?.msg.flagged)}
-            unread={Boolean(selectedRow?.unread)}
-          />
-        )}
+        {showReader && !multi && readingPane}
           </>
         )}
         {!noMailbox && foldersOpen && <PaneSplitter kind="folders" label="Resize the folder list" value={panes.folders ?? null} onChange={(v) => setPane1('folders', v)} />}
         {!noMailbox && pane === 'right' && <PaneSplitter kind="list" label="Resize the message list" value={panes.list ?? null} onChange={(v) => setPane1('list', v)} />}
         {!noMailbox && pane === 'bottom' && <PaneSplitter kind="height" label="Resize the message list height" value={panes.height ?? null} onChange={(v) => setPane1('height', v)} />}
       </main>
+      )}
       {compose && (
         <Composer
           key={composeKey}
@@ -4045,7 +4148,7 @@ export default function App() {
           folders={foldersView}
           cases={cases}
           caseNames={caseNames}
-          accountId={accountId}
+          accountId={(jump === 'move' && messages.find((m) => m.id === selRows()[0])?.accountId) || accountId}
           onClose={() => setJump(null)}
           onPick={(s) => {
             if (jump === 'move') {

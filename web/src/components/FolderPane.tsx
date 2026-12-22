@@ -51,16 +51,18 @@ interface Props {
   onReorder: (accountId: string, name: string, before: string | null) => void
   onSelect: (s: FolderSel) => void
   onDropMessage: (messageIds: string[], target: FolderSel) => void
+  /** Phone: only the mailbox being read is unfolded at the start */
+  folded?: boolean
 }
 
 /** All mailboxes stay visible and expandable, Outlook-style: compact rows, counts on the right. */
 // The per-mailbox Cases section was removed (Minhaj 2026-11-22): cases open from Ref No. and the folder jump (G).
-export function FolderPane({ head, accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onReorder, onSelect, onDropMessage }: Props) {
+export function FolderPane({ head, accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onReorder, onSelect, onDropMessage, folded }: Props) {
   const [accMenu, setAccMenu] = useState<{ x: number; y: number; id: string } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; accountId: string; name: string } | null>(null)
   const [drag, setDrag] = useState<{ accountId: string; name: string } | null>(null)
   const [slot, setSlot] = useState<string | null>(null)
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => (folded && accounts.length > 1 ? Object.fromEntries(accounts.map((a) => [a.id, selection.kind === 'all' || a.id !== selection.accountId])) : {}))
   const [over, setOver] = useState<string | null>(null)
   /** The folder that has just been given mail: it pulses once (the mail itself slides out of the list). */
   const [got, setGot] = useState<string | null>(null)

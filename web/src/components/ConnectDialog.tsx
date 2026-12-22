@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useState } from 'react'
 import { COMPANIES } from '../data/companies'
 import type { CompanyId } from '../data/companies'
@@ -15,6 +16,7 @@ interface Props {
 
 /** Real "Add account": the person chooses which company and what kind of mailbox, then Google asks for permission. */
 export function ConnectDialog({ isAdmin, initial, onClose }: Props) {
+  usePhoneBack(onClose)
   const [company, setCompany] = useState<CompanyId | null>(initial?.company ?? null)
   const [kind, setKind] = useState<'personal' | 'shared'>(initial?.kind ?? 'personal')
   const co = COMPANIES.find((c) => c.id === company)

@@ -2,7 +2,7 @@ import type { Attachment, Message } from '../types'
 import { decodeWords, extractBodies, folderOf, header, isUserLabel, parseAddresses } from './mime'
 import type { GMessage, GPart } from './mime'
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', zwnj: '', zwj: '', shy: '', ensp: ' ', emsp: ' ', thinsp: ' ', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·', copy: '©', reg: '®', trade: '™', euro: '€', lrm: '', rlm: '' }
 
 /** Gmail snippets arrive HTML-escaped. */
 export function unescapeSnippet(s: string): string {

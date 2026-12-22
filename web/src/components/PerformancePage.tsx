@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useMemo, useState } from 'react'
 import { STAFF, aggregate, buildDays, csvCell, fmtClock, fmtDuration } from '../data/performance'
 import type { Aggregate, DayStat, StaffMember } from '../data/performance'
@@ -177,6 +178,7 @@ interface Row {
 }
 
 export function PerformancePage({ role, onBack, onToast, data, status = 'ready' }: Props) {
+  usePhoneBack(onBack)
   const staffList = data?.staff ?? STAFF
   const [range, setRange] = useState<Range>(7)
   const [sortKey, setSortKey] = useState<SortKey>('sent')

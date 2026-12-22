@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment, Message, Person } from '../types'
-import { formatFullDate } from '../util'
+import { formatFullDate, formatShortDate } from '../util'
 import { flyTo, glide } from '../motion'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
@@ -63,11 +63,13 @@ interface Props {
   translations?: Record<string, Translation>
   /** 'close' hides the translation; a language code translates again into it */
   onTranslation?: (m: Message, act: string) => void
+  /** On a phone: actions along the top, the subject with the mail, Reply along the bottom */
+  phone?: { onArchive: () => void }
   /** Meeting invitations: read the invitation, send the answer, save it as a calendar file */
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, empty, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [] }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, empty, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], phone }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
@@ -109,7 +111,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   const [card, setCard] = useState<{ name: string; email: string; anchor: DOMRect } | null>(null)
   const cardTimer = useRef(0)
   const hoverOn = (p: { name: string; email: string }) => (e: React.MouseEvent) => {
-    if (!personInfo || !p.email) return
+    if (!personInfo || !p.email || phone) return // (a finger does not rest on things: a tap would open it)
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     window.clearTimeout(cardTimer.current)
     cardTimer.current = window.setTimeout(() => setCard({ ...p, anchor: r }), 380)
@@ -245,6 +247,30 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   return (
     // Keyed by the conversation: opening a different mail fades the pane in (reader-in); a new reply in the same conversation does not.
     <section key={messages[0]?.threadId ?? lastId} className="reader reader-in" aria-label="Reading pane">
+      {phone ? (
+        <header className="ph-top ph-readtop">
+          <button type="button" className="ph-ic" onClick={onBack} aria-label="Back to list">
+            <Icon name="back" size={24} />
+          </button>
+          <span className="grow" />
+          {!isDraft && (
+            <button type="button" className="ph-ic" onClick={phone.onArchive} aria-label="Archive">
+              <Icon name="archive" size={20} />
+            </button>
+          )}
+          <button type="button" className="ph-ic" onClick={onDelete} aria-label="Delete">
+            <Icon name="trash" size={20} />
+          </button>
+          <button type="button" className={`ph-ic${flagged ? ' on-flag' : ''}`} onClick={onFlag} aria-label={flagged ? 'Remove flag' : 'Flag'} aria-pressed={flagged}>
+            <Icon name="flag" size={20} />
+          </button>
+          {!isDraft && (
+            <button type="button" className="ph-ic" aria-label="More actions" aria-haspopup="menu" onClick={() => onMore(0, 0)}>
+              <Icon name="more" size={24} />
+            </button>
+          )}
+        </header>
+      ) : (
       <header className="reader-head">
         <button type="button" className="icon-btn only-mobile" onClick={onBack} aria-label="Back to list">
           <Icon name="back" />
@@ -325,6 +351,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           </span>
         </div>
       </header>
+      )}
       {banner && (
         <div className="reader-banner" role="status">
           <span className="grow">{banner.text}</span>
@@ -360,7 +387,12 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       {finding && <ReaderFind root={scrollBox} watch={`${lastId}|${[...open].join(',')}|${darkMail}`} onClose={() => setFinding(false)} />}
       <div className="reader-body">
       <div className="reader-scroll" tabIndex={-1} ref={scrollBox}>
-      <div className="reader-zoom" style={{ zoom: zoom / 100 }}>
+      <div className="reader-zoom" style={{ zoom: phone ? undefined : zoom / 100 }}>
+        {phone && (
+          <h2 className="ph-subject" dir="auto">
+            {subject || '(no subject)'}
+          </h2>
+        )}
         {shown.length > 1 && (
           <div className="reader-all">
             <span>{shown.length} messages</span>
@@ -386,11 +418,12 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   // Picking or copying an address or words from the header must not fold the mail.
                   if ((e.target as HTMLElement).closest('.addr')) return
                   if (!document.getSelection()?.isCollapsed) return
+                  if (phone && shown.length === 1) return
                   toggle(m.id)
                 }}
               >
                 <span className="sc-hover" onMouseEnter={hoverOn(m.from)} onMouseLeave={hoverOff}>
-                  <SenderAvatar email={m.from.email} name={m.from.name} size={expanded ? 44 : 32} />
+                  <SenderAvatar email={m.from.email} name={m.from.name} size={expanded ? (phone ? 40 : 44) : 32} />
                 </span>
                 {expanded ? (
                   <span className="grow msg-who">
@@ -406,7 +439,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                           <Icon name="unsubscribe" size={13} /> Unsubscribe
                         </button>
                       )}
-                      <small className="msg-date">{formatFullDate(m.date)}</small>
+                      <small className="msg-date">{phone ? formatShortDate(m.date) : formatFullDate(m.date)}</small>
                     </span>
                     <small className="msg-mail">
                       &lt;{addr(m.from.email, m.from.name)}&gt;
@@ -419,11 +452,26 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   <span className="grow msg-who msg-folded">
                     <strong>{m.from.name}</strong>
                     <span className="msg-snip">{m.body.replace(/\s+/g, ' ').slice(0, 140)}</span>
-                    <small className="msg-date">{formatFullDate(m.date)}</small>
+                    <small className="msg-date">{phone ? formatShortDate(m.date) : formatFullDate(m.date)}</small>
                   </span>
                 )}
-                {(m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
+                {!(phone && expanded) && (m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
                 {expanded && !isDraft && m.folder !== 'drafts' && onReact && <ReactButton mine={(reactionsOf.get(m.id) ?? []).filter((r) => r.mine).map((r) => r.emoji)} onReact={(e, from) => void react(m, e, from)} />}
+                {phone && expanded && shown.length > 1 && !isDraft && (
+                  <button
+                    type="button"
+                    className="msg-chev"
+                    aria-label={`More actions for the message from ${m.from.name}`}
+                    aria-haspopup="menu"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onMoreMsg(m, 0, 0)
+                    }}
+                  >
+                    <Icon name="more" size={18} />
+                  </button>
+                )}
+                {!(phone && shown.length === 1) && (
                 <button
                   type="button"
                   className="msg-chev"
@@ -437,11 +485,12 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                 >
                   <Icon name="chevron" size={14} />
                 </button>
+                )}
               </div>
               {expanded && (
                 <>
                   {details.has(m.id) && <MailDetails m={m} mine={mine} {...people} onCopyAll={(xs) => copy(xs.map((p) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email)).join('; '))} />}
-                  {shown.length > 1 && !isDraft && (
+                  {shown.length > 1 && !isDraft && !phone && (
                     <div className="msg-actions" role="toolbar" aria-label={`Actions for the message from ${m.from.name}`}>
                       <button type="button" data-tone="blue" onClick={() => onReplyTo(false, m)} aria-label={`Reply to ${m.from.name}`}>
                         <Icon name="reply" size={15} /> Reply
@@ -513,6 +562,27 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       </div>
       </div>
       </div>
+      {phone && (
+        <nav className="ph-reply" aria-label="Answer">
+          {isDraft ? (
+            <button type="button" onClick={onEditDraft}>
+              <Icon name="draft" size={18} /> Continue editing
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={onReply}>
+                <Icon name="reply" size={18} /> Reply
+              </button>
+              <button type="button" onClick={onReplyAll}>
+                <Icon name="replyAll" size={18} /> Reply all
+              </button>
+              <button type="button" onClick={onForward}>
+                <Icon name="forward" size={18} /> Forward
+              </button>
+            </>
+          )}
+        </nav>
+      )}
       {addrMenu &&
         createPortal(
           <ContextMenu

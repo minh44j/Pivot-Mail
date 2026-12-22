@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { guessLang } from '../lang'
@@ -155,6 +156,7 @@ const SIZES = [16, 19, 22, 26, 30, 36]
  * sentence being read marked. Esc closes.
  */
 export function ImmersiveReader({ title, from, text, onClose }: { title: string; from: string; text: string; onClose: () => void }) {
+  usePhoneBack(onClose)
   const [size, setSize] = useState(() => Number(localStorage.getItem('pm.immersive.size')) || 22)
   const [page, setPage] = useState<'light' | 'sepia' | 'dark'>(() => (localStorage.getItem('pm.immersive.page') as 'light' | 'sepia' | 'dark') || 'sepia')
   const [rate, setRate] = useState(1)

@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment } from '../types'
@@ -23,6 +24,7 @@ interface Props {
 
 /** Full-size preview of an attachment. Left and right arrows move between the message's attachments. */
 export function AttachmentPreview({ files, index, onIndex, onClose, onDownload, onCopy }: Props) {
+  usePhoneBack(onClose)
   const a = files[index]
   const kind = a ? previewKind(a) : 'none'
   // Real attachments are fetched from Gmail first; `ready` re-renders once the bytes are here.

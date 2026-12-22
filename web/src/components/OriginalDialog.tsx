@@ -1,8 +1,10 @@
+import { usePhoneBack } from '../phone/back'
 import type { Message } from '../types'
 import { Icon } from './Icon'
 
 /** "Show original": the message as plain headers plus its source. Headers are simulated in the preview. */
 export function OriginalDialog({ msg, onClose }: { msg: Message; onClose: () => void }) {
+  usePhoneBack(onClose)
   const addr = (p: { name: string; email: string }) => `${p.name} <${p.email}>`
   const head = [
     `Message-ID: <${msg.id}@preview.pivot.example>   (simulated)`,

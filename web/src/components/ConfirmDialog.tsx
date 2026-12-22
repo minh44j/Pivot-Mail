@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { Icon } from './Icon'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 
 /** Small confirmation for actions that cannot be undone. The destructive button takes focus only when it is the safe default to press. */
 export function ConfirmDialog({ title, children, confirm, danger, onConfirm, onClose }: Props) {
+  usePhoneBack(onClose)
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div

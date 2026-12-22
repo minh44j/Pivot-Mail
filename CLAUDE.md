@@ -24,6 +24,13 @@ and the Pivot OS side (its app route AND its pivot-mail route; Pivot OS has a pa
 with one round button per mailbox. The MESSAGE LIST is sealed off: `index.css` gives `.list` its own copy of the earlier colours
 and font, and it uses `SolidIcon`. Never restyle the list as part of a look change. He said it again the same day, after a design brief that asked for list changes: "dont change the inbox mail section" - do not propose it again. Sizes, spaces, heights and timings come from `web/src/tokens.css` (rules in `DESIGN_SYSTEM.md`); the desktop sign-in and offline windows use the same look. Motion: `web/src/motion.ts` and `MOTION_DESIGN_SYSTEM.md`; the pictures in the empty reading area (`EmptyScene.tsx`) are twice the first size, his wish. No Hyperbox code or logo is used (GPL).
 
+## The phone app (Minhaj, 2026-12-22: "completely usable like a normal app … just like Outlook on mobile")
+
+Under 900px wide Pivot Mail draws its own phone screens, all in `web/src/phone/` (`PhoneMail.tsx` the frame, `PhoneList.tsx` the list and
+swipes, `back.ts` the Back button, `phone.css`). The computer's screens and list are never drawn there and must not change with it.
+Swipe right = delete, left = flag (each person can change it under You). Menus come up from the bottom; every window closes with Back
+(`usePhoneBack`). After any change run `audit/tools/phone.cjs` (real finger movements) as well as the computer checks.
+
 ## Reference Generator on/off switch
 
 **Currently HIDDEN** (Minhaj, 2026-11-25: "please hide the ref gen button"). History: hidden 2026-11-23 while Pivot OS

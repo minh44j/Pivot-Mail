@@ -12,6 +12,7 @@ import { combo } from '../shortcuts'
 import { FileIcon } from './FileIcon'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
+import { useWide } from '../wide'
 
 interface Props {
   attachments: Attachment[]
@@ -53,6 +54,7 @@ const safeName = (s: string): string =>
 export function AttachmentBar({ attachments, zipName, onToast, onForwardWith }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<Menu | null>(null)
+  const phone = !useWide()
   const [preview, setPreview] = useState<number | null>(null)
   const [marquee, setMarquee] = useState<{
     x1: number
@@ -192,6 +194,7 @@ export function AttachmentBar({ attachments, zipName, onToast, onForwardWith }: 
   const clickChip = (e: React.MouseEvent, i: number, a: Attachment) => {
     e.stopPropagation()
     setMenu(null)
+    if (phone) return setPreview(i) // (a tap opens the file; picking several is for the mouse)
     const next = new Set(selected)
     if (e.shiftKey && anchor.current >= 0) {
       const [lo, hi] = [Math.min(anchor.current, i), Math.max(anchor.current, i)]

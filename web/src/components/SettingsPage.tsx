@@ -10,6 +10,8 @@ import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeF
 import type { ComposeFont } from '../composeFont'
 import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
 import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
+import { useBack } from '../phone/back'
+import { useWide } from '../wide'
 import { Icon } from './Icon'
 
 import { RealUsers } from './RealUsers'
@@ -296,6 +298,8 @@ export function SettingsPage(p: Props) {
     setLeaving(true)
     window.setTimeout(p.onBack, 180)
   }
+  const phone = !useWide()
+  useBack(phone, close)
   useEffect(() => {
     dialog.current?.focus()
   }, [])
@@ -370,7 +374,7 @@ export function SettingsPage(p: Props) {
               <Row title="Smart categories" hint="Show one-click filters above the message list: Unread, Important, Follow up, Attachments, Today.">
                 <Switch checked={p.showSmart} onChange={p.onShowSmart} label="Show smart categories" />
               </Row>
-              <Row title="Reading pane">
+              {!phone && <Row title="Reading pane">
                 <Segmented
                   label="Reading pane"
                   value={p.pane}
@@ -381,8 +385,8 @@ export function SettingsPage(p: Props) {
                     { id: 'off', label: 'Hidden' },
                   ]}
                 />
-              </Row>
-              <Row title="List density">
+              </Row>}
+              {!phone && <Row title="List density">
                 <Segmented
                   label="List density"
                   value={p.density}
@@ -392,7 +396,7 @@ export function SettingsPage(p: Props) {
                     { id: 'compact', label: 'Compact' },
                   ]}
                 />
-              </Row>
+              </Row>}
               <Row title="Company logos" hint="Show the sender's company logo next to each mail. Only the company's web name (flynas.com) is looked up, through Pivot's server; never the address or the mail.">
                 <Switch checked={p.logos} onChange={p.onLogos} label="Company logos" />
               </Row>

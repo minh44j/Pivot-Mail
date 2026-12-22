@@ -1,3 +1,5 @@
+import { usePhoneBack } from '../phone/back'
+import { useWide } from '../wide'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Account, FolderId } from '../types'
 import { Icon } from './Icon'
@@ -37,6 +39,7 @@ interface Item {
 
 /** "Go to folder" (Ctrl+Y) and "Move to folder" (Ctrl+Shift+V): type to filter, arrows, Enter. */
 export function FolderJump({ mode, accounts, folders, cases, caseNames, accountId, onPick, onClose }: Props) {
+  usePhoneBack(onClose)
   const [text, setText] = useState('')
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
@@ -67,7 +70,9 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
     return hits.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i)
   }, [all, text])
 
-  useEffect(() => input.current?.focus(), [])
+  const phone = !useWide()
+  // (on a phone the keyboard would cover half of the folders)
+  useEffect(() => void (!phone && input.current?.focus()), [phone])
 
   const choose = (i: Item | undefined) => {
     if (!i) return
@@ -91,7 +96,7 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
       >
         <input
           ref={input}
-          autoFocus
+          autoFocus={!phone}
           className="jump-input"
           value={text}
           placeholder={mode === 'go' ? 'Go to folder…' : 'Move to folder…'}

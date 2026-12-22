@@ -36,6 +36,15 @@ export function formatListTime(iso: string, now: Date = new Date()): string {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
 }
 
+/** On a phone the line is short: "Today 08:56 PM", "Tue 15 Dec 08:56 PM", and the year only when it is another one. */
+export function formatShortDate(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === now.toDateString()) return `Today ${time}`
+  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() && { weekday: undefined, year: 'numeric' }) })
+  return `${day.replace(',', '')} ${time}`
+}
+
 export function formatFullDate(iso: string): string {
   return new Date(iso).toLocaleString([], {
     weekday: 'short',

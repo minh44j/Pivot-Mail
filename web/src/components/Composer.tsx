@@ -29,6 +29,8 @@ import { ContextMenu } from './ContextMenu'
 import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
 import { fixMojibake, fixMojibakeHtml } from '../mojibake'
+import { useBack } from '../phone/back'
+import { useWide } from '../wide'
 import { Icon } from './Icon'
 import { resizeComposer } from '../motion'
 import { WhenDialog } from './WhenDialog'
@@ -703,6 +705,9 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     onSend(mail, sendAt ? { sendAt } : undefined)
   }
 
+  const phone = !useWide()
+  const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'templates' | 'signature'>(null)
+  useBack(phone, () => close())
   const measure = () => setRect(readerBox())
   /** Folded to its title at the foot of the window, to read other mail while writing. */
   const [small, setSmall] = useState(false)
@@ -868,6 +873,28 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         } else if (e.key === 'Escape') close()
       }}
     >
+      {phone && (
+        <header className="ph-top ph-writetop">
+          <button type="button" className="ph-ic" onClick={close} aria-label="Close and keep draft">
+            <Icon name="close" size={24} />
+          </button>
+          <span className="ph-title">
+            <strong>{init.reply || /^(re|fwd?):/i.test(d.subject) ? (/^fwd?:/i.test(d.subject) ? 'Forward' : 'Reply') : 'New mail'}</strong>
+            <small className={saved === 'failed' || saved === 'nopics' ? 'save-warn' : undefined}>
+              {saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : (accounts.find((a) => a.id === d.accountId)?.email ?? '')}
+            </small>
+          </span>
+          <button type="button" className="ph-ic" aria-label="Attach files" onClick={() => fileInput.current?.click()}>
+            <Icon name="clip" size={20} />
+          </button>
+          <button type="button" className="ph-ic" aria-label="More options" aria-haspopup="menu" onClick={() => setPhoneMenu('main')}>
+            <Icon name="more" size={24} />
+          </button>
+          <button type="button" className="ph-send" aria-label="Send" disabled={!canSend} onClick={() => send()}>
+            <Icon name="send" size={20} />
+          </button>
+        </header>
+      )}
       <div className="composer-head">
         {small ? (
           <button type="button" className="mini-title grow ellipsis" onClick={() => resizeComposer(() => setSmall(false))} title="Open the message again">
@@ -1339,6 +1366,32 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             setLater(false)
             if (iso) send(iso)
           }}
+        />
+      )}
+      {phoneMenu && (
+        <ContextMenu
+          key={phoneMenu}
+          x={0}
+          y={0}
+          onClose={() => setPhoneMenu((v) => (v === phoneMenu ? null : v))}
+          entries={
+            phoneMenu === 'templates'
+              ? [{ type: 'head', label: 'Templates' }, ...templates.map((tpl): MenuEntry => ({ type: 'item', label: `${tpl.category} – ${tpl.name}`, icon: 'template', onSelect: () => insertTemplate(tpl) }))]
+              : phoneMenu === 'signature'
+                ? [{ type: 'head', label: 'Signature' }, { type: 'item', label: 'No signature', icon: sigNow === '' ? 'check' : undefined, onSelect: () => applySignature('') }, ...mySigs.map((g): MenuEntry => ({ type: 'item', label: g.name || 'Untitled', icon: sigNow === g.id ? 'check' : undefined, onSelect: () => applySignature(g.id) }))]
+                : [
+                    ...(noSchedule ? [] : [{ type: 'item', label: 'Send later…', icon: 'clock', onSelect: () => (canSend ? setLater(true) : onToast('Add at least one recipient')) } as MenuEntry]),
+                    ...(mailsToAttach && mailAsFile ? [{ type: 'item', label: 'Attach an email…', icon: 'inbox', onSelect: () => setPickMail('') } as MenuEntry] : []),
+                    ...(templates.length > 0 ? [{ type: 'item', label: 'Use a template…', icon: 'template', onSelect: () => window.setTimeout(() => setPhoneMenu('templates'), 0) } as MenuEntry] : []),
+                    ...(mySigs.length > 0 ? [{ type: 'item', label: 'Signature…', icon: 'signature', onSelect: () => window.setTimeout(() => setPhoneMenu('signature'), 0) } as MenuEntry] : []),
+                    { type: 'sep' },
+                    { type: 'item', label: 'High importance', icon: d.importance === 'high' ? 'check' : 'importance', onSelect: () => setD((p) => ({ ...p, importance: p.importance === 'high' ? undefined : 'high' })) },
+                    { type: 'item', label: 'Request a read receipt', icon: d.readReceipt ? 'check' : 'eye', onSelect: () => setD((p) => ({ ...p, readReceipt: !p.readReceipt })) },
+                    { type: 'item', label: 'More options…', icon: 'settings', onSelect: () => window.setTimeout(() => setOptMenu({ x: 0, y: 0 }), 0) },
+                    { type: 'sep' },
+                    { type: 'item', label: 'Discard draft', icon: 'trash', danger: true, onSelect: discard },
+                  ]
+          }
         />
       )}
       {optMenu &&

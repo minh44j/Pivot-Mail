@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useState } from 'react'
 import { Icon } from './Icon'
 import { addDays, at, fmtWhen, whenPresets } from '../when'
@@ -18,6 +19,7 @@ const TITLES: Record<WhenMode, string> = { snooze: 'Snooze until', followup: 'Fo
 
 /** One picker for snooze, follow-up due date and scheduled send. Times use this device's time zone. */
 export function WhenDialog({ mode, onPick, onClose }: Props) {
+  usePhoneBack(onClose)
   const [now] = useState(() => new Date())
   const [custom, setCustom] = useState(() => toLocalInput(at(addDays(now, 1), 8)))
   const [error, setError] = useState('')

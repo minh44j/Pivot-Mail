@@ -1,3 +1,4 @@
+import { usePhoneBack } from '../phone/back'
 import { useEffect, useRef, useState } from 'react'
 import { COMPANIES } from '../data/companies'
 import type { CompanyId } from '../data/companies'
@@ -22,6 +23,7 @@ interface Props {
 
 /** Add account (preview: a mock sign-in) and Remove account confirmation. */
 export function AccountDialog({ state, existing, onAdd, onRemove, onClose }: Props) {
+  usePhoneBack(onClose)
   const [company, setCompany] = useState<CompanyId | null>(null)
   const [email, setEmail] = useState('')
   const [shared, setShared] = useState(false)
