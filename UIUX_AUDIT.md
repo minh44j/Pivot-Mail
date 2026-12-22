@@ -67,4 +67,4 @@ Every screen was measured as drawn (`audit/tools/styles.cjs`, 59 screens, messag
 | P2 | Attachments, sign-in buttons | Jumped under the mouse | Fixed |
 | P3 | Style sheet | 147 rules for screens that no longer exist | Removed |
 | P3 | Small tablet, 1024 px, everything open | The reading pane is narrow (272 px) | Left: hide the folders or drag the divider; rarer buttons move to the menu |
-| - | Message list | The brief asks for changes; the standing rule says to keep it | **Left for a decision**: picture in `audit/list-idea.jpg` |
+| - | Message list | The brief asks for changes; the standing rule says to keep it | **Kept as it is**, his decision (Minhaj, 22 December 2026: "dont change the inbox mail section") |
