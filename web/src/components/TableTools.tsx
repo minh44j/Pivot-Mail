@@ -81,6 +81,7 @@ export function TableTools({ editor, onChange }: { editor: React.RefObject<HTMLD
     const el = editor.current
     if (!el) return
     const s = selectionOf(el)
+    if (!s && !selRef.current) return // plain text: nothing to redraw for every key
     if (s) {
       selRef.current = s
       setActive(true)

@@ -237,12 +237,12 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
   // Remember where the caret was in the mail, so a menu or a list (which takes the focus) acts on that place.
   const readState = useRef<() => void>(() => {})
   useEffect(() => {
-    const onSel = () => {
+    const read = () => {
       const el = editor.current
       const sel = document.getSelection()
       if (!el || !sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return
       saved.current = sel.getRangeAt(0).cloneRange()
-      setState({
+      const now = {
         bold: document.queryCommandState('bold'),
         italic: document.queryCommandState('italic'),
         underline: document.queryCommandState('underline'),
@@ -254,11 +254,25 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
         align: document.queryCommandState('justifyCenter') ? 'center' : document.queryCommandState('justifyRight') ? 'right' : document.queryCommandState('justifyFull') ? 'justify' : 'left',
         rtl: directionAtCaret(el) === 'rtl',
         inTable: cellAtCaret(el) !== null,
-      })
+      }
+      setState((s) => ((Object.keys(now) as (keyof typeof now)[]).every((k) => s[k] === now[k]) ? s : now))
     }
-    readState.current = onSel
+    // Every key moves the cursor: where it is is remembered at once, the buttons follow a moment later, never holding up the letter.
+    let wait = 0
+    const onSel = () => {
+      const el = editor.current
+      const sel = document.getSelection()
+      if (!el || !sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return
+      saved.current = sel.getRangeAt(0).cloneRange()
+      window.clearTimeout(wait)
+      wait = window.setTimeout(read, 80)
+    }
+    readState.current = read
     document.addEventListener('selectionchange', onSel)
-    return () => document.removeEventListener('selectionchange', onSel)
+    return () => {
+      window.clearTimeout(wait)
+      document.removeEventListener('selectionchange', onSel)
+    }
   }, [editor])
 
   useEffect(() => {

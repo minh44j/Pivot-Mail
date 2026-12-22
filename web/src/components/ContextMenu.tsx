@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 
 export type MenuEntry =
-  | { type: 'item'; label: string; icon?: IconName; tone?: Tone; onSelect: () => void; disabled?: boolean; danger?: boolean }
+  | { type: 'item'; label: string; icon?: IconName; tone?: Tone; onSelect: () => void; disabled?: boolean; danger?: boolean; /** The key that does the same */ hint?: string }
   | { type: 'sep' }
   | { type: 'head'; label: string }
   | { type: 'swatches'; current?: Colour; onPick: (c: Colour | undefined) => void }
@@ -28,7 +28,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
     if (!el) return
     el.style.maxHeight = `${window.innerHeight - 16}px`
     el.style.overflowY = 'auto'
-    const h = el.getBoundingClientRect().height
+    const h = el.offsetHeight // (its real height: the opening animation draws it a little smaller)
     el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - h - 8))}px`
   }, [y, entries.length])
 
@@ -47,6 +47,10 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
       if (e.key === 'Escape') {
         e.preventDefault()
         onClose()
+      } else if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        const items = el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+        items[e.key === 'Home' ? 0 : items.length - 1]?.focus()
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         const items = Array.from(el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
@@ -73,7 +77,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
         if (en.type === 'sep') return <div key={i} className="menu-sep" role="separator" />
         if (en.type === 'head') {
           return (
-            <div key={i} className="menu-head">
+            <div key={i} className="menu-head" role="presentation">
               {en.label}
             </div>
           )
@@ -85,9 +89,10 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
                 <button
                   key={c.id}
                   type="button"
+                  role="menuitemradio"
                   className={`swatch c-${c.id}${en.current === c.id ? ' on' : ''}`}
                   aria-label={c.label}
-                  aria-pressed={en.current === c.id}
+                  aria-checked={en.current === c.id}
                   onClick={() => {
                     en.onPick(c.id)
                     onClose()
@@ -96,6 +101,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
               ))}
               <button
                 type="button"
+                role="menuitem"
                 className="swatch none"
                 aria-label="Clear category"
                 onClick={() => {
@@ -121,7 +127,8 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
             }}
           >
             <span className="ph">{en.icon && <Icon name={en.icon} size={15} tone={en.tone} />}</span>
-            {en.label}
+            <span className="grow">{en.label}</span>
+            {en.hint && <kbd aria-hidden="true">{en.hint}</kbd>}
           </button>
         )
       })}

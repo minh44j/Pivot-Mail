@@ -4,6 +4,7 @@ import type { Attachment, Message, Person } from '../types'
 import { formatFullDate } from '../util'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
+import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
 import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
@@ -66,21 +67,6 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
   // Mails whose full list of people (From, To, Cc, Bcc) is open.
   const [details, setDetails] = useState<Set<string>>(new Set())
-  useEffect(() => {
-    if (!addrMenu) return
-    const close = () => setAddrMenu(null)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('mousedown', close)
-    window.addEventListener('blur', close)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('keydown', key)
-    return () => {
-      window.removeEventListener('mousedown', close)
-      window.removeEventListener('blur', close)
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('keydown', key)
-    }
-  }, [addrMenu])
   // Reset expansion when the conversation changes, derived during render (no effect).
   const [state, setState] = useState<{ key: string; open: Set<string> }>({ key: lastId, open: new Set([lastId]) })
   if (state.key !== lastId) setState({ key: lastId, open: new Set([lastId]) })
@@ -184,15 +170,17 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       else next.add(id)
       return next
     })
-  const personMenu = (e: React.MouseEvent<HTMLElement>, p: Person) => {
+  const personMenu = (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, p: Person) => {
     if (e.type === 'click' && !document.getSelection()?.isCollapsed) return // the address was being selected, not pressed
     e.preventDefault()
     e.stopPropagation()
     const r = e.currentTarget.getBoundingClientRect()
-    setAddrMenu({ x: Math.max(8, Math.min(r.left, window.innerWidth - 240)), y: r.bottom + 210 > window.innerHeight ? Math.max(8, r.top - 200) : r.bottom + 4, email: p.email, name: p.name ?? '' })
+    window.clearTimeout(cardTimer.current)
+    setCard(null)
+    setAddrMenu({ x: r.left, y: r.bottom + 4, email: p.email, name: p.name ?? '' })
   }
+  const people = { onPerson: personMenu, onHover: (p: Person) => hoverOn({ name: p.name ?? '', email: p.email }), onHoverEnd: hoverOff }
   const copy = (text: string) => {
-    setAddrMenu(null)
     void platform.copyText(text).then((ok) => onToast(ok ? 'Copied.' : "Couldn't copy."))
   }
 
@@ -255,12 +243,12 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
             <Icon name={darkMail ? 'sun' : 'moon'} size={18} />
           </button>
           {onPopout && (
-            <button type="button" className="ra-icon" onClick={onPopout} aria-label="Open in a new window">
+            <button type="button" className="ra-icon ra-wide" onClick={onPopout} aria-label="Open in a new window">
               <Icon name="popout" size={18} />
             </button>
           )}
           {onPrint && (
-            <button type="button" className="ra-icon" onClick={onPrint} aria-label="Print">
+            <button type="button" className="ra-icon ra-wide" onClick={onPrint} aria-label="Print">
               <Icon name="print" size={18} />
             </button>
           )}
@@ -345,17 +333,9 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           const expanded = open.has(m.id)
           return (
             <article key={m.id} className={`msg${expanded ? ' open' : ''}`}>
+              {/* The whole line folds the mail with the mouse; for the keyboard and screen readers the arrow at its end is the button. */}
               <div
-                role="button"
-                tabIndex={0}
                 className="msg-head"
-                aria-expanded={expanded}
-                onKeyDown={(e) => {
-                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault()
-                    toggle(m.id)
-                  }
-                }}
                 onClick={(e) => {
                   // Picking or copying an address or words from the header must not fold the mail.
                   if ((e.target as HTMLElement).closest('.addr')) return
@@ -385,7 +365,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                     <small className="msg-mail">
                       &lt;{addr(m.from.email, m.from.name)}&gt;
                     </small>
-                    <RecipientLine m={m} mine={mine} open={details.has(m.id)} onToggle={() => toggleDetails(m.id)} />
+                    <RecipientLine m={m} mine={mine} open={details.has(m.id)} onToggle={() => toggleDetails(m.id)} {...people} />
                   </span>
                 ) : (
                   /* Folded: one slim line, like a list row: who, the start of what they wrote, when. */
@@ -396,13 +376,23 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   </span>
                 )}
                 {(m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
-                <span className="msg-chev" aria-hidden="true">
+                <button
+                  type="button"
+                  className="msg-chev"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? 'Fold' : 'Open'} the mail from ${m.from.name || m.from.email}`}
+                  title={expanded ? 'Fold this mail' : 'Open this mail'}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggle(m.id)
+                  }}
+                >
                   <Icon name="chevron" size={14} />
-                </span>
+                </button>
               </div>
               {expanded && (
                 <>
-                  {details.has(m.id) && <MailDetails m={m} mine={mine} onPerson={personMenu} onCopyAll={(xs) => copy(xs.map((p) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email)).join('; '))} />}
+                  {details.has(m.id) && <MailDetails m={m} mine={mine} {...people} onCopyAll={(xs) => copy(xs.map((p) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email)).join('; '))} />}
                   {messages.length > 1 && !isDraft && (
                     <div className="msg-actions" role="toolbar" aria-label={`Actions for the message from ${m.from.name}`}>
                       <button type="button" data-tone="blue" onClick={() => onReplyTo(false, m)} aria-label={`Reply to ${m.from.name}`}>
@@ -477,26 +467,18 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       </div>
       {addrMenu &&
         createPortal(
-          <div className="ctx addr-menu" role="menu" style={{ left: addrMenu.x, top: addrMenu.y, zIndex: 90 }} onMouseDown={(e) => e.stopPropagation()}>
-            {onMailTo && (
-              <button type="button" role="menuitem" onClick={() => { setAddrMenu(null); onMailTo(addrMenu.email) }}>
-                New mail to this person
-              </button>
-            )}
-            {onSearchFor && (
-              <button type="button" role="menuitem" onClick={() => { setAddrMenu(null); onSearchFor(`from:${addrMenu.email}`) }}>
-                Find mail from this person
-              </button>
-            )}
-            <button type="button" role="menuitem" onClick={() => copy(addrMenu.email)}>
-              Copy address
-            </button>
-            {addrMenu.name && addrMenu.name !== addrMenu.email && (
-              <button type="button" role="menuitem" onClick={() => copy(`${addrMenu.name} <${addrMenu.email}>`)}>
-                Copy name and address
-              </button>
-            )}
-          </div>,
+          <ContextMenu
+            x={addrMenu.x}
+            y={addrMenu.y}
+            onClose={() => setAddrMenu(null)}
+            entries={[
+              { type: 'head', label: addrMenu.email },
+              ...(onMailTo ? [{ type: 'item' as const, label: 'New mail to this person', icon: 'compose' as const, onSelect: () => onMailTo(addrMenu.email) }] : []),
+              ...(onSearchFor ? [{ type: 'item' as const, label: 'Find mail from this person', icon: 'search' as const, onSelect: () => onSearchFor(`from:${addrMenu.email}`) }] : []),
+              { type: 'item', label: 'Copy address', icon: 'copy', onSelect: () => copy(addrMenu.email) },
+              ...(addrMenu.name && addrMenu.name !== addrMenu.email ? [{ type: 'item' as const, label: 'Copy name and address', icon: 'copy' as const, onSelect: () => copy(`${addrMenu.name} <${addrMenu.email}>`) }] : []),
+            ]}
+          />,
           document.body,
         )}
     </section>

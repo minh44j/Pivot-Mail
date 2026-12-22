@@ -1,6 +1,7 @@
 import * as Mini from '@heroicons/react/20/solid'
 import * as Micro from '@heroicons/react/16/solid'
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Archive, ArrowRight, Ban, Baseline, Bell, BellOff, Boxes, Building2, Calendar, Car, CaseSensitive, Check, ChevronDown, ChevronLeft, CircleAlert, Clock, Cloud, Columns2, Copy, Crop, Download, Ellipsis, ExternalLink, File, Flag, FlipHorizontal2, Folder, Forward, Hash, Highlighter, Hotel, IdCard, Image, Inbox, IndentDecrease, IndentIncrease, Layers, LayoutTemplate, Link, List, ListOrdered, Lock, MailOpen, Maximize2, Menu, MessagesSquare, Minimize2, Minus, Moon, OctagonAlert, Omega, Package, Paintbrush, PanelLeft, Paperclip, PilcrowLeft, PilcrowRight, Pin, Plane, Plus, Printer, Redo2, RemoveFormatting, Reply, ReplyAll, RotateCw, ScanLine, Search, Send, Settings2, ShieldCheck, Ship, Smile, Sparkles, SquarePen, Strikethrough, Subscript, Sun, Superscript, Table, Tag, Trash2, TriangleAlert, Truck, Undo2, User, Users, X, Zap, ZoomIn } from 'lucide-react'
+import { Accessibility, BookOpen, Signature, Volume2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, SVGProps } from 'react'
 
@@ -126,7 +127,7 @@ type SolidName = keyof typeof HERO | keyof typeof DRAWN
  * The line icons used everywhere outside the message list (Minhaj, 2026-12-22: the Hyperbox look, with the list as it was).
  * Lucide, 1.5 line. A name that is not here keeps its solid drawing.
  */
-const LINE: Partial<Record<SolidName | 'sidebar' | 'layers', LucideIcon>> = {
+const LINE: Partial<Record<IconName, LucideIcon>> = {
   compose: SquarePen,
   trash: Trash2,
   archive: Archive,
@@ -205,6 +206,10 @@ const LINE: Partial<Record<SolidName | 'sidebar' | 'layers', LucideIcon>> = {
   textColor: Baseline,
   symbol: Omega,
   sidebar: PanelLeft,
+  signature: Signature,
+  book: BookOpen,
+  speaker: Volume2,
+  access: Accessibility,
   layers: Layers,
   alignCenter: AlignCenter,
   justify: AlignJustify,
@@ -226,7 +231,7 @@ const LINE: Partial<Record<SolidName | 'sidebar' | 'layers', LucideIcon>> = {
   plane: Plane,
 }
 
-export type IconName = SolidName | 'sidebar' | 'layers'
+export type IconName = SolidName | 'sidebar' | 'layers' | 'signature' | 'book' | 'speaker' | 'access'
 
 export type Tone = 'red' | 'orange' | 'blue' | 'purple' | 'green' | 'teal' | 'gray'
 

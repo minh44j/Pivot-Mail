@@ -75,7 +75,7 @@ export interface BarProps {
 
 const greeting = (d = new Date()): string => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening')
 
-function Menu(props: { label: string; className?: string; trigger: (open: boolean) => ReactNode; onOpen?: () => void; align?: 'left' | 'right' | 'side'; children: (close: () => void) => ReactNode }) {
+function Menu(props: { label: string; className?: string; trigger: (open: boolean) => ReactNode; onOpen?: () => void; align?: 'left' | 'right' | 'side'; /** Only words inside: a small panel, not a menu */ plain?: boolean; children: (close: () => void) => ReactNode }) {
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
@@ -135,7 +135,7 @@ function Menu(props: { label: string; className?: string; trigger: (open: boolea
         {props.trigger(open)}
       </button>
       {pos && (
-        <div ref={pop} className={`popover${props.align === 'side' ? ' from-side' : ''}${leaving ? ' leaving' : ''}`} role="menu" style={pos}>
+        <div ref={pop} className={`popover${props.align === 'side' ? ' from-side' : ''}${leaving ? ' leaving' : ''}`} role={props.plain ? 'dialog' : 'menu'} aria-label={props.label} style={pos}>
           {props.children(shut)}
         </div>
       )}
@@ -206,6 +206,7 @@ function BellMenu({ p, side }: Part) {
             label={p.unseen > 0 ? `Notifications, ${p.unseen} new` : 'Notifications'}
             className="tp-icon tp-bell"
             align={side ? 'side' : 'right'}
+            plain={p.history.length === 0}
             onOpen={p.onSeen}
             trigger={() => (
               <>

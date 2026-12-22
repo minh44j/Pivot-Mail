@@ -26,7 +26,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
   {
     group: 'Search and go to',
     items: [
-      { keys: ['Ctrl+F', 'Ctrl+E', 'F3', '/'], desc: 'Search mail' },
+      { keys: ['Ctrl+K', 'Ctrl+F', 'F3', '/'], desc: 'Search mail' },
       { keys: ['Esc'], desc: 'Clear search, then return to the list' },
       { keys: ['F4'], desc: 'Find in the open mail (Ctrl+F too, while reading it)' },
       { keys: ['↓', '↑', 'Enter'], desc: 'In the search box: pick a suggestion (↓ goes to the results when there are none)' },
@@ -44,7 +44,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['↑', 'K'], desc: 'Previous message' },
       { keys: ['Home', 'End'], desc: 'First or last message' },
       { keys: ['Page Up', 'Page Down'], desc: 'Up or down 10 messages' },
-      { keys: ['Enter'], desc: 'Move to the reading pane (arrow keys then scroll it)' },
+      { keys: ['Enter'], desc: 'Move to the reading pane (arrow keys then scroll it); with no reading pane, open the mail' },
       { keys: ['Ctrl+Click', 'Shift+Click'], desc: 'Select several conversations (or use the checkboxes)' },
       { keys: ['Shift+↓', 'Shift+↑'], desc: 'Extend the selection' },
       { keys: ['Ctrl+A'], desc: 'Select all conversations in the list' },
@@ -70,9 +70,9 @@ export const SHORTCUTS: ShortcutGroup[] = [
     group: 'Respond and create',
     items: [
       { keys: ['N', 'Ctrl+N', 'Ctrl+Shift+M'], desc: 'New message' },
-      { keys: ['Ctrl+R'], desc: 'Reply' },
-      { keys: ['Ctrl+Shift+R'], desc: 'Reply all' },
-      { keys: ['Ctrl+J'], desc: 'Forward (Ctrl+F is search here)' },
+      { keys: ['R', 'Ctrl+R'], desc: 'Reply' },
+      { keys: ['A', 'Ctrl+Shift+R'], desc: 'Reply all' },
+      { keys: ['F', 'Ctrl+J'], desc: 'Forward' },
       { keys: ['Ctrl+P'], desc: 'Print, or Save as PDF' },
       { keys: ['Double-click'], desc: 'Open the message in its own window (drafts open for editing)' },
     ],
@@ -87,6 +87,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['Ctrl+K'], desc: 'Insert link' },
       { keys: ['Ctrl+Shift+L'], desc: 'Bulleted list' },
       { keys: ['Ctrl+Z', 'Ctrl+Y'], desc: 'Undo, redo while typing' },
+      { keys: ['←', 'Delete', 'Enter'], desc: 'In To, Cc and Bcc: pick a person, take them off, correct them' },
     ],
   },
 ]

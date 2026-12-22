@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PointerEvent as RPointerEvent } from 'react'
 import type { Attachment } from '../types'
@@ -10,6 +10,7 @@ import { makeZip } from '../zip'
 import { AttachmentPreview } from './AttachmentPreview'
 import { combo } from '../shortcuts'
 import { FileIcon } from './FileIcon'
+import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
 
 interface Props {
@@ -69,20 +70,6 @@ export function AttachmentBar({ attachments, zipName, onToast, onForwardWith }: 
     setMenu(null)
     setPreview(null)
   }
-
-  useEffect(() => {
-    if (!menu) return
-    const close = () => setMenu(null)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
-    }
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [menu])
 
   const chosen = (): Attachment[] => attachments.filter((a) => selected.has(a.id))
 
@@ -398,61 +385,17 @@ export function AttachmentBar({ attachments, zipName, onToast, onForwardWith }: 
       </div>
       {menu &&
         createPortal(
-          <div
-            className="ctx att-ctx"
-            role="menu"
-            style={{
-              left: Math.min(menu.x, window.innerWidth - 220),
-              top: Math.min(menu.y, window.innerHeight - 240),
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const i = attachments.findIndex((a) => a.id === files[0]?.id)
-                if (i >= 0) setPreview(i)
-                setMenu(null)
-              }}
-            >
-              Preview
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                download(files)
-                setMenu(null)
-              }}
-            >
-              Download{files.length > 1 ? ` ${files.length} files` : ''}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                void copyFiles(files)
-                setMenu(null)
-              }}
-            >
-              {canCopyFiles ? `Copy${files.length > 1 ? ` ${files.length} files` : ''}` : `Copy${files.length > 1 ? ' file names' : ''}`}
-              <kbd>{combo('C')}</kbd>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onForwardWith(files)
-                setMenu(null)
-              }}
-            >
-              Attach to new mail
-            </button>
-            <button type="button" role="menuitem" disabled>
-              Save to Drive (Phase 2)
-            </button>
-          </div>,
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            onClose={() => setMenu(null)}
+            entries={[
+              { type: 'item', label: 'Preview', icon: 'eye', onSelect: () => { const i = attachments.findIndex((a) => a.id === files[0]?.id); if (i >= 0) setPreview(i) } },
+              { type: 'item', label: `Download${files.length > 1 ? ` ${files.length} files` : ''}`, icon: 'download', onSelect: () => download(files) },
+              { type: 'item', label: canCopyFiles ? `Copy${files.length > 1 ? ` ${files.length} files` : ''}` : `Copy${files.length > 1 ? ' file names' : ''}`, icon: 'copy', hint: combo('C'), onSelect: () => void copyFiles(files) },
+              { type: 'item', label: 'Attach to new mail', icon: 'compose', onSelect: () => onForwardWith(files) },
+            ]}
+          />,
           document.body,
         )}
       {preview !== null && (

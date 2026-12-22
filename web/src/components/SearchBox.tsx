@@ -90,7 +90,7 @@ export function SearchBox(p: Props) {
         value={p.query}
         role="combobox"
         aria-expanded={shown}
-        aria-controls="search-suggest"
+        aria-controls={open ? 'search-suggest' : undefined}
         aria-autocomplete="list"
         onFocus={() => {
           setOpen(true)
@@ -121,6 +121,10 @@ export function SearchBox(p: Props) {
           } else if (e.key === 'ArrowUp' && shown) {
             e.preventDefault()
             setActive((a) => (a <= 0 ? items.length - 1 : a - 1))
+          } else if (e.key === 'Delete' && shown && items[active]?.removeSaved) {
+            e.preventDefault()
+            p.onRemoveSaved(items[active].removeSaved as string)
+            setActive(-1)
           } else if (e.key === 'Enter') {
             e.preventDefault()
             const it = shown ? items[active] : undefined
@@ -139,30 +143,55 @@ export function SearchBox(p: Props) {
         placeholder="Search mail, people, subjects, reference numbers (e.g. PS2600721)…"
         aria-label="Search mail. Try from:, to:, subject:, has:attachment, is:unread"
       />
-      <kbd className="tb-kbd" aria-hidden="true">{MOD === "Ctrl" ? "Ctrl K" : `${MOD}K`}</kbd>
+      {p.query ? (
+        <button
+          type="button"
+          className="tb-clear"
+          aria-label="Clear search"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            p.onQuery('')
+            e.currentTarget.closest('.tb-search')?.querySelector('input')?.focus()
+          }}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      ) : (
+        <kbd className="tb-kbd" aria-hidden="true">{MOD === "Ctrl" ? "Ctrl K" : `${MOD}K`}</kbd>
+      )}
       {open && (
-        <div className="suggest" id="search-suggest" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+        <div className="suggest" onMouseDown={(e) => e.preventDefault()}>
+          <div id="search-suggest" role="listbox" aria-label="Suggestions">
           {items.map((it, i) => {
-            const head = it.group !== lastGroup ? <div className="suggest-head">{it.group}</div> : null
+            const head = it.group !== lastGroup ? <div className="suggest-head" role="presentation">{it.group}</div> : null
             lastGroup = it.group
             return (
-              <div key={it.key}>
+              <div key={it.key} role="presentation">
                 {head}
-                <div className={`suggest-item${i === active ? ' on' : ''}`} role="option" aria-selected={i === active}>
-                  <button type="button" className="suggest-main" onClick={() => choose(it)}>
+                <div className={`suggest-item${i === active ? ' on' : ''}`} role="option" aria-selected={i === active} onClick={() => choose(it)}>
+                  <span className="suggest-main">
                     <Icon name={it.icon} size={14} />
                     <span className="suggest-label">{it.label}</span>
                     {it.hint && <small>{it.hint}</small>}
-                  </button>
+                  </span>
                   {it.removeSaved && (
-                    <button type="button" className="suggest-x" aria-label={`Remove saved search ${it.label}`} onClick={() => p.onRemoveSaved(it.removeSaved as string)}>
+                    /* Mouse only; with the keyboard, Delete on the picked search does the same. */
+                    <span
+                      className="suggest-x"
+                      title="Remove this saved search (Delete)"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        p.onRemoveSaved(it.removeSaved as string)
+                      }}
+                    >
                       <Icon name="close" size={12} />
-                    </button>
+                    </span>
                   )}
                 </div>
               </div>
             )
           })}
+          </div>
           <div className="suggest-foot">
             <div className="seg" role="group" aria-label="Search in">
               {[...(p.hereLabel ? [{ id: 'here' as const, label: p.hereLabel }] : []), ...SEARCH_SCOPES].map((o) => (

@@ -585,13 +585,307 @@
   background: var(--fill-2);
 }
 
+/* ---------- the highlighted line of a menu or a list: soft, readable in both themes ---------- */
+:root :is(.ctx button:hover:not(:disabled), .ctx .ctx-item:focus-visible, .ctx button:focus-visible, .mention-menu button.on, .recip-pop li.on, .jump-list li.on) {
+  background: var(--fill-2);
+  color: var(--label);
+  outline: none;
+}
+:root :is(.recip-pop li.on small, .jump-list li.on small) {
+  color: var(--label-2);
+}
+:root :is(.recip-pop li.on .avatar, .mention-avatar) {
+  background: var(--surface);
+  color: var(--label);
+}
+:root .jump-list li.on .ic {
+  color: inherit;
+}
+:root .ctx .ctx-item.danger:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ic-red) 14%, transparent);
+  color: var(--ink-red);
+}
+:root :is(.opt.on, .folder.drop, .drag-card, .skip-link) {
+  color: var(--on-fill);
+}
+:root .ctx button kbd {
+  min-width: 0;
+  margin-left: 14px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--label-2);
+  font: inherit;
+  font-size: 11.5px;
+  opacity: 1;
+}
+.mctx .menu-head {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- the name of an icon button ---------- */
+.ui-tip {
+  position: fixed;
+  z-index: 120;
+  max-width: 280px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #19191c;
+  color: #fff;
+  font: 500 12px/1.35 var(--font);
+  white-space: pre-line;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  animation: tip-in 110ms ease-out;
+}
+:root[data-theme='dark'] .ui-tip {
+  background: #ededf0;
+  color: #0b0b0d;
+}
+@keyframes tip-in {
+  from { opacity: 0; }
+}
+
+/* ---------- people: names and addresses can be selected, pressed and rested on ---------- */
+.msg-rcpt-more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.msg-rcpt-more svg {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.msg-rcpt-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.msg-rcpt-text {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rcpt-name {
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rcpt-name:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+:is(.rcpt-name, .md-person):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+:root button.msg-chev {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.rchip.at {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* Many people: the box grows to about four lines, then scrolls inside, so the message stays on screen. */
+.composer .rwrap {
+  max-height: 128px;
+  overflow-y: auto;
+}
+
+/* ---------- reading: one row of actions at every width ---------- */
+.reader-head {
+  container-type: inline-size;
+}
+:root .reader-actions {
+  flex-wrap: nowrap;
+}
+@container (max-width: 600px) {
+  :root .reader-actions .ra-reply .ra-label {
+    display: none;
+  }
+}
+@container (max-width: 440px) {
+  .reader-actions .ra-zoom {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  /* In the menu behind the dots. */
+  .ra-wide {
+    display: none !important;
+  }
+}
+@container (max-width: 460px) {
+  .msg-line {
+    align-items: flex-start;
+  }
+  .msg-line .tag-outside {
+    margin: 2px 0;
+  }
+}
+.reader-find {
+  border-radius: 8px;
+}
+.reader-find .input {
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--label);
+}
+.reader-find .input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+/* ---------- writing: one row of actions at every width; the words go first, the icons keep their names in the tooltip ---------- */
+.composer-bar {
+  container-type: inline-size;
+}
+:root .composer-bar {
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+.composer-bar .imp-pick {
+  position: relative;
+  min-width: 30px;
+  justify-content: center;
+}
+:root .composer-bar .imp-pick:not(.high, .low) select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  opacity: 0;
+}
+@container (max-width: 640px) {
+  .composer-bar .cbar-word,
+  .composer-bar .cbar-div,
+  :root .composer-bar :is(.tpl-pick, .sig-pick) > svg:last-child {
+    display: none;
+  }
+  :root .composer-bar :is(.tpl-pick, .sig-pick, .imp-pick) {
+    position: relative;
+    min-width: 34px;
+    justify-content: center;
+  }
+  :root .composer-bar :is(.tpl-pick, .sig-pick, .imp-pick) select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    opacity: 0;
+  }
+  :root .composer-bar :is(button:not(.primary, .attach-more), .ctb-ghost:not(.attach-more)) {
+    min-width: 34px;
+    justify-content: center;
+  }
+}
+:root .composer-bar .attach-more {
+  min-width: 24px;
+}
+@media (min-width: 900px) {
+  :root .composer.mini {
+    inset: auto 24px 0 auto;
+    width: 320px;
+    height: auto;
+    border-radius: 8px 8px 0 0;
+  }
+  .composer.mini > :not(.composer-head),
+  .composer.mini .composer-head > :is(.cz-zoom, .muted) {
+    display: none;
+  }
+}
+.mini-title {
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---------- search ---------- */
+.tb-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--label-2);
+  cursor: pointer;
+}
+.tb-clear:hover {
+  background: var(--fill-2);
+  color: var(--label);
+}
+.tb-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.suggest-item {
+  cursor: pointer;
+}
+
 /* ---------- windows, settings ---------- */
 :root .settings-nav button.on {
   background: var(--selection);
   color: var(--label);
 }
 
+.col-row small {
+  flex: 0 0 110px;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  /* A setting whose control is wide goes under its words instead of squeezing them. */
+  .srow:has(> :is(select, .sound-set, .sender-list, .input, .title-edit)) {
+    flex-wrap: wrap;
+  }
+  .srow > :is(select, .sound-set, .sender-list, .input, .title-edit) {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+/* Groups follow each other down two columns: no holes beside a short group. */
+@media (min-width: 760px) {
+  :root .sc-body {
+    display: block;
+    columns: 2;
+    column-gap: 24px;
+  }
+  .sc-group {
+    margin-bottom: 20px;
+  }
+  .sc-row {
+    break-inside: avoid;
+  }
+  .sc-foot {
+    column-span: all;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ui-tip { animation: none; }
   .workspace[data-moving] { transition: none; }
   .rail-acc > span, .rail-btn { transition: none; }
 }

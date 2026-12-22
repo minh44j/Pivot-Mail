@@ -463,7 +463,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
         </div>
       )}
       {searchingMore && <div className="deep-bar" aria-hidden="true" />}
-      <div className="scroller" id="message-list" ref={scroller} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} role="list" aria-label="Messages" tabIndex={0}>
+      <div className="scroller" id="message-list" ref={scroller} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} role={rows.length > 0 ? 'list' : 'region'} aria-label="Messages" tabIndex={0}>
         {error ? (
           <div className="empty list-error" role="alert">
             <strong>Couldn't load this folder</strong>

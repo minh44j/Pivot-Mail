@@ -51,7 +51,7 @@ interface Props {
   /** Move this mail to a window of its own */
   onPopOut?: (d: ComposeInit) => void
   onSend: (d: ComposeInit, opts?: { sendAt?: string }) => void
-  /** draft: what was typed (kept in Drafts); discarded: delete the open draft */
+  /** draft: what was typed (kept in Drafts); discarded: delete the open draft (draft is then what was thrown away, for Undo) */
   onClose: (draft?: ComposeInit, discarded?: boolean) => void
   /** Another message opened over this one (Reply, a draft): what was typed here, to keep as a draft */
   onDisplaced?: (draft: ComposeInit) => void
@@ -76,7 +76,9 @@ function readerBox(): Box | null {
   const el = reader ?? document.querySelector<HTMLElement>('.workspace > .list')
   if (!el) return null
   const r = el.getBoundingClientRect()
-  return { top: r.top, left: r.left, width: r.width, height: r.height }
+  // A very narrow reading pane is no place to write in: the message then lies over part of the list.
+  const width = Math.max(r.width, Math.min(440, window.innerWidth - 70))
+  return { top: r.top, left: r.right - width, width, height: r.height }
 }
 
 /** Prefilled addresses become chips: every finished address ends with a separator. */
@@ -288,9 +290,35 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     return () => el.removeEventListener('cancel', onCancel)
   }, [onToast])
 
+  // The words live in the editor. Reading the whole mail back after every key (quoted history, pictures) and redrawing the window
+  // made typing lag by hundreds of milliseconds in a long reply. Now the mail is read back once the typing pauses, and at once
+  // before anything that needs it: send, save, close, move to its own window.
+  const drawn = useRef(d.body)
+  const typing = useRef<{ timer: number; since: number } | null>(null)
+  const elNow = useRef<HTMLDivElement | null>(null) // (still readable while the window is being taken away)
+  /** The mail exactly as it stands in the editor. */
+  const fresh = (): ComposeInit => {
+    const el = elNow.current
+    if (el && typing.current) latest.current = { ...latest.current, body: el.innerHTML }
+    return latest.current
+  }
   const sync = () => {
-    const el = ed.current
-    if (el) setD((p) => ({ ...p, body: el.innerHTML }))
+    if (typing.current) window.clearTimeout(typing.current.timer)
+    typing.current = null
+    const html = ed.current?.innerHTML
+    if (html === undefined) return
+    // Typed and taken back: nothing to save.
+    if (html === drawn.current) setSaved('saved')
+    latest.current = { ...latest.current, body: html }
+    setD((p) => (p.body === html ? p : { ...p, body: html }))
+  }
+  const typed = () => {
+    touched.current = true
+    const since = typing.current?.since ?? Date.now()
+    if (typing.current) window.clearTimeout(typing.current.timer)
+    else setSaved('saving')
+    // Someone typing without a pause is still saved every few seconds.
+    typing.current = { since, timer: window.setTimeout(sync, Date.now() - since > 5000 ? 0 : 400) }
   }
 
   /** Pictures put into the text where the caret is (pasted screenshots, Insert picture). Very large ones are attached instead. */
@@ -402,7 +430,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
 
   // Autosave 1.2 s after the last edit. Closing earlier still keeps the draft (see unmount below).
   useEffect(() => {
-    latest.current = d
+    drawn.current = d.body
+    latest.current = typing.current && elNow.current ? { ...d, body: elNow.current.innerHTML } : d
     if (first.current) {
       first.current = false
       return
@@ -423,8 +452,10 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   useEffect(
     () => () => {
       if (touched.current && !finished.current) {
-        keepLocally(latest.current)
-        const x = latest.current
+        const x = fresh()
+        if (typing.current) window.clearTimeout(typing.current.timer)
+        typing.current = null
+        keepLocally(x)
         const text = x.body.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim()
         if (x.to.trim() || x.subject.trim() || text || x.attachments.length > 0) displacedRef.current?.(x)
       }
@@ -627,7 +658,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
       onToast(`Fix the highlighted address: ${bad[0]}`)
       return
     }
-    const problems = checked ? [] : sendProblems({ subject: d.subject, body: d.body, files: d.attachments.length })
+    const mail = { ...d, body: fresh().body }
+    const problems = checked ? [] : sendProblems({ subject: d.subject, body: mail.body, files: d.attachments.length })
     if (problems.length > 0) {
       setRemind({ sendAt, problems })
       return
@@ -636,11 +668,19 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     // app once the outbox holds the message, never before).
     if (offline) onToast('You are offline. Sends when online.')
     finished.current = true
-    onSend(d, sendAt ? { sendAt } : undefined)
+    onSend(mail, sendAt ? { sendAt } : undefined)
   }
 
   const measure = () => setRect(readerBox())
+  /** Folded to its title at the foot of the window, to read other mail while writing. */
+  const [small, setSmall] = useState(false)
+  const minimise = () => {
+    setExpanded(false)
+    setRect(null)
+    setSmall(true)
+  }
   const toggleExpanded = () => {
+    setSmall(false)
     if (expanded) {
       setExpanded(false)
       setRect(null)
@@ -657,15 +697,16 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   }, [expanded])
 
   const discard = () => {
+    const x = fresh()
     finished.current = true
     platform.storage.remove(DRAFT_KEY)
-    onClose(undefined, true)
-    onToast('Draft discarded')
+    // What was thrown away goes along, so it can be brought back (the button sits right beside the others).
+    onClose(touched.current ? x : undefined, true)
   }
 
   /** Close: anything typed goes to the Drafts folder (reopen it from there). */
   const close = () => {
-    const x = latest.current
+    const x = fresh()
     const holder = document.createElement('div')
     holder.innerHTML = x.body
     holder.querySelectorAll('[data-sig]').forEach((n) => n.remove())
@@ -680,7 +721,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     }
   }
 
-  /** The text and formatting of a paste (from Ctrl+V or from the right-click menu) put into the mail. */
+  /** The text and formatting of a paste put into the mail. (Right-click is the system's own menu everywhere here: it has the spelling suggestions.) */
   const pasteContent = (pasted: string, html: string) => {
       const mine = matchCopiedEmail(pasted)
       // An email copied with "Copy email" keeps its header block. Anything else keeps its formatting (tables, colours,
@@ -703,105 +744,12 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     sync()
   }
 
-  /** "Paste" from the right-click menu: a picture on the clipboard goes into the text; anything else as Ctrl+V would. */
-  const pasteFromMenu = async (plain: boolean) => {
-    const el = ed.current
-    if (!el) return
-    el.focus()
-    // The desktop app pastes for real, as Ctrl+V does: files copied in Finder / Explorer arrive as files, not their names.
-    const dk = desktop()
-    if (!plain && dk?.pasteHere) {
-      try {
-        if (await dk.pasteHere()) return
-      } catch {
-        // fall through to the browser's clipboard
-      }
-    }
-    try {
-      const items = await navigator.clipboard.read()
-      const files: File[] = []
-      let html = ''
-      let text = ''
-      for (const it of items) {
-        for (const t of it.types) {
-          if (t.startsWith('image/') && /^image\/(png|jpe?g|gif|webp)$/.test(t)) files.push(new File([await it.getType(t)], `image.${t.split('/')[1]!.replace('jpeg', 'jpg')}`, { type: t }))
-          else if (t === 'text/html') html = await (await it.getType(t)).text()
-          else if (t === 'text/plain') text = await (await it.getType(t)).text()
-        }
-      }
-      el.focus()
-      if (plain) {
-        if (text) document.execCommand('insertText', false, text)
-      } else if (files.length > 0 && !html.trim()) await insertPictures(files)
-      else pasteContent(text, html)
-      sync()
-    } catch {
-      // The browser refused to read the clipboard: let the editor paste by itself (Ctrl+V does the same).
-      el.focus()
-      if (!document.execCommand(plain ? 'pasteAndMatchStyle' : 'paste')) onToast('Press Ctrl+V to paste.')
-    }
-  }
-
-  // Right-click in the message body and in the address and subject boxes: Cut, Copy, Paste (pictures too), Select all.
-  const [editMenu, setEditMenu] = useState<{ x: number; y: number; field: HTMLInputElement | HTMLTextAreaElement | null } | null>(null)
-  const editEntries = (): MenuEntry[] => {
-    if (!editMenu) return []
-    const f = editMenu.field
-    const hasSel = f ? (f.selectionStart ?? 0) !== (f.selectionEnd ?? 0) : !(document.getSelection()?.isCollapsed ?? true)
-    const focus = () => (f ?? ed.current)?.focus()
-    const cmd = (c: 'cut' | 'copy') => () => {
-      focus()
-      document.execCommand(c)
-      if (c === 'cut') sync()
-    }
-    const paste = (plain: boolean) => () => {
-      if (!f) return void pasteFromMenu(plain)
-      focus()
-      void navigator.clipboard.readText().then((t) => {
-        focus()
-        document.execCommand('insertText', false, f.tagName === 'INPUT' ? t.replace(/\s*\n\s*/g, ' ') : t)
-      }, () => void document.execCommand('paste'))
-    }
-    const all = () => {
-      focus()
-      if (f) f.select()
-      else {
-        const r = document.createRange()
-        r.selectNodeContents(ed.current!)
-        const sel = document.getSelection()
-        sel?.removeAllRanges()
-        sel?.addRange(r)
-      }
-    }
-    return [
-      { type: 'item', label: 'Cut', icon: 'trash', disabled: !hasSel, onSelect: cmd('cut') },
-      { type: 'item', label: 'Copy', icon: 'copy', disabled: !hasSel, onSelect: cmd('copy') },
-      { type: 'item', label: 'Paste', icon: 'clip', onSelect: paste(false) },
-      { type: 'item', label: 'Paste as plain text', icon: 'draft', onSelect: paste(true) },
-      { type: 'sep' },
-      { type: 'item', label: 'Select all', icon: 'check', onSelect: all },
-    ]
-  }
-
   return (
     <div
-      className={`composer${d.plainText ? ' plain' : ''}${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}`}
+      className={`composer${d.plainText ? ' plain' : ''}${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}${small ? ' mini' : ''}`}
       style={expanded && rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height, right: 'auto', bottom: 'auto' } : undefined}
       role="dialog"
       aria-label="New message"
-      onContextMenu={(e) => {
-        const t = e.target as HTMLElement
-        if (t.closest('[data-sig], [data-quote]') && !t.closest('[contenteditable="true"]')) return
-        const field = t.closest('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null
-        if (field && (field.type === 'file' || field.readOnly || field.disabled || ['checkbox', 'radio', 'button'].includes(field.type))) return
-        if (!field && !t.closest('[aria-label="Message body"]')) return
-        // In the message body the system's own menu is used: it is the one that offers spelling suggestions
-        // ("Add to dictionary", the corrections) when a red-underlined word is right-clicked. Cut, Copy and Paste are in it too.
-        if (!field) return
-        e.preventDefault()
-        e.stopPropagation()
-        setEditMenu({ x: e.clientX, y: e.clientY, field })
-      }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
@@ -870,6 +818,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           send()
         } else if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
           e.preventDefault()
+          sync()
           const r = keepLocally(latest.current)
           setSaved(r)
           onToast(r === 'saved' ? 'Draft saved' : r === 'nopics' ? 'Draft saved without pictures. Storage full.' : 'Draft not saved. Storage full.')
@@ -886,7 +835,13 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
       }}
     >
       <div className="composer-head">
-        <strong className="grow ellipsis">{d.subject || 'New message'}</strong>
+        {small ? (
+          <button type="button" className="mini-title grow ellipsis" onClick={() => setSmall(false)} title="Open the message again">
+            {d.subject || 'New message'}
+          </button>
+        ) : (
+          <strong className="grow ellipsis">{d.subject || 'New message'}</strong>
+        )}
         <span className={saved === 'failed' || saved === 'nopics' ? 'save-warn' : 'muted'}>
           {saved === 'saving' ? (
             <>
@@ -910,10 +865,15 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             <Icon name="popout" />
           </button>
         )}
+        {!small && (
+          <button type="button" className="icon-btn only-desktop" onClick={minimise} aria-label="Minimise" title="Minimise (read other mail while you write)">
+            <Icon name="hrule" />
+          </button>
+        )}
         <button type="button" className="icon-btn only-desktop" onClick={toggleExpanded} aria-label={expanded ? 'Restore size' : 'Expand to reading pane size'}>
           <Icon name={expanded ? 'collapse' : 'expand'} />
         </button>
-        <button type="button" className="icon-btn" onClick={close} aria-label="Close and keep draft">
+        <button type="button" className="icon-btn" onClick={close} aria-label="Close and keep draft" title="Close (the draft is kept)">
           <Icon name="close" />
         </button>
       </div>
@@ -923,15 +883,15 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         </button>
         <span className="cbar-div" aria-hidden="true" />
         {!noSchedule && (
-          <button type="button" onClick={() => (canSend ? setLater(true) : onToast('Add at least one recipient'))} aria-haspopup="dialog">
-            <Icon name="clock" size={16} tone="orange" /> Send later
+          <button type="button" title="Send later" onClick={() => (canSend ? setLater(true) : onToast('Add at least one recipient'))} aria-haspopup="dialog">
+            <Icon name="clock" size={16} tone="orange" /> <span className="cbar-word">Send later</span>
           </button>
         )}
         {!noSchedule && <span className="cbar-div" aria-hidden="true" />}
         <div className="ctb-extras">
-          <button type="button" className="ctb-ghost" onMouseDown={(e) => e.preventDefault()} onClick={() => fileInput.current?.click()}>
+          <button type="button" className="ctb-ghost" title="Attach files" onMouseDown={(e) => e.preventDefault()} onClick={() => fileInput.current?.click()}>
             <Icon name="clip" size={16} tone="blue" />
-            <span>Attach</span>
+            <span className="cbar-word">Attach</span>
           </button>
           {mailsToAttach && mailAsFile && (
             <button
@@ -949,7 +909,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             </button>
           )}
           <span className="cbar-div" aria-hidden="true" />
-          <label className="ctb-ghost ctb-select-ghost tpl-pick">
+          <label className="ctb-ghost ctb-select-ghost tpl-pick" title="Insert a template">
             <Icon name="template" size={16} tone="blue" />
             <select
               aria-label="Insert template"
@@ -970,10 +930,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           </label>
           {(mySigs.length > 0 || sigNow !== '') && <span className="cbar-div" aria-hidden="true" />}
           {(mySigs.length > 0 || sigNow !== '') && (
-            <label className={`ctb-ghost ctb-select-ghost sig-pick${sigNow ? ' on' : ''}`}>
-              <span className="sig-pick-label" aria-hidden="true">
-                Signature
-              </span>
+            <label className={`ctb-ghost ctb-select-ghost sig-pick${sigNow ? ' on' : ''}`} title="Signature">
+              <Icon name="signature" size={16} />
               <select aria-label="Signature" value={sigNow} onChange={(e) => applySignature(e.target.value)}>
                 <option value="">No signature</option>
                 {sigNow === '*' && <option value="*" disabled>Current signature</option>}
@@ -1005,6 +963,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           type="button"
           className={`ctb-ghost${d.readReceipt || d.followUpDays || d.replyTo ? ' opt-on' : ''}`}
           aria-haspopup="menu"
+          title="Options"
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
@@ -1012,11 +971,11 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           }}
         >
           <Icon name="settings" size={15} tone="gray" />
-          <span>Options</span>
+          <span className="cbar-word">Options</span>
         </button>
         <span className="grow" />
         <span className="cbar-div" aria-hidden="true" />
-        <button type="button" className="cbar-trash" onClick={discard} aria-label="Discard draft">
+        <button type="button" className="cbar-trash" onClick={discard} aria-label="Discard draft" title="Discard draft">
           <Icon name="trash" size={16} tone="red" />
         </button>
       </div>
@@ -1078,7 +1037,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         )}
         <label className="field">
           <span>Subject</span>
-          <input value={d.subject} onChange={(e) => setD({ ...d, subject: e.target.value })} />
+          <input value={d.subject} spellCheck autoCapitalize="sentences" onChange={(e) => setD({ ...d, subject: e.target.value })} />
         </label>
         {d.attachments.length > 0 && (
           <div className="chips composer-chips">
@@ -1146,7 +1105,10 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         )}
 
         <div
-          ref={ed}
+          ref={(el) => {
+            ed.current = el
+            if (el) elNow.current = el
+          }}
           className="editor"
           // Written in the font it is sent in (Settings → General → Default font).
           style={{ fontFamily: fontStack(font.family), fontSize: `${font.size}pt`, zoom: zoom === 100 ? undefined : zoom / 100 }}
@@ -1162,7 +1124,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             const t = (e.nativeEvent as InputEvent).inputType
             // A finished word (space, Enter, punctuation) gets the usual small fixes: teh → the, i → I, capital after a full stop.
             if (t === 'insertText') autoCorrectAtCaret()
-            sync()
+            if (t?.startsWith('insertText') || t === 'insertCompositionText' || t?.startsWith('delete') || t === 'insertParagraph') typed()
+            else sync()
             checkMention()
           }}
           onKeyUp={(e) => {
@@ -1356,7 +1319,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
               { type: 'head', label: 'Remind me if no reply' },
               ...[1, 2, 3, 7].map((n): MenuEntry => ({ type: 'item', label: n === 7 ? 'In a week' : `In ${n} day${n === 1 ? '' : 's'}`, icon: d.followUpDays === n ? 'check' : undefined, onSelect: () => setD((p) => ({ ...p, followUpDays: p.followUpDays === n ? undefined : n })) })),
               { type: 'sep' },
-              { type: 'item', label: 'Check accessibility', icon: 'eye', onSelect: checkAccessibility },
+              { type: 'item', label: 'Check accessibility', icon: 'access', onSelect: checkAccessibility },
               { type: 'sep' },
               { type: 'item', label: d.plainText ? 'Switch to formatted text' : 'Plain text (no formatting)', icon: d.plainText ? 'check' : undefined, onSelect: togglePlain },
               { type: 'item', label: 'Print', icon: 'print', onSelect: printDraft },
@@ -1416,7 +1379,6 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           </div>,
           document.body,
         )}
-      {editMenu && createPortal(<ContextMenu x={editMenu.x} y={editMenu.y} entries={editEntries()} onClose={() => setEditMenu(null)} />, document.body)}
     </div>
   )
 }

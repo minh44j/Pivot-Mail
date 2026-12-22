@@ -1,7 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { EMAIL_RE, bareAddress, cleanRecipient, displayName, splitRecipients, suggestContacts } from '../data/contacts'
+import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
+import { platform } from '../platform'
 import { filesFromPaste } from '../pasteFiles'
 
 interface Props {
@@ -20,17 +23,33 @@ let carried: { token: string; from: symbol; remove: () => void } | null = null
 
 const SEP = /[;,\n]/
 
-const join = (chips: string[], pending: string): string => chips.join(', ') + (chips.length > 0 ? ', ' : '') + pending
+/** Everyone once: the same address typed, pasted or dropped twice stays one person. */
+export const uniqueChips = (chips: string[]): string[] => {
+  const seen = new Set<string>()
+  return chips.filter((c) => {
+    const k = bareAddress(c).trim().toLowerCase()
+    return seen.has(k) ? false : (seen.add(k), true)
+  })
+}
+
+const join = (chips: string[], pending: string): string => {
+  const once = uniqueChips(chips)
+  return once.join(', ') + (once.length > 0 ? ', ' : '') + pending
+}
 
 /** To, Cc and Bcc: recipient chips plus suggestions from contacts. Works from a plain string so drafts and replies stay simple. */
 export function RecipientField({ label, value, onChange, autoFocus, rightSlot, onDragging }: Props) {
   const self = useRef(Symbol(label))
+  const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const [focused, setFocused] = useState(false)
   const [active, setActive] = useState(0)
   const [closed, setClosed] = useState(false)
   const [recents, setRecents] = useState(false)
+  /** A person picked with the arrow keys (from the empty box, ← goes back through them). */
+  const [at, setAt] = useState<number | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; i: number } | null>(null)
 
   const { chips, pending } = useMemo(() => {
     const parts = value.split(SEP)
@@ -44,6 +63,7 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
   const safeActive = Math.min(active, suggestions.length - 1)
 
   const setPending = (text: string) => {
+    setAt(null)
     setClosed(false)
     setRecents(false)
     setActive(0)
@@ -52,7 +72,7 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
       const tokens = splitRecipients(text)
       const rest = tokens.pop() ?? ''
       if (tokens.length === 0) onChange(join(chips, rest))
-      else onChange(join([...chips, ...tokens.map(cleanRecipient).filter(Boolean)], rest))
+      else onChange(join([...chips, ...tokens.map(cleanRecipient).filter(Boolean)], rest.trimStart()))
     } else onChange(join(chips, text))
   }
 
@@ -65,6 +85,8 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
   const commitPending = () => {
     if (pending.trim()) onChange(join([...chips, pending.trim()], ''))
   }
+
+  const remove = (i: number) => onChange(join(chips.filter((_, k) => k !== i), pending))
 
   /** Double-click: the address goes back into the box as text, to correct it. */
   const edit = (i: number) => {
@@ -118,8 +140,13 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
             return (
               <span
                 key={`${c}-${i}`}
-                className={`rchip${bad ? ' bad' : ''}`}
-                title={`${bad ? c : addr}\nDrag to To, Cc or Bcc. Double-click to edit.`}
+                className={`rchip${bad ? ' bad' : ''}${at === i ? ' at' : ''}`}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setMenu({ x: e.clientX, y: e.clientY, i })
+                }}
+                title={`${bad ? c : addr}\nDrag to To, Cc or Bcc. Double-click to edit, right-click for more.`}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = 'move'
@@ -138,7 +165,7 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
               >
                 <span>{bad ? c : displayName(addr)}</span>
                 {bad && <span className="sr-only"> (not a valid address)</span>}
-                <button type="button" aria-label={`Remove ${c}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(join(chips.filter((_, k) => k !== i), pending))}>
+                <button type="button" aria-label={`Remove ${c}`} onMouseDown={(e) => e.preventDefault()} onClick={() => remove(i)}>
                   <Icon name="close" size={10} />
                 </button>
               </span>
@@ -152,6 +179,10 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
             role="combobox"
             aria-expanded={open}
             aria-autocomplete="list"
+            aria-controls={`${id}-list`}
+            aria-activedescendant={open ? `${id}-${safeActive}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
             aria-label={label}
             onChange={(e) => setPending(e.target.value)}
             onFocus={() => {
@@ -161,6 +192,7 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
             onBlur={() => {
               setFocused(false)
               setRecents(false)
+              setAt(null)
               commitPending()
             }}
             onPaste={(e) => {
@@ -173,6 +205,24 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
               }
             }}
             onKeyDown={(e) => {
+              // From the empty box: ← and → walk through the people, Delete takes one off, Enter opens it to correct.
+              if (!pending && chips.length > 0 && (e.key === 'ArrowLeft' || (at !== null && ['ArrowRight', 'Delete', 'Backspace', 'Enter', 'Escape'].includes(e.key)))) {
+                e.preventDefault()
+                e.stopPropagation()
+                const i = at ?? chips.length
+                if (e.key === 'ArrowLeft') setAt(Math.max(0, i - 1))
+                else if (e.key === 'ArrowRight') setAt(i + 1 >= chips.length ? null : i + 1)
+                else if (e.key === 'Escape') setAt(null)
+                else if (e.key === 'Enter') {
+                  setAt(null)
+                  edit(i)
+                } else {
+                  remove(i)
+                  setAt(chips.length === 1 || i === 0 && e.key === 'Backspace' ? null : e.key === 'Delete' ? Math.min(i, chips.length - 2) : i - 1)
+                }
+                return
+              }
+              if (at !== null) setAt(null)
               if (e.key === 'ArrowDown' && suggestions.length > 0) {
                 e.preventDefault()
                 setClosed(false)
@@ -203,10 +253,28 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
         </span>
       </label>
       {rightSlot}
+      {menu &&
+        chips[menu.i] !== undefined &&
+        createPortal(
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            onClose={() => setMenu(null)}
+            entries={[
+              { type: 'head', label: bareAddress(chips[menu.i] ?? '') },
+              { type: 'item', label: 'Copy address', icon: 'copy', onSelect: () => void platform.copyText(bareAddress(chips[menu.i] ?? '')) },
+              ...(chips.length > 1 ? [{ type: 'item' as const, label: `Copy all ${chips.length}`, icon: 'copy' as const, onSelect: () => void platform.copyText(chips.map(bareAddress).join('; ')) }] : []),
+              { type: 'item', label: 'Edit', icon: 'draft', onSelect: () => edit(menu.i) },
+              { type: 'sep' },
+              { type: 'item', label: 'Remove', icon: 'close', danger: true, onSelect: () => remove(menu.i) },
+            ]}
+          />,
+          document.body,
+        )}
       {open && (
-        <ul className="recip-pop" role="listbox" aria-label={`${label} suggestions`}>
+        <ul className="recip-pop" id={`${id}-list`} role="listbox" aria-label={`${label} suggestions`}>
           {suggestions.map((c, i) => (
-            <li key={c.email} role="option" aria-selected={i === safeActive} className={i === safeActive ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(c.email)}>
+            <li key={c.email} id={`${id}-${i}`} role="option" aria-selected={i === safeActive} className={i === safeActive ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(c.email)}>
               <span className="avatar">{c.name.slice(0, 1)}</span>
               <span className="grow">
                 <strong>{c.name}</strong>

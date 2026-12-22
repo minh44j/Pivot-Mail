@@ -116,7 +116,7 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
             }
           }}
         />
-        <ul className="jump-list" role="listbox" aria-label="Folders">
+        <ul className="jump-list" role="listbox" tabIndex={0} aria-label="Folders">
           {items.length === 0 && <li className="jump-empty">No folder matches</li>}
           {items.map((i, n) => (
             <li key={`${i.sel.accountId}/${i.sel.kind}/${i.sel.id}`} role="option" aria-selected={n === active} className={n === active ? 'on' : ''} onMouseEnter={() => setActive(n)} onClick={() => choose(i)}>

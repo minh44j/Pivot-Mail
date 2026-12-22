@@ -73,6 +73,7 @@ import { buildMessageDoc } from './printdoc'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { Rail, SideHead, Toolbar } from './components/Toolbar'
 import { SearchBox } from './components/SearchBox'
+import { Tooltips } from './components/Tooltips'
 import { useWide } from './wide'
 import { FolderPane } from './components/FolderPane'
 import type { FolderSel } from './components/FolderPane'
@@ -3147,18 +3148,19 @@ export default function App() {
     if (bulkMode) out.push({ type: 'head', label: `${rowIds.length} conversations selected` })
     else
       out.push(
-        { type: 'item', label: 'Reply', icon: 'reply', tone: 'blue', onSelect: () => reply(false, m) },
-        { type: 'item', label: 'Reply all', icon: 'replyAll', tone: 'blue', onSelect: () => reply(true, m) },
-        { type: 'item', label: 'Forward', icon: 'forward', tone: 'blue', onSelect: () => forward(m) },
+        { type: 'item', label: 'Reply', icon: 'reply', tone: 'blue', hint: 'R', onSelect: () => reply(false, m) },
+        { type: 'item', label: 'Reply all', icon: 'replyAll', tone: 'blue', hint: 'A', onSelect: () => reply(true, m) },
+        { type: 'item', label: 'Forward', icon: 'forward', tone: 'blue', hint: 'F', onSelect: () => forward(m) },
         { type: 'item', label: 'Forward as attachment', icon: 'clip', tone: 'blue', onSelect: () => void forwardAsAttachment(m) },
         { type: 'item', label: 'Copy email', icon: 'copy', tone: 'purple', onSelect: () => void copyEmail(m) },
         { type: 'item', label: 'Copy subject', icon: 'copy', onSelect: () => void platform.copyText(m.subject).then((ok) => showToast(ok ? 'Subject copied' : 'Copy was blocked by the browser')) },
-        { type: 'item', label: 'Print or save as PDF…', icon: 'download', tone: 'teal', onSelect: () => printThread(m) },
+        { type: 'item', label: 'Print or save as PDF…', icon: 'print', tone: 'teal', onSelect: () => printThread(m) },
         { type: 'item', label: 'Open in new window', icon: 'expand', onSelect: () => popOut(m) },
         { type: 'item', label: 'Show original', icon: 'draft', onSelect: () => setOriginal(m) },
+        ...(ctx.id === (selectedRow?.msg.id ?? '') ? [{ type: 'item', label: 'Find in this mail', icon: 'search', hint: 'F4', onSelect: () => window.dispatchEvent(new CustomEvent('pm-reader-find')) } as MenuEntry] : []),
         { type: 'item', label: 'Translate', icon: 'sparkle', tone: 'blue', onSelect: () => void translateMsg(m) },
-        ...(canSpeak() ? [{ type: 'item', label: reading ? 'Stop reading aloud' : 'Read aloud', icon: 'bell', tone: 'teal', onSelect: () => (reading ? reading.stop() : void readAloud(m)) } as MenuEntry] : []),
-        { type: 'item', label: 'Immersive reader', icon: 'eye', tone: 'purple', onSelect: () => setImmersive(m) },
+        ...(canSpeak() ? [{ type: 'item', label: reading ? 'Stop reading aloud' : 'Read aloud', icon: 'speaker', tone: 'teal', onSelect: () => (reading ? reading.stop() : void readAloud(m)) } as MenuEntry] : []),
+        { type: 'item', label: 'Immersive reader', icon: 'book', tone: 'purple', onSelect: () => setImmersive(m) },
         { type: 'sep' },
       )
     out.push(
@@ -3264,6 +3266,8 @@ export default function App() {
         return
       }
       if (compose || typing) return // the composer and text fields keep their own keys
+      // Enter and Space press the button that has the focus (Reply, a folder, a name on the mail). They used to jump to the reading pane.
+      if ((k === 'Enter' || k === ' ') && !mod && t.closest('button, a, [role="button"], summary')) return
 
       // ---- message list ----
       const inReader = Boolean(t.closest('.reader-scroll'))
@@ -3282,6 +3286,12 @@ export default function App() {
         e.preventDefault()
         setPicked(rows.map((r) => r.msg.id))
         if (!selectedId && rows[0]) setSelectedId(rows[0].msg.id)
+      } else if (mod && !e.altKey && !e.shiftKey && lk === 'a' && inReader) {
+        // Reading: select this conversation's words, not the whole window.
+        const box = t.closest('.reader-scroll')
+        if (!box) return
+        e.preventDefault()
+        document.getSelection()?.selectAllChildren(box)
       } else if (mod && !e.altKey && !e.shiftKey && lk === 'z') {
         e.preventDefault()
         undo()
@@ -3316,6 +3326,11 @@ export default function App() {
         void copyEmail()
       } else if (mod || e.altKey) {
         return
+      } else if (!e.shiftKey && (lk === 'r' || lk === 'a' || lk === 'f') && last && last.folder !== 'drafts' && pickedRows.length < 2) {
+        // The open mail: R reply, A reply all, F forward (single letters, only when nothing is being typed).
+        e.preventDefault()
+        if (lk === 'f') forward()
+        else void reply(lk === 'a')
       } else if (k === 'n') {
         e.preventDefault()
         openCompose()
@@ -3370,6 +3385,10 @@ export default function App() {
       } else if (k === 'Enter' && selectedRow && selectedRow.msg.folder === 'drafts') {
         e.preventDefault()
         openDraft(selectedRow.msg)
+      } else if (k === 'Enter' && selectedRow && pane === 'off' && wide) {
+        // No reading pane: Enter opens the mail in its own window, as a double-click does.
+        e.preventDefault()
+        popOut(selectedRow.msg)
       } else if (k === 'Enter' && selectedRow) {
         e.preventDefault()
         setView('read')
@@ -3576,6 +3595,7 @@ export default function App() {
   return (
     <SettingsContext.Provider value={settingsValue}>
     <>
+    <Tooltips />
     {!noMailbox && (
         <a className="skip-link" href="#message-list" onClick={(e) => { e.preventDefault(); document.getElementById('message-list')?.focus() }}>
       Skip to message list
@@ -3786,10 +3806,15 @@ export default function App() {
                   if (!(e instanceof GmailError && e.status === 404)) showToast('Draft not deleted in Gmail. Delete it from Drafts.')
                 })
               } else if (draft) void saveDraftReal(draft, id)
-            } else if (discarded && id) setMessages((prev) => prev.filter((x) => x.id !== id))
-            else if (draft) upsert(fromCompose(draft, id ?? `d-${stamp()}`, 'drafts'))
+            } else if (discarded) {
+              if (id) setMessages((prev) => prev.filter((x) => x.id !== id))
+            } else if (draft) upsert(fromCompose(draft, id ?? `d-${stamp()}`, 'drafts'))
             composerExit('close')
             setCompose(null)
+            if (discarded) {
+              const x = draft
+              showToast('Draft discarded', x ? { action: { label: 'Undo', onClick: () => openCompose({ ...x, draftId: undefined, gmailDraftId: undefined, unsent: true }) } } : undefined)
+            }
           }}
           onDisplaced={(x) => {
             if (displacing.current) {

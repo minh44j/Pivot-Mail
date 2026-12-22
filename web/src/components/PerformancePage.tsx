@@ -137,6 +137,7 @@ function ColumnChart(props: { title: string; days: DayStat[]; series: Series[]; 
                   width={band}
                   height={plotH}
                   fill="transparent"
+                  role="img"
                   tabIndex={0}
                   aria-label={`${dayLabel(d.date, true)}: ${series.map((s) => `${s.label} ${props.format(valueOf(d, s.key))}`).join(', ')}`}
                   onPointerMove={() => setHover(i)}

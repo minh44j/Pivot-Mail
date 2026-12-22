@@ -109,21 +109,25 @@ export function UsersPanel({ onToast }: { onToast: (m: string) => void }) {
           const co = company(u.email)
           return (
             <li key={u.id} className={`user ${u.status}`}>
-              <span className="avatar" aria-hidden="true" data-tone={co?.id === 'tmc' ? 'teal' : 'blue'}>
-                {u.name
-                  .split(' ')
-                  .map((p) => p[0])
-                  .slice(0, 2)
-                  .join('')}
-              </span>
               <div className="user-id">
-                <strong>
-                  {u.name}
-                  {u.email === SELF_EMAIL && <em> (you)</em>}
-                </strong>
-                <small>{u.email}</small>
+                <span className="avatar" aria-hidden="true" data-tone={co?.id === 'tmc' ? 'teal' : 'blue'}>
+                  {u.name
+                    .split(' ')
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join('')}
+                </span>
+                <div className="user-text">
+                  <strong>
+                    {u.name}
+                    {u.email === SELF_EMAIL && <em> (you)</em>}
+                  </strong>
+                  <small>
+                    <span className="email">{u.email}</span>
+                    <span className={`pill co-${co?.id ?? 'x'}`}>{co?.name.replace('Pivot ', '') ?? 'Other'}</span>
+                  </small>
+                </div>
               </div>
-              <span className={`pill co-${co?.id ?? 'x'}`}>{co?.name.replace('Pivot ', '') ?? 'Other'}</span>
               <div className="seg" role="group" aria-label={`Role for ${u.name}`}>
                 <button type="button" className={u.role === 'staff' ? 'on' : ''} aria-pressed={u.role === 'staff'} onClick={() => setRole(u, 'staff')} disabled={u.status === 'disabled'}>
                   Staff
@@ -135,7 +139,10 @@ export function UsersPanel({ onToast }: { onToast: (m: string) => void }) {
               <button type="button" className="link user-access" onClick={() => setDlg({ kind: 'access', id: u.id })} aria-label={`Shared mailboxes for ${u.name}`}>
                 {u.shared.length === 0 ? 'No shared mailboxes' : u.shared.map((s) => SHARED_MAILBOXES.find((m) => m.id === s)?.name).join(', ')}
               </button>
-              <span className={`status-chip ${u.status}`}>{u.status === 'active' ? `Active · ${when(u.lastActive)}` : u.status === 'invited' ? 'Invited' : 'Disabled'}</span>
+              <span className={`status-chip ${u.status}`}>
+                <i aria-hidden="true" />
+                {u.status === 'active' ? `Active · ${when(u.lastActive)}` : u.status === 'invited' ? 'Invited' : 'Disabled'}</span>
+              <div className="user-actions">
               <button
                 type="button"
                 className="icon-btn user-more"
@@ -149,6 +156,7 @@ export function UsersPanel({ onToast }: { onToast: (m: string) => void }) {
               >
                 <Icon name="more" />
               </button>
+              </div>
             </li>
           )
         })}
