@@ -25,3 +25,10 @@ No new dependency was added. Sending, Gmail and the server were not touched.
 
 ## Removed
 The dead "Save to Drive (Phase 2)" item, and four stray test pictures in `web/` that nothing used.
+
+## Visual design round
+- `tokens.css` (new): one set of sizes, spaces, heights, timings and layers. A script moved the raw values in `index.css` and `look.css` onto it, skipping every rule the message list uses.
+- `Icon.tsx`: five sizes, one line thickness.
+- `look.css`, last part: alignment, hover, fields, settings, windows, menus.
+- `SignIn.tsx`, `desktop/static/signin.*`, `desktop/static/offline.*`: the same quiet card. Texts, steps and scripts are unchanged.
+- `main.tsx`: measures the scroll bar, so mails line up with the subject on Windows too.

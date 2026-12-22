@@ -35,3 +35,36 @@ Priority: **P0** blocks work or loses something, **P1** hurts daily use, **P2** 
 
 ## Already good (checked, left alone)
 Draft saving, undo send, checks before sending, pop-out window, @mentions, dragging people, wrong-address marks, "outside Pivot" notes, search suggestions, folder drag and drop, snooze, pin, categories, templates, signatures, density, themes. No script errors, no sideways scrolling and no button without a name on any of the 59 screens, before or after.
+
+---
+
+# Visual design audit (same day, second round)
+
+Every screen was measured as drawn (`audit/tools/styles.cjs`, 59 screens, message list measured apart).
+
+| Different values in use | Before | After |
+|---|---|---|
+| Letter sizes | 20 | 9 |
+| Letter weights | 6 | 3 |
+| Icon sizes | 13 | 6 (4 for icons, 2 for pictures) |
+| Icon line thickness | 11 | 1 (plus 1 hand-drawn icon at 1.33 and solid pictures) |
+| Control heights | 23 | 20 (phone sizes included) |
+| Box corners | 12 | 7 |
+| Shadows | 22 | 13 (focus rings and colour dots included) |
+| Decorative gradients | 6 | 1 (the logo tile) |
+
+| P | Where | Finding | State |
+|---|---|---|---|
+| P1 | Sign-in, desktop sign-in and "no internet" windows | A different product: blue glows, floating logo, gradients | Fixed: the app's own quiet card |
+| P1 | Sidebar | Title, New mail, folders and mailboxes each started at another place | Fixed: one edge |
+| P1 | Reading | Subject, count, mails and buttons on four different edges | Fixed: one edge, left and right |
+| P1 | Everywhere | About 4 in 10 controls changed colour with no transition, the rest in five timings | Fixed |
+| P2 | New message | A box around every line | Fixed: fine lines, clear line on the active one |
+| P2 | Settings | A box inside a box; the chosen tab moved sideways; very large switches | Fixed |
+| P2 | Windows | Buttons on the left | Fixed: right, main one last |
+| P2 | Lists that drop down | The browser's own heavy arrow | Fixed |
+| P2 | One mail open | A box around the only mail | Fixed |
+| P2 | Attachments, sign-in buttons | Jumped under the mouse | Fixed |
+| P3 | Style sheet | 147 rules for screens that no longer exist | Removed |
+| P3 | Small tablet, 1024 px, everything open | The reading pane is narrow (272 px) | Left: hide the folders or drag the divider; rarer buttons move to the menu |
+| - | Message list | The brief asks for changes; the standing rule says to keep it | **Left for a decision**: picture in `audit/list-idea.jpg` |

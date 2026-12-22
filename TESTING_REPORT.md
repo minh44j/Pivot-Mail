@@ -39,3 +39,17 @@ NODE_PATH=$(npm root -g) node audit/tools/crawl.cjs http://localhost:4599/ /tmp/
 ```bash
 NODE_PATH=$(npm root -g) node audit/tools/typing.cjs http://localhost:4599/
 ```
+
+## Visual design round
+
+| Check | Result |
+|---|---|
+| Six widths (1920, 1440, 1366, 1024, 768, 390) x 6 screens: cut off, over the edge, two rows, cut words (`widths.cjs`) | 36 views, 0 problems |
+| Hover, 17 kinds of control, light and dark | all react, none moves |
+| Things people do (`interactions.cjs`) | 47 of 47 |
+| Message list: computed styles, light, dark, desktop, phone | no difference |
+| Accessibility: critical / serious | 0 / 7 (1 list contrast, 6 small-target reports, most under an open menu) |
+| Typing, middle value, short / long mail | 17 ms / 21 ms |
+| Server tests, type checks, build | pass |
+
+The desktop app's windows were checked as pages in a browser, not inside the installed app.

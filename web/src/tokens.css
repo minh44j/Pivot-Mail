@@ -1,0 +1,64 @@
+/*
+  The shared measures of Pivot Mail (colours are in look.css). Every screen uses these names; a raw size in a rule is a mistake.
+  The message list is the one exception: it keeps its own design and its own numbers.
+*/
+:root {
+  /* letters: seven sizes, three weights */
+  --fs-micro: 11px; /* badges, dates in small tiles */
+  --fs-small: 12px; /* metadata, secondary labels, tooltips, menu headings */
+  --fs-body: 13px; /* the interface: folders, buttons, menus, fields */
+  --fs-read: 14px; /* what is read or written: the mail, a setting's name */
+  --fs-title: 15px; /* section titles, the sender of the open mail */
+  --fs-head: 18px; /* window titles */
+  --fs-subject: 20px; /* the subject of the open mail, page titles */
+  --fs-figure: 28px; /* figures on Staff performance */
+  --fs-touch: 16px; /* boxes on a phone (smaller makes iOS zoom in) */
+  --fw-text: 400;
+  --fw-label: 500;
+  --fw-strong: 600;
+
+  /* space: steps of 4 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* controls */
+  --h-mini: 24px; /* inside another control */
+  --h-row: 28px; /* folders, small buttons */
+  --h-control: 32px; /* buttons, menu lines, icon buttons */
+  --h-field: 36px; /* boxes to type in */
+  --h-touch: 44px; /* on a phone */
+
+  /* icons (Icon.tsx draws them; one line thickness at every size) */
+  --icon-line: 1.35px;
+
+  /* corners: --r-sm 6 inside a control, --r-md 8 controls, --r-lg 12 cards and windows, this one for pills */
+  --r-pill: 999px;
+
+  /* motion */
+  --t-hover: 140ms; /* colour and ground under the mouse */
+  --t-open: 180ms; /* menus, popovers, tooltips, folding */
+  --t-move: 220ms; /* windows and panels */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* layers, from the page up */
+  --z-raised: 2;
+  --z-suggest: 20;
+  --z-composer: 40;
+  --z-handles: 45;
+  --z-popover: 60;
+  --z-dialog: 70;
+  --z-dialog-top: 75;
+  --z-menu: 90;
+  --z-tip: 120;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-open: 1ms;
+    --t-move: 1ms;
+  }
+}

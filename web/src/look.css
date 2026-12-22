@@ -28,6 +28,13 @@
   --on-fill: #ffffff;
   --card-edge: 0 0 0 1px rgb(11 11 13 / 0.08), 0 1px 2px rgb(11 11 13 / 0.04), 0 2px 6px rgb(11 11 13 / 0.03);
   --shadow: 0 0 0 1px rgb(11 11 13 / 0.08), 0 12px 32px rgb(11 11 13 / 0.14);
+  --knob: 0 0 0 0.5px rgb(11 11 13 / 0.06), 0 1px 2px rgb(11 11 13 / 0.14);
+  --label-3: #6c6c76; /* the quietest text that is still easy to read (5.2:1) */
+  --line-strong: #c9c9d0; /* the edge of a box under the mouse */
+  --success: var(--ink-green);
+  --warning: var(--ink-orange);
+  --error: var(--ink-red);
+  --unread: var(--accent);
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 12px;
@@ -71,6 +78,9 @@
   --on-fill: #0b0b0d;
   --card-edge: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.55);
+  --knob: 0 0 0 0.5px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.4);
+  --label-3: #9a9aa4;
+  --line-strong: #4a4a52;
   --ic-blue: #c9c9d0;
   --ic-purple: #c9c9d0;
   --ic-green: #c9c9d0;
@@ -131,7 +141,7 @@
   :root .status-banner {
     margin: 6px 6px 0 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--r-md);
   }
   :root .workspace {
     gap: 6px;
@@ -151,7 +161,7 @@
     margin-left: -6px;
   }
   .workspace[data-moving] {
-    transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1), margin-left 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: grid-template-columns var(--t-move) var(--ease), margin-left var(--t-move) var(--ease);
   }
   /* The dividers sit in the gaps. */
   .splitter[data-kind='folders'] { left: calc(var(--folders-w, 248px) - 2px); }
@@ -187,10 +197,10 @@
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--label);
-  transition: background-color 140ms ease;
+  transition: background-color var(--t-hover) ease;
 }
 :is(.rail-btn, .rail .tp-icon, .rail .tp-avatar):is(:hover, [aria-expanded='true']) {
   background: var(--fill-2);
@@ -231,9 +241,9 @@
   border-radius: 50%;
   background: var(--ac);
   color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  transition: box-shadow var(--t-hover) ease;
 }
 :root[data-theme='dark'] .rail-acc:not(.rail-all) > span {
   color: #0b0b0d;
@@ -242,18 +252,18 @@
   background: var(--content);
   color: var(--label);
 }
-.rail-acc:hover > span {
-  transform: scale(1.06);
+.rail-acc:not([aria-current='true']):hover > span {
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 3.5px var(--line-strong);
 }
 .rail-acc[aria-current='true'] > span {
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--label);
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 3.5px var(--label);
 }
 .rail-acc > i {
   position: absolute;
-  top: 5px;
-  right: 6px;
-  width: 9px;
-  height: 9px;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
   border: 2px solid var(--ground);
   border-radius: 50%;
   box-sizing: content-box;
@@ -274,7 +284,7 @@
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: none;
   box-shadow: none;
 }
@@ -284,7 +294,7 @@
 .rail :is(.tp-avatar-icon, .tp-photo) {
   width: 28px;
   height: 28px;
-  font-size: 11px;
+  font-size: var(--fs-micro);
 }
 .rail .tp-count {
   top: 0;
@@ -297,41 +307,41 @@
 /* ---------- folders ---------- */
 .side-head {
   flex: none;
-  padding: 6px 6px 8px;
+  padding: 8px 8px 12px;
 }
 .side-title {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px 12px;
+  padding: 4px 4px 12px 12px;
 }
 
 .side-title h1 {
   display: block;
   min-width: 0;
   margin: 0;
-  font-weight: 400;
+  font-weight: var(--fw-text);
 }
 .side-title .brand-word {
   color: var(--label);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
   letter-spacing: -0.01em;
 }
 .side-title small {
   display: block;
   overflow: hidden;
   color: var(--label-2);
-  font-size: 12px;
+  font-size: var(--fs-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 :root .side-head .newsplit {
   width: 100%;
-  height: 34px;
+  height: var(--h-control);
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--accent-fill);
 }
 :root .side-head :is(.nm-btn, .newsplit-more) {
@@ -349,14 +359,14 @@
   justify-content: flex-start;
   gap: 10px;
   padding: 0 12px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-label);
 }
 :root .side-cap {
   margin: 14px 0 4px;
   color: var(--label-2);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -364,9 +374,9 @@
   display: none;
 }
 :root .folder {
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--label-2);
-  font-weight: 400;
+  font-weight: var(--fw-text);
 }
 :root .folder .ic,
 :root .folder svg {
@@ -378,15 +388,15 @@
 :root .folder.active {
   background: var(--selection);
   color: var(--label);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 :root .folder .count {
   color: var(--label-2);
-  font-weight: 500;
+  font-weight: var(--fw-label);
 }
 :root .mailbox-head strong {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-label);
 }
 .acc-dot {
   flex: none;
@@ -403,11 +413,9 @@
   order: 2;
 }
 @media (min-width: 900px) {
-  :root .folder {
-    min-height: 30px;
-  }
+  :root .folder,
   :root .mailbox-head {
-    min-height: 32px;
+    min-height: var(--h-row);
   }
   /* The address is in the tooltip; a mailbox that needs signing in again still says so. */
   .mailbox-head small:not(:has(.reconnect)) {
@@ -420,14 +428,14 @@
   position: relative;
   z-index: 6;
   flex: none;
-  padding: 10px 12px 2px;
+  padding: 10px 12px 4px;
 }
 :root .list-top .tb-search {
   display: flex;
   width: 100%;
   max-width: none;
-  height: 34px;
-  padding: 0 6px 0 10px;
+  height: var(--h-control);
+  padding: 0 4px 0 10px;
   border: 0;
   border-radius: 8px;
   background: var(--fill);
@@ -450,8 +458,8 @@
   border: 0;
 }
 :root .reader-head h2 {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--fs-subject);
+  font-weight: var(--fw-strong);
   letter-spacing: -0.01em;
 }
 @media (min-width: 900px) {
@@ -482,8 +490,8 @@
   border: 0;
   background: none;
   color: var(--label);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-label);
 }
 :root .reader-actions .ra-reply:hover {
   background: var(--fill);
@@ -498,13 +506,13 @@
 }
 :root .msg {
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--card-edge);
 }
 :root .msg-line strong,
 :root .msg-folded strong {
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 :root .reader .sav {
   background: var(--fill-2);
@@ -515,7 +523,7 @@
   background: none;
   box-shadow: none;
   color: var(--label-2);
-  font-weight: 500;
+  font-weight: var(--fw-label);
 }
 :root .msg-actions button:hover {
   background: var(--fill);
@@ -526,7 +534,7 @@
 }
 :root .att {
   border-color: transparent;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   box-shadow: var(--card-edge);
 }
 :root .att:hover {
@@ -534,9 +542,9 @@
   background: var(--fill);
 }
 :root .tag-outside {
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--fill-2);
-  font-weight: 500;
+  font-weight: var(--fw-label);
 }
 
 /* Links under a mail (Download all) are ink, not brand green. */
@@ -546,7 +554,7 @@
 
 /* ---------- writing ---------- */
 :root .composer {
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 @media (min-width: 900px) {
   :root .composer.expanded {
@@ -558,10 +566,10 @@
   border: 0;
   background: none;
   color: var(--label);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 :root .composer-bar :is(button, .primary) {
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 
 /* Colour only where it means something: Send later's clock is not a warning. */
@@ -616,7 +624,7 @@
   box-shadow: none;
   color: var(--label-2);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-small);
   opacity: 1;
 }
 .mctx .menu-head {
@@ -629,17 +637,17 @@
 /* ---------- the name of an icon button ---------- */
 .ui-tip {
   position: fixed;
-  z-index: 120;
+  z-index: var(--z-tip);
   max-width: 280px;
   padding: 5px 9px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: #19191c;
   color: #fff;
   font: 500 12px/1.35 var(--font);
   white-space: pre-line;
   pointer-events: none;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
-  animation: tip-in 110ms ease-out;
+  animation: tip-in var(--t-hover) ease-out;
 }
 :root[data-theme='dark'] .ui-tip {
   background: #ededf0;
@@ -658,13 +666,13 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: inherit;
   cursor: pointer;
 }
 .msg-rcpt-more svg {
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--t-open) var(--ease);
 }
 .msg-rcpt-more[aria-expanded='true'] svg {
   transform: rotate(180deg);
@@ -690,7 +698,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   cursor: pointer;
 }
@@ -736,12 +744,12 @@
   }
 }
 .reader-find {
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 .reader-find .input {
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--label);
 }
@@ -803,7 +811,7 @@
     inset: auto 24px 0 auto;
     width: 320px;
     height: auto;
-    border-radius: 8px 8px 0 0;
+    border-radius: var(--r-md) var(--r-md) 0 0;
   }
   .composer.mini > :not(.composer-head),
   .composer.mini .composer-head > :is(.cz-zoom, .muted) {
@@ -830,7 +838,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--label-2);
   cursor: pointer;
@@ -889,3 +897,196 @@
   .workspace[data-moving] { transition: none; }
   .rail-acc > span, .rail-btn { transition: none; }
 }
+
+/* ---------- the finish (design audit of 22 December 2026): one left edge, one feel under the mouse, fewer boxes ---------- */
+
+/* Letters. A mail that was received, a signature and the text being written keep their own. */
+:where(small):where(:not(.list *, .editor *, .msg-body *, [contenteditable] *)) {
+  font-size: var(--fs-small);
+}
+:where(strong, b):where(:not(.list *, .editor *, .msg-body *, [contenteditable] *)) {
+  font-weight: var(--fw-strong);
+}
+:root .brand-word b { font-weight: var(--fw-strong); }
+:root .brand-word span { font-weight: var(--fw-text); }
+
+/* Under the mouse: every control answers in the same time. */
+:where(button, a, select, input, [role='button'], .opt, tr):where(:not(.list *, .editor *, .msg-body *)) {
+  transition: background-color var(--t-hover) ease, color var(--t-hover) ease, border-color var(--t-hover) ease, box-shadow var(--t-hover) ease;
+}
+:root :is(.btn, .rail-btn, .rail .tp-icon, .reader-actions button, .composer-bar button, .format-bar button):active:not(:disabled) {
+  background: var(--fill-2);
+}
+:root :is(.btn.primary, .composer-bar .primary):active:not(:disabled) {
+  background: var(--accent-fill-hover);
+}
+@media (hover: hover) {
+  :root :is(.composer .field select, .composer .field > input, .fld input, .fld select, .fld textarea, select.input, .srow .input):hover:not(:focus, :disabled) {
+    border-color: var(--line-strong);
+  }
+}
+
+/* Folders: the title, New mail, the folders and the mailboxes start on the same line; a folder in a mailbox starts under its name. */
+:root .folders-scroll { padding: 0 8px 12px; }
+:root .folder { gap: 8px; padding: 0 8px 0 12px; }
+:root .folder.all-inboxes { width: 100%; margin: 0; }
+:root .folder.all-inboxes:first-child { margin-top: 0; }
+:root .fold-collapse > .folder-list { margin: 0; padding: 0; border: 0; }
+:root .folder-list .folder { padding-left: 28px; }
+:root .mailbox-head { gap: 8px; padding: 0 8px 0 12px; border-radius: var(--r-md); }
+:root .mailbox-head .acc-dot { margin: 0; }
+:root .side-cap { margin: 16px 0 4px; padding: 0 12px; opacity: 1; }
+:root nav.folders > .add-account { min-height: 40px; padding: 0 20px; }
+:root .preview-note { margin: 0; padding: 0 20px 8px; color: var(--label-3); }
+:root .folder:hover:not(:disabled, .active) { background: var(--hover-bg); }
+@media (max-width: 899px) {
+  :root .folder, :root .mailbox-head { min-height: var(--h-touch); }
+}
+
+/* Reading: subject, count, mails and actions share one edge, 24 px in. */
+@media (min-width: 900px) {
+  /* Windows keeps room for the scroll bar; taking it off here keeps the mails in line with the subject above (main.tsx measures it). */
+  :root .reader-scroll { padding: 4px calc(24px - min(24px, var(--scrollbar, 0px))) 32px 24px; }
+}
+:root .reader-all { padding-inline: 0; color: var(--label-2); }
+:root .msg > .msg-content .msg-actions, :root .msg-actions { margin-left: -8px; }
+:root .msg > .msg-actions { margin-left: 8px; }
+:root .msg-actions button { min-height: var(--h-row); padding: 0 8px; border-radius: var(--r-sm); }
+:root .reader-actions button { border-radius: var(--r-md); }
+:root .msg.open { box-shadow: var(--card-edge); }
+/* One mail needs no box around it. */
+@media (min-width: 600px) {
+  :root .msg:only-of-type { overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+  :root .msg:only-of-type .msg-head { padding: 12px 0 8px; }
+  :root .msg:only-of-type .msg-head:hover { background: none; }
+  :root .msg:only-of-type > :not(.msg-head) { margin-inline: 0; }
+  :root .msg:only-of-type > .msg-actions { margin-left: -8px; }
+}
+:root .react-add { border-style: solid; border-color: transparent; color: var(--label-3); }
+:root .react-add:hover { background: var(--fill); color: var(--label); }
+:root .trim-toggle { min-height: var(--h-mini); border-color: transparent; background: var(--fill); }
+:root .trim-toggle:hover { background: var(--fill-2); color: var(--label); }
+:root .att { min-height: 52px; border-radius: var(--r-md); }
+
+/* Writing: quiet lines between the people, the subject and the message, not a box around each. */
+@media (min-width: 900px) {
+  :root .composer-body { padding: 0 24px; }
+  :root .composer-head, :root .composer-bar { padding-inline: 24px 16px; }
+}
+:root .composer .field { min-height: 0; padding: 0; gap: 12px; border-bottom: 1px solid var(--separator); transition: border-color var(--t-hover) ease; }
+:root .composer .field:has(select:hover, input:hover) { border-color: var(--line-strong); }
+:root .composer .field:has(:focus-visible, input:focus) { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+:root .composer .field > span, :root .composer .field-inner > span:first-child { width: 56px; height: var(--h-field); min-height: var(--h-field); color: var(--label-2); font-weight: var(--fw-text); }
+:root .composer :is(.field select, .field > input, .rwrap) { min-height: var(--h-field); border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root .composer .field select { height: var(--h-field); padding: 0; }
+:root .composer .field > input { height: var(--h-field); padding: 0; }
+:root .composer .rwrap { padding-inline: 0; }
+:root .composer .recip .field-links { top: 0; right: -8px; width: auto; height: var(--h-field); margin-right: 0; }
+:root .composer .field-links .link { color: var(--label-2); }
+:root .composer .field-links .link:hover { color: var(--label); }
+:root .composer .format-bar { margin: 8px -6px 8px; padding: 0; border: 0; border-radius: 0; background: none; }
+:root .composer .mailtips { margin: 8px 0; }
+:root .mailtip { padding: 4px 8px; }
+
+/* Settings: a page, not a card on a page. */
+:root .settings-content > .card { padding: 0; border-radius: 0; box-shadow: none; background: none; }
+:root .settings-nav button.on { padding-left: 14px; }
+:root .settings-content .card-title { font-size: var(--fs-head); }
+@media (min-width: 720px) {
+  :root .settings-modal .settings-nav button { min-height: var(--h-control); padding: 0 12px; font-size: var(--fs-body); }
+  :root .settings-modal .settings-content { gap: 24px; padding: 24px 32px 32px; }
+}
+@media (min-width: 900px) {
+  :root .switch { width: 40px; height: 24px; }
+  :root .switch span { width: 20px; height: 20px; }
+  :root .switch.on span { transform: translateX(16px); }
+}
+:root :is(.switch span, .mini-switch span) { box-shadow: var(--knob); transition: transform var(--t-open) var(--ease); }
+:root .seg { border-radius: var(--r-md); }
+:root .seg button { min-height: var(--h-mini); padding: 0 12px; border-radius: var(--r-sm); font-size: var(--fs-small); }
+:root .seg button.on { font-weight: var(--fw-label); box-shadow: var(--knob); }
+:root .seg button:hover:not(.on, :disabled) { color: var(--label); }
+@media (max-width: 899px) {
+  :root .seg button { min-height: 32px; }
+}
+
+/* Buttons, boxes, windows */
+@media (min-width: 640px) {
+  :root .btn { min-height: var(--h-control); padding: 0 14px; }
+}
+:root .btn:hover:not(:disabled, .primary) { background: var(--fill-2); }
+:root .btn.primary:not(.danger):hover:not(:disabled) { background: var(--accent-fill-hover); }
+:root .modal-head { padding: 16px 16px 0 24px; }
+:root .settings-modal .modal-head, :root .modal-head.set-head { padding: 12px 16px 12px 24px; }
+:root .modal-body { gap: 16px; padding: 16px 24px 24px; }
+:root .modal-actions { justify-content: flex-end; }
+@media (min-width: 900px) {
+  :root .modal-head .icon-btn { width: var(--h-control); height: var(--h-control); border-radius: var(--r-md); }
+}
+:root .modal-head .icon-btn:hover { background: var(--fill); }
+:root :is(.card, .tile) { box-shadow: var(--card-edge); }
+
+/* Menus and lists that open: one shadow, corners that follow each other (12 outside, 6 inside). */
+:root :is(.popover, .ctx, .suggest, .recip-pop, .mention-menu, .sender-card) { border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow); }
+:root :is(.menu-item, .ctx button:not(.swatch), .suggest-item, .recip-pop li, .mention-menu button) { border-radius: var(--r-sm); }
+:root .status-card { border: 0; box-shadow: var(--shadow); }
+:root :is(.ctx, .popover) .menu-head { color: var(--label-3); font-weight: var(--fw-label); }
+
+/* One arrow for every list that drops down. */
+:root :is(.composer .field select, select.input, .fld select, .srow select) {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236c6c76' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+:root .composer .field select { background-position: right 0 center; }
+:root .mailbox-head .chev { color: var(--label-3); }
+:root .modal .opt .ic-orange { color: var(--label-2); }
+
+/* Boxes to type in look the same everywhere: white, a fine edge, the edge darker under the mouse, a clear ring when active. Search stays a soft grey. */
+:root :is(.input, .col-input, .fld input, .fld select, .fld textarea, .sig-editor, select.input):not([type='checkbox'], [type='radio'], .reader-find *) {
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  background-color: var(--content);
+  color: var(--label);
+}
+@media (hover: hover) {
+  :root :is(.input, .col-input):hover:not(:focus, :disabled, .reader-find *) { border-color: var(--line-strong); }
+}
+:root :is(.input, .col-input, .fld input, .fld select, .fld textarea):focus:not(.reader-find *) {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+:root .suggest-head { font-weight: var(--fw-label); letter-spacing: 0; text-transform: none; color: var(--label-3); }
+@media (max-width: 899px) {
+  :root .reader-scroll { padding: 4px calc(16px - min(16px, var(--scrollbar, 0px))) 32px 16px; }
+  :root .reader-head { padding-inline: 16px; }
+  :root :is(.modal-head, .settings-modal .modal-head, .modal-head.set-head) { padding-left: 16px; }
+}
+
+/* Control heights: 24 inside another control, 28 small, 32 normal, 36 rail and boxes. */
+@media (min-width: 900px) {
+  :root :is(.reader-actions button, .ra-zoom button) { min-width: var(--h-control); height: var(--h-control); min-height: 0; }
+  :root .reader-actions .ra-more-gap { width: 0; }
+  :root .composer-head .icon-btn { width: var(--h-row); height: var(--h-row); }
+  :root .composer-head .cz-zoom :is(.icon-btn, .cz-pct) { height: var(--h-row); }
+  :root .format-bar :is(.fbtn, .ctb-select, .ctb-ghost, .ctb-select select) { height: var(--h-row); min-height: 0; }
+  :root :is(.srow select.input, .sender-add .input, .sender-add .btn, .reader-find .input) { height: var(--h-control); min-height: 0; }
+  :root .rail-acc { height: 40px; }
+}
+:root .users-list .user .seg button { padding: 0 12px; }
+:root :is(h1, h2, h3, h4):where(:not(.list *, .editor *, .msg-body *, [contenteditable] *)) { font-weight: var(--fw-strong); }
+:root .user-id .pill { font-size: var(--fs-micro); }
+/* Nothing jumps under the mouse. */
+:root .att:hover { transform: none; }
+/* A very narrow reading pane (small laptop, everything open): the rarer buttons are in the menu behind the dots. */
+@container (max-width: 340px) {
+  :root .reader-actions .ra-wide { display: none; }
+}
+@media (max-width: 599px) {
+  :root .perf-head .head-divider { display: none; }
+}
+:root .side-title h1 { font-weight: var(--fw-text); }
+:root .reactions { margin-left: -6px; }

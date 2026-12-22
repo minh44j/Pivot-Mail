@@ -237,11 +237,14 @@ export type Tone = 'red' | 'orange' | 'blue' | 'purple' | 'green' | 'teal' | 'gr
 
 type IconProps = { size?: number; tone?: Tone; className?: string }
 
+/** The five sizes: 14 small, 16 standard, 18 medium, 20 large, 24 feature. Anything asked for is drawn at the nearest one. */
+const fit = (n: number) => (n <= 14 ? 14 : n <= 16 ? 16 : n <= 18 ? 18 : n <= 20 ? 20 : 24)
+
 export function Icon({ name, ...p }: IconProps & { name: IconName }) {
   const Line = LINE[name]
   if (!Line) return <SolidIcon name={name as SolidName} {...p} />
   const cls = [p.tone ? `ic ic-${p.tone}` : '', p.className ?? ''].filter(Boolean).join(' ') || undefined
-  return <Line size={p.size ?? 18} strokeWidth={1.5} absoluteStrokeWidth={false} className={cls} aria-hidden="true" focusable="false" />
+  return <Line size={fit(p.size ?? 18)} strokeWidth={1.35} absoluteStrokeWidth className={cls} aria-hidden="true" focusable="false" />
 }
 
 /** The solid drawing: the message list only. */

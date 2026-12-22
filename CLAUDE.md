@@ -22,7 +22,7 @@ and the Pivot OS side (its app route AND its pivot-mail route; Pivot OS has a pa
 "Keep the email list as it is in our design. Don't change. Rest everything do it like Hyperbox." The look lives in
 `web/src/look.css` (loaded after `index.css`): white panels on grey, Geist, thin Lucide line icons, black buttons, a left rail
 with one round button per mailbox. The MESSAGE LIST is sealed off: `index.css` gives `.list` its own copy of the earlier colours
-and font, and it uses `SolidIcon`. Never restyle the list as part of a look change. No Hyperbox code or logo is used (GPL).
+and font, and it uses `SolidIcon`. Never restyle the list as part of a look change. Sizes, spaces, heights and timings come from `web/src/tokens.css` (rules in `DESIGN_SYSTEM.md`); the desktop sign-in and offline windows use the same look. No Hyperbox code or logo is used (GPL).
 
 ## Reference Generator on/off switch
 

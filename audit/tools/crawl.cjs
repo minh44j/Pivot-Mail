@@ -6,7 +6,7 @@
 const { chromium } = require('playwright')
 const fs = require('fs')
 const [url, out, axePath, only] = process.argv.slice(2)
-fs.mkdirSync(out, { recursive: true })
+if (require.main === module) fs.mkdirSync(out, { recursive: true })
 const axe = axePath && fs.existsSync(axePath) ? fs.readFileSync(axePath, 'utf8') : null
 const D = { width: 1440, height: 900 }, L = { width: 1180, height: 760 }, T = { width: 820, height: 1100 }, P = { width: 390, height: 844 }
 const open = async (p, t = 'Gulf Cargo Ser') => { await p.locator('.row', { hasText: t }).first().click(); await p.waitForTimeout(450) }
@@ -62,7 +62,8 @@ const check = () => {
     sideways: document.documentElement.scrollWidth - innerWidth,
   }
 }
-;(async () => {
+module.exports = { STATES }
+if (require.main === module) (async () => {
   const b = await chromium.launch()
   const names = Object.keys(STATES).filter((n) => !only || only.split(',').includes(n))
   const res = {}

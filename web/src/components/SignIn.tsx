@@ -22,8 +22,8 @@ export function GoogleG({ size = 18 }: { size?: number }) {
   )
 }
 
-const SHIP = <Icon name="ship" size={24} />
-const PLANE = <Icon name="plane" size={24} />
+const SHIP = <Icon name="ship" size={20} />
+const PLANE = <Icon name="plane" size={20} />
 const ARROW = <Icon name="arrow" size={18} className="si-arrow" />
 
 /** Fallback names, used when the server's list is not available (preview, sign-in not connected yet). */
@@ -61,9 +61,8 @@ function CompanyButton({ id, name, domain, href, autoFocus }: { id: 'scl' | 'tmc
 }
 
 /**
- * Sign-in: the same card as the Windows app's sign-in window (logo over a soft glow, "Welcome back", one button per company
- * with "Continue with Google"), floating in the middle of the page; full screen on phones. Only a real Google Workspace
- * sign-in; there is no preview or demo door.
+ * Sign-in: one quiet card (logo, "Welcome back", one button per company), the same as the Windows and Mac app's sign-in window;
+ * full screen on phones. Only a real Google Workspace sign-in; there is no preview or demo door.
  */
 /** "Download the desktop app": Windows and Mac, like the store buttons on other services. Hidden inside the app itself. */
 function DesktopDownloads() {
@@ -75,14 +74,8 @@ function DesktopDownloads() {
       name: 'Windows',
       href: DOWNLOADS.windows,
       icon: (
-        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-          <defs>
-            <linearGradient id="si-dl-win" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#3ccbf4" />
-              <stop offset="1" stopColor="#0a6fd6" />
-            </linearGradient>
-          </defs>
-          <path fill="url(#si-dl-win)" d="M0 0h11.377v11.372H0zM12.623 0H24v11.372H12.623zM0 12.623h11.377V24H0zM12.623 12.623H24V24H12.623z" />
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#0078d4" d="M0 0h11.377v11.372H0zM12.623 0H24v11.372H12.623zM0 12.623h11.377V24H0zM12.623 12.623H24V24H12.623z" />
         </svg>
       ),
     },
@@ -91,7 +84,7 @@ function DesktopDownloads() {
       name: 'macOS',
       href: DOWNLOADS.mac,
       icon: (
-        <svg width="27" height="27" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
         </svg>
       ),
@@ -106,10 +99,7 @@ function DesktopDownloads() {
         {items.map((d) => (
           <a key={d.os} className={`si-dl-btn${d.os === mine ? ' mine' : ''}`} href={d.href} download data-os={d.os} aria-label={`Download Pivot Mail for ${d.os === 'mac' ? 'Mac' : 'Windows'}`}>
             {d.icon}
-            <span>
-              <small>Download for</small>
-              {d.name}
-            </span>
+            {d.name}
           </a>
         ))}
       </div>
@@ -126,21 +116,10 @@ export function SignIn({ config, error }: Props) {
   const shown = real && config.company ? list.filter((c) => c.id === config.company) : list
   return (
     <main className="si">
-      <div className="si-bg" aria-hidden="true">
-        <span className="si-glow g1" />
-        <span className="si-glow g2" />
-        <span className="si-glow g3" />
-        <span className="si-dots" />
-      </div>
       <div className="si-stack">
         <section className="si-card" aria-labelledby="signin-title">
-          <div className="si-hero" aria-hidden="true">
-            <span className="si-glow g1" />
-            <span className="si-glow g2" />
-            <span className="si-dots" />
-          </div>
           <header className="si-head">
-            <img className="si-logo" src="/icon-192.png?v=4" alt="" width={72} height={72} draggable={false} />
+            <img className="si-logo" src="/icon-192.png?v=4" alt="" width={56} height={56} draggable={false} />
             <span className="si-word">
               <b>Pivot</b> Mail
             </span>
