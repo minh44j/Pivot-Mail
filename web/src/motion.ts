@@ -1,0 +1,164 @@
+import { useLayoutEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
+
+/**
+ * Motion that CSS alone cannot do. Three rules hold everywhere (MOTION_DESIGN_SYSTEM.md):
+ * - the change itself happens at once; the movement only plays on top of it, so nothing ever waits for an animation;
+ * - only transform, opacity and (for one window) clip-path move, so the page is not laid out again on every frame;
+ * - "reduce motion" switches all of it off. The writing area is never touched.
+ */
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const MOVE = 220
+const OPEN = 180
+
+export const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Do `change`, and let what it moved slide to its new place instead of jumping. What the change added fades in.
+ * `pick` lists the elements to follow; it is asked again afterwards. Things far outside the window are left alone.
+ */
+export function glide(pick: () => Iterable<HTMLElement>, change: () => void): void {
+  if (reduced()) return change()
+  const before = new Map<HTMLElement, DOMRect>()
+  for (const el of pick()) before.set(el, el.getBoundingClientRect())
+  flushSync(change)
+  slide(before, pick())
+}
+
+function slide(before: Map<HTMLElement, DOMRect>, now: Iterable<HTMLElement>): void {
+  // Read every place first, then start the movements (reading and writing in turns would lay the page out again and again).
+  const moves: [HTMLElement, Keyframe[], number][] = []
+  for (const el of now) {
+    const a = before.get(el)
+    if (!a) {
+      moves.push([el, [{ opacity: 0 }, { opacity: 1 }], OPEN])
+      continue
+    }
+    const b = el.getBoundingClientRect()
+    const zoom = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1
+    const x = (a.left - b.left) / zoom
+    const y = (a.top - b.top) / zoom
+    const seen = Math.min(a.top, b.top) < innerHeight && Math.max(a.bottom, b.bottom) > 0
+    if (seen && (Math.abs(x) > 0.5 || Math.abs(y) > 0.5)) moves.push([el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], MOVE])
+  }
+  for (const [el, frames, duration] of moves) el.animate(frames, { duration, easing: EASE })
+}
+
+/** The same for a list that changes by itself (notices): after every change its items slide to their new places. */
+export function useGlide(count: string): React.RefObject<HTMLDivElement | null> {
+  const box = useRef<HTMLDivElement>(null)
+  const places = useRef(new Map<HTMLElement, DOMRect>())
+  useLayoutEffect(() => {
+    const items = Array.from(box.current?.children ?? []) as HTMLElement[]
+    if (!reduced()) slide(places.current, items.filter((el) => places.current.has(el)))
+    places.current = new Map(items.map((el) => [el, el.getBoundingClientRect()]))
+  }, [count])
+  return box
+}
+
+/** A still picture of an element, laid exactly over it; it plays its way out and removes itself. */
+function picture(el: HTMLElement, frames: Keyframe[], duration: number): void {
+  const r = el.getBoundingClientRect()
+  if (r.width < 4 || r.height < 4 || el.innerHTML.length > 400_000) return
+  const g = el.cloneNode(true) as HTMLElement
+  // A copy does not carry what was typed into the boxes: write it over, so the copy looks like the original did.
+  const live = el.querySelectorAll<HTMLInputElement>('input, textarea, select')
+  g.querySelectorAll<HTMLInputElement>('input, textarea, select').forEach((c, i) => c.setAttribute('value', live[i]?.value ?? ''))
+  for (const n of [g, ...g.querySelectorAll('[id], [aria-label], [contenteditable], [role]')]) for (const a of ['id', 'aria-label', 'contenteditable', 'role']) n.removeAttribute(a)
+  Object.assign(g.style, { position: 'fixed', inset: 'auto', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', animation: 'none', zIndex: '60' })
+  const box = goingBox()
+  box.append(g)
+  const done = () => box.remove()
+  g.animate(frames, { duration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).onfinish = done
+  setTimeout(done, duration + 200)
+}
+
+/** Where things that are on their way out are drawn: nobody can press them, reach them with Tab or hear them read. */
+function goingBox(): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'going'
+  box.inert = true
+  box.setAttribute('aria-hidden', 'true')
+  document.body.append(box)
+  return box
+}
+
+const composer = () => document.querySelector<HTMLElement>('.composer:not(.going *)')
+
+/** The writing window leaves: on Send it lifts away, on close it sinks a little. The real one is already gone; the send never waits. */
+export function composerExit(kind: 'send' | 'close'): void {
+  try {
+    const el = composer()
+    if (!el || reduced()) return
+    picture(el, kind === 'send' ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate(24px, -36px) scale(0.97)' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], kind === 'send' ? MOVE : OPEN)
+  } catch {
+    /* motion only: never in the way of sending */
+  }
+}
+
+/**
+ * The writing window changes size. The new size is there at once (the cursor and the words are not touched). Growing: it is
+ * uncovered from where the small one stood. Shrinking: a picture of the large one fades while the small one comes up.
+ * Nothing is stretched, so letters never change shape.
+ */
+export function resizeComposer(change: () => void): void {
+  const el = composer()
+  if (!el || reduced()) return change()
+  const a = el.getBoundingClientRect()
+  const area = (r: DOMRect) => r.width * r.height
+  const shot = el
+  let grows = true
+  try {
+    // The picture must be taken before the change; it is only kept when the window gets smaller.
+    picture(shot, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], OPEN)
+  } catch {
+    /* motion only */
+  }
+  const copy = document.querySelector('.going:last-of-type')
+  flushSync(change)
+  const b = el.getBoundingClientRect()
+  grows = area(b) >= area(a)
+  if (grows) {
+    copy?.remove()
+    const px = (n: number) => `${Math.max(0, n)}px`
+    el.animate([{ clipPath: `inset(${px(a.top - b.top)} ${px(b.right - a.right)} ${px(b.bottom - a.bottom)} ${px(a.left - b.left)} round 8px)` }, { clipPath: 'inset(0px 0px 0px 0px round 8px)' }], { duration: MOVE, easing: EASE })
+  } else el.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: MOVE, easing: EASE })
+}
+
+/**
+ * Menus and windows that close: React has already taken them away and the app has moved on. The element itself is put back for a
+ * moment in a box nobody can touch, fades, and is gone. One watcher for the whole app, so no window needs code of its own.
+ */
+export function installLeaving(): void {
+  const LEAVES = '.modal-backdrop:not(.leaving, .panel-mode), .mctx, .sender-card, .status-card:not(.out)'
+  // Taken out of the page an element forgets how far it was scrolled; without this a long window would jump to its top as it fades.
+  const scrolled = new WeakMap<Element, number>()
+  document.addEventListener('scroll', (e) => e.target instanceof Element && e.target.closest('.modal-backdrop, .mctx') && scrolled.set(e.target, e.target.scrollTop), { capture: true, passive: true })
+  // A notice stands in a stack: its place is noted while it is there.
+  const places = new WeakMap<Element, DOMRect>()
+  const cards = (n: Node): HTMLElement[] => (!(n instanceof HTMLElement) ? [] : n.matches('.status-card') ? [n] : n.matches('.notices') ? Array.from(n.querySelectorAll<HTMLElement>('.status-card')) : [])
+  new MutationObserver((list) => {
+    for (const m of list) {
+      for (const n of m.addedNodes) for (const c of cards(n)) requestAnimationFrame(() => places.set(c, c.getBoundingClientRect()))
+      // The last notice goes together with the box around it.
+      for (const n of [...m.removedNodes].flatMap((x) => (x instanceof HTMLElement && x.matches('.notices') ? cards(x) : [x]))) {
+        if (!(n instanceof HTMLElement) || !n.matches(LEAVES) || document.contains(n) || (m.target as Element).closest?.('.going') || reduced()) continue
+        n.querySelectorAll('iframe, video, embed, object').forEach((x) => ((x as HTMLElement).style.visibility = 'hidden')) // they would load again
+        const at = n.matches('.status-card') ? places.get(n) : undefined
+        if (n.matches('.status-card') && !at) continue
+        if (at) Object.assign(n.style, { position: 'fixed', left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px` })
+        const box = goingBox()
+        box.append(n)
+        n.querySelectorAll('*').forEach((x) => scrolled.has(x) && (x.scrollTop = scrolled.get(x) ?? 0))
+        setTimeout(() => box.remove(), OPEN)
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true })
+}
+
+/** Pictures that move by themselves rest while the window is in the background: no work, no battery. */
+export function installRest(): void {
+  const set = () => (document.documentElement.dataset.rest = document.hidden || !document.hasFocus() ? '1' : '')
+  for (const e of ['blur', 'focus'] as const) window.addEventListener(e, set)
+  document.addEventListener('visibilitychange', set)
+}

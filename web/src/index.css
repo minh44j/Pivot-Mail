@@ -5320,9 +5320,9 @@ a.btn.google.real:hover {
 }
 
 /* ---- Motion: reading pane and dialogs (Minhaj 2026-12-02) ---- */
-/* opening a different mail: the pane fades in and settles a few pixels */
-.reader.reader-in { animation: reader-in var(--t-open) var(--ease-out) both; }
-@keyframes reader-in { from { opacity: 0; translate: 0 6px; } }
+/* opening a different mail: the buttons stay where they are, only the subject and the mail come in */
+.reader-in > .reader-body, .reader-in > .reader-head > h2 { animation: reader-in var(--t-open) var(--ease-out) both; }
+@keyframes reader-in { from { opacity: 0; translate: 0 4px; } }
 /* dialogs and pop-ups: the dimmed backdrop fades, the card rises in */
 .modal-backdrop { animation: modal-fade var(--t-hover) ease-out both; }
 .modal-backdrop.panel-mode { animation: none; }
@@ -5330,22 +5330,17 @@ a.btn.google.real:hover {
 @keyframes modal-fade { from { opacity: 0; } }
 @keyframes modal-in { from { opacity: 0; translate: 0 18px; } }
 @media (min-width: 640px) { @keyframes modal-in { from { opacity: 0; translate: 0 10px; scale: 0.97; } } }
-@media (prefers-reduced-motion: reduce) { .reader.reader-in, .modal-backdrop, .modal { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .reader-in > .reader-body, .reader-in > .reader-head > h2, .modal-backdrop, .modal { animation: none; } }
 
 /* ---- Motion: the writing window (Minhaj 2026-12-02) ---- */
 .composer { animation: composer-in var(--t-move) var(--ease-out) both; }
 @keyframes composer-in { from { opacity: 0; translate: 0 16px; } }
-/* the still copy that plays when the window leaves (see composerExit in App.tsx) */
-.composer.composer-ghost { animation: composer-ghost-close var(--t-open) var(--ease-in) both; }
-.composer.composer-ghost.send { animation: composer-ghost-send var(--t-move) var(--ease-in) both; }
-@keyframes composer-ghost-close { to { opacity: 0; translate: 0 12px; } }
-@keyframes composer-ghost-send { to { opacity: 0; translate: 24px -36px; scale: 0.97; } }
 /* attachments: a chip grows in, and shrinks out when removed */
 .chip.compose-att { animation: chip-in var(--t-move) var(--ease-out) both; }
 .chip.compose-att.chip-out { animation: chip-out var(--t-hover) var(--ease-in) both; pointer-events: none; }
 @keyframes chip-in { from { opacity: 0; scale: 0.88; } }
 @keyframes chip-out { to { opacity: 0; scale: 0.86; } }
-@media (prefers-reduced-motion: reduce) { .composer, .composer.composer-ghost, .chip.compose-att { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .composer, .chip.compose-att { animation: none; } }
 
 /* ---- Motion: sidebar groups fold open and shut (Minhaj 2026-12-02) ---- */
 .fold-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--t-move) var(--ease-out), opacity var(--t-open) ease, visibility 0s var(--t-move); }

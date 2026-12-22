@@ -74,6 +74,7 @@ import { ConfirmDialog } from './components/ConfirmDialog'
 import { Rail, SideHead, Toolbar } from './components/Toolbar'
 import { SearchBox } from './components/SearchBox'
 import { Tooltips } from './components/Tooltips'
+import { composerExit } from './motion'
 import { useWide } from './wide'
 import { FolderPane } from './components/FolderPane'
 import type { FolderSel } from './components/FolderPane'
@@ -107,6 +108,7 @@ import { FolderJump } from './components/FolderJump'
 import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
 import type { EmptyKind } from './components/EmptyState'
+import type { SceneKind } from './components/EmptyScene'
 
 /** Wall-clock milliseconds; used by event handlers only (kept out of render logic). */
 /** How often Gmail is asked for changes while the tab is visible (hidden tabs: 60 s). */
@@ -215,43 +217,6 @@ const isTemplates = (v: unknown): v is Template[] =>
   Array.isArray(v) && v.every((t) => typeof t === 'object' && t !== null && typeof (t as Template).id === 'string' && typeof (t as Template).name === 'string' && typeof (t as Template).body === 'string' && typeof (t as Template).category === 'string')
 
 const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', junk: 'Junk Email', scheduled: 'Scheduled', snoozed: 'Snoozed' }
-
-/**
- * The writing window leaves with a short motion (Minhaj 2026-12-02): on Send it lifts away and fades, on close it fades. The real
- * window is already gone by then, so this plays on a still copy of it that removes itself; it never holds up the send. Skipped
- * for "reduce motion", for a huge message (a picture-heavy mail would copy a lot), and when there is nothing to copy.
- */
-function composerExit(kind: 'send' | 'close'): void {
-  try {
-    const el = document.querySelector<HTMLElement>('.composer:not(.composer-ghost)')
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const r = el.getBoundingClientRect()
-    if (r.width < 60 || r.height < 60 || el.innerHTML.length > 400_000) return
-    const g = el.cloneNode(true) as HTMLElement
-    // A copy does not carry what was typed into the boxes: copy it over so the copy looks like the window did.
-    const live = el.querySelectorAll<HTMLInputElement>('input, textarea, select')
-    g.querySelectorAll<HTMLInputElement>('input, textarea, select').forEach((c, i) => c.setAttribute('value', live[i]?.value ?? ''))
-    g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
-    // The copy is a picture only: nothing in it keeps a name, a role or an editable box that could be found or reached.
-    g.querySelectorAll('[aria-label], [contenteditable], [role="textbox"]').forEach((n) => {
-      n.removeAttribute('aria-label')
-      n.removeAttribute('contenteditable')
-      n.removeAttribute('role')
-    })
-    g.classList.add('composer-ghost', kind)
-    g.setAttribute('aria-hidden', 'true')
-    g.removeAttribute('aria-label')
-    g.removeAttribute('role')
-    g.inert = true
-    Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', pointerEvents: 'none', zIndex: '60' })
-    document.body.appendChild(g)
-    const done = () => g.remove()
-    g.addEventListener('animationend', done, { once: true })
-    window.setTimeout(done, 700)
-  } catch {
-    /* motion only: never in the way of sending */
-  }
-}
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
@@ -3220,7 +3185,7 @@ export default function App() {
       if (help || jump || refOpen || ctx) return // dialogs and menus own the keyboard
       // ...also menus and previews opened by a part of the screen (a link's menu in a mail, an attachment preview):
       // arrows, Enter and Esc there must not also move or close things in the mail list underneath.
-      if (document.querySelector('.ctx, .modal-backdrop')) return
+      if (document.querySelector(':is(.ctx, .modal-backdrop):not(.going *)')) return
       // Mac: ⌘Q quits, ⌘H hides, ⌘M minimises, ⌘W closes, as in every Mac app (Pivot Mail uses Control for these letters).
       if (isMac && e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && MAC_SYSTEM_KEYS.includes(lk)) return
 
@@ -3521,6 +3486,32 @@ export default function App() {
 
   const emptyKind: EmptyKind = searchingDeep ? 'searching' : realMode && (!query.trim() || syncing) ? 'folder' : query.trim() ? 'search' : smart.length > 0 ? 'filter' : sel.kind === 'folder' && sel.id === 'inbox' ? 'zero' : 'folder'
 
+  /** What the reading area shows while no mail is open. An empty folder is only called empty once its mail has been looked for. */
+  const listLoading = realMode && syncing && !query.trim() && Boolean(realAccounts && realAccounts.length > 0)
+  const folderId = sel.kind === 'folder' || sel.kind === 'all' ? sel.id : ''
+  const scene: { kind: SceneKind; note?: string; onRetry?: () => void } =
+    sim === 'listerror'
+      ? { kind: 'error', onRetry: retry }
+      : rows.length > 0
+        ? { kind: 'reader' }
+        : listLoading
+          ? { kind: 'loading' }
+          : !online
+            ? { kind: 'offline' }
+            : searchingDeep
+              ? { kind: 'searching' }
+              : query.trim()
+                ? { kind: 'search' }
+                : smart.length > 0
+                  ? { kind: smart.length > 1 ? 'filter' : smart[0] === 'followup' ? 'flagged' : smart[0] === 'attachments' ? 'attachments' : 'filter' }
+                  : realAccounts?.find((x) => x.id === accountId)?.status === 'needs_reconnect'
+                    ? { kind: 'reconnect' }
+                    : {
+                        kind: (['inbox', 'sent', 'drafts', 'archive', 'deleted', 'junk', 'snoozed', 'scheduled'] as const).find((x) => x === folderId) ?? 'folder',
+                        // Only the last months are kept here: say so rather than claim there never was any mail.
+                        note: realMode && !['inbox', 'drafts', 'snoozed', 'scheduled'].includes(folderId) ? `Nothing from the last ${windowDays} days. Search to look further back.` : undefined,
+                      }
+
   /** Signed in, but no mailbox connected yet: the usual screen, with a welcome in place of the mail. */
   const noMailbox = Boolean(authUser) && accountsTried && realAccounts !== null && realAccounts.length === 0
 
@@ -3714,7 +3705,7 @@ export default function App() {
           ]}
           error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
           sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
-          loading={realMode && syncing && !query.trim() && Boolean(realAccounts && realAccounts.length > 0)}
+          loading={listLoading}
           motionKey={`${sel.kind}/${sel.id}/${sel.accountId}|${query.trim()}|${smart.join(',')}`}
           onRest={(id) => {
             const row = rows.find((r) => r.msg.id === id)
@@ -3741,6 +3732,7 @@ export default function App() {
         {showReader && !multi && (
           <ReadingPane
             messages={thread}
+            empty={scene}
             placeholder={selCase ? <CasePanel key={selCase.ref} c={selCase} onSave={(ch) => saveCase(selCase.ref, ch)} onNewMail={(subject) => openCompose({ subject })} onToast={showToast} /> : undefined}
             onReply={() => reply(false)}
             onReplyAll={() => reply(true)}

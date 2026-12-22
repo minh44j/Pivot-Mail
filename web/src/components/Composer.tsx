@@ -29,6 +29,7 @@ import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
 import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { Icon } from './Icon'
+import { resizeComposer } from '../motion'
 import { WhenDialog } from './WhenDialog'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
 import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '../compose/paste'
@@ -674,21 +675,23 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const measure = () => setRect(readerBox())
   /** Folded to its title at the foot of the window, to read other mail while writing. */
   const [small, setSmall] = useState(false)
-  const minimise = () => {
-    setExpanded(false)
-    setRect(null)
-    setSmall(true)
-  }
-  const toggleExpanded = () => {
-    setSmall(false)
-    if (expanded) {
+  const minimise = () =>
+    resizeComposer(() => {
       setExpanded(false)
       setRect(null)
-    } else {
-      measure()
-      setExpanded(true)
-    }
-  }
+      setSmall(true)
+    })
+  const toggleExpanded = () =>
+    resizeComposer(() => {
+      setSmall(false)
+      if (expanded) {
+        setExpanded(false)
+        setRect(null)
+      } else {
+        measure()
+        setExpanded(true)
+      }
+    })
   useEffect(() => {
     if (!expanded) return
     const onResize = () => measure()
@@ -836,7 +839,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     >
       <div className="composer-head">
         {small ? (
-          <button type="button" className="mini-title grow ellipsis" onClick={() => setSmall(false)} title="Open the message again">
+          <button type="button" className="mini-title grow ellipsis" onClick={() => resizeComposer(() => setSmall(false))} title="Open the message again">
             {d.subject || 'New message'}
           </button>
         ) : (

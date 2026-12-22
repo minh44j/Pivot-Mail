@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useGlide } from '../motion'
 import { Icon } from './Icon'
 
 export type NoticeKind = 'success' | 'error' | 'info' | 'progress'
@@ -24,6 +25,7 @@ interface Props {
 const lifeOf = (n: Notice): number => (n.kind === 'error' ? 9 : n.action ? 7 : 3.5)
 
 export function Notices({ notices, onDismiss, lead }: Props) {
+  const stack = useGlide(`${lead ? 1 : 0}|${notices.map((n) => n.id).join()}`)
   if (notices.length === 0 && !lead) return null
   /** Closing slides the card away first, then removes it. */
   const close = (el: HTMLElement | null, id: number) => {
@@ -31,7 +33,7 @@ export function Notices({ notices, onDismiss, lead }: Props) {
     window.setTimeout(() => onDismiss(id), 180)
   }
   return (
-    <div className="notices" aria-live="polite">
+    <div className="notices" ref={stack} aria-live="polite">
       {lead}
       {notices.map((n) => (
         <div key={n.id} className={`status-card ${n.kind}`} role={n.kind === 'error' ? 'alert' : 'status'} style={{ ['--life' as string]: `${lifeOf(n)}s` }}>

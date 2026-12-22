@@ -7,7 +7,7 @@ export function installMenuKeys(): void {
     'keydown',
     (e) => {
       if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-      const menu = Array.from(document.querySelectorAll<HTMLElement>('[role="menu"]:not(.mctx)')).pop()
+      const menu = Array.from(document.querySelectorAll<HTMLElement>('[role="menu"]:not(.mctx, .going *)')).pop()
       if (!menu || menu.getClientRects().length === 0) return
       const at = document.activeElement as HTMLElement | null
       if (at && menu.contains(at) && at.matches('input, select, textarea')) return

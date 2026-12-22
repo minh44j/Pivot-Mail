@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { EMAIL_RE, bareAddress, cleanRecipient, displayName, splitRecipients, suggestContacts } from '../data/contacts'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
+import { glide } from '../motion'
 import { platform } from '../platform'
 import { filesFromPaste } from '../pasteFiles'
 
@@ -86,7 +87,9 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
     if (pending.trim()) onChange(join([...chips, pending.trim()], ''))
   }
 
-  const remove = (i: number) => onChange(join(chips.filter((_, k) => k !== i), pending))
+  const box = useRef<HTMLSpanElement>(null)
+  /** Taken off: the people after it slide up to close the gap. */
+  const remove = (i: number) => glide(() => box.current?.querySelectorAll<HTMLElement>('.rchip') ?? [], () => onChange(join(chips.filter((_, k) => k !== i), pending)))
 
   /** Double-click: the address goes back into the box as text, to correct it. */
   const edit = (i: number) => {
@@ -133,13 +136,13 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
         }}
       >
         <span>{label}</span>
-        <span className="rwrap">
+        <span className="rwrap" ref={box}>
           {chips.map((c, i) => {
             const addr = bareAddress(c)
             const bad = !EMAIL_RE.test(addr)
             return (
               <span
-                key={`${c}-${i}`}
+                key={chips.indexOf(c) === i ? c : `${c}-${i}`}
                 className={`rchip${bad ? ' bad' : ''}${at === i ? ' at' : ''}`}
                 onContextMenu={(e) => {
                   e.preventDefault()

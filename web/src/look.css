@@ -1090,3 +1090,74 @@
 }
 :root .side-title h1 { font-weight: var(--fw-text); }
 :root .reactions { margin-left: -6px; }
+
+/* ---------- motion (MOTION_DESIGN_SYSTEM.md; the parts that need code are in motion.ts) ---------- */
+
+/* On their way out: windows, menus, notices. Nobody can press them any more. */
+.going { pointer-events: none; }
+.going .modal-backdrop { animation: go-fade var(--t-hover) ease-in forwards; }
+.going .modal { animation: go-down var(--t-hover) ease-in forwards; }
+.going > :is(.mctx, .sender-card) { animation: go-up 110ms ease-in forwards; }
+.going > .status-card { animation: toast-out var(--t-open) ease-in forwards; margin: 0; }
+@keyframes go-fade { to { opacity: 0; } }
+@keyframes go-down { to { opacity: 0; transform: translateY(6px) scale(0.985); } }
+@keyframes go-up { to { opacity: 0; transform: translateY(-3px); } }
+
+/* Answers to a press: at once, very small. */
+:root :is(.btn, .nm-btn, .composer-bar .primary):active:not(:disabled) { transform: scale(0.985); }
+:is(.btn, .composer-bar .primary) { transition: background-color var(--t-hover) ease, color var(--t-hover) ease, transform 90ms ease; }
+
+/* A person added to a mail, a remark under a field, the clear button: they come in softly. Nothing here reacts to a key press. */
+.composer .rchip { animation: chip-in var(--t-hover) var(--ease) both; }
+:is(.mailtip, .fld .err, .tb-clear, .tag-outside + .err, .reader-find, .find-bar) { animation: appear var(--t-open) ease-out both; }
+@keyframes appear { from { opacity: 0; } }
+/* An icon moves only when what it says changes. */
+.reader-actions button[aria-pressed='true'] svg { animation: icon-set var(--t-open) var(--ease); }
+@keyframes icon-set { from { transform: scale(0.8); opacity: 0.4; } }
+.status-card.success .status-card-icon svg { animation: icon-set var(--t-move) var(--ease) 80ms both; }
+
+/* ---------- nothing to show: a small picture in the middle of the reading area ---------- */
+.scene {
+  --sc-paper: #ffffff;
+  --sc-shade: #ededf1;
+  --sc-edge: #a9a9b4;
+  --sc-line: #dcdce2;
+  --sc-glass: rgb(255 255 255 / 0.72);
+  --sc-on: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(440px, 100%);
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  animation: scene-in 320ms var(--ease) both;
+}
+:root[data-theme='dark'] .scene {
+  --sc-paper: #2b2b30;
+  --sc-shade: #222226;
+  --sc-edge: #74747f;
+  --sc-line: #45454d;
+  --sc-glass: rgb(43 43 48 / 0.72);
+  --sc-on: #0b0b0d;
+}
+.scene-art { position: relative; width: min(400px, 100%, 56vh); aspect-ratio: 4 / 3; margin-bottom: 8px; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 9%, transparent), transparent); }
+.scene-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.scene-shadow { position: absolute; left: 30%; bottom: 9%; width: 40%; height: 5%; border-radius: 50%; background: var(--label); opacity: 0.07; }
+.scene :is(h2, p) { text-wrap: balance; }
+.scene h2 { margin: 0; color: var(--label); font-size: var(--fs-head); line-height: 26px; letter-spacing: -0.015em; }
+.scene p { max-width: 340px; margin: 6px 0 0; color: var(--label-2); font-size: var(--fs-read); line-height: 21px; }
+.scene .btn { margin-top: 16px; }
+@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } }
+.sc-float, .sc-drift, .sc-breathe { will-change: transform, opacity; animation: sc-float 5s ease-in-out infinite alternate; }
+.sc-drift { animation: sc-drift 6.5s ease-in-out infinite alternate; }
+.sc-breathe { animation: sc-breathe 3.5s ease-in-out infinite alternate; }
+@keyframes sc-float { to { transform: translateY(-7px); } }
+@keyframes sc-drift { to { transform: translate(5px, -5px) rotate(1.2deg); } }
+@keyframes sc-breathe { from { opacity: 0.45; } }
+:root[data-rest='1'] .scene-art svg { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene, .scene-art svg, .composer .rchip, .mailtip, .tb-clear, .reader-find, .find-bar, .reader-actions svg, .status-card-icon svg { animation: none !important; }
+  .btn:active { transform: none !important; }
+}

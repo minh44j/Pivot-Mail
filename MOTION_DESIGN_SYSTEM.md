@@ -1,0 +1,28 @@
+# Motion in Pivot Mail
+
+**The change happens at once; the movement plays on top of it.** Nothing waits for an animation, and nothing on its way out can be pressed.
+
+| Name (`web/src/tokens.css`) | Time | For |
+|---|---|---|
+| (press) | 90 ms | A button answering a press |
+| `--t-hover` | 140 ms | Colour under the mouse, a window going away |
+| `--t-open` | 180 ms | Menus, details, notices, tooltips |
+| `--t-move` | 220 ms | Things that travel: mails, the writing window |
+| (scenes) | 3.5 to 6.5 s | The pictures in an empty reading area |
+
+Curves: coming in and moving `--ease` (quick, then settling); going out ease-in; the pictures ease-in-out. No bounce.
+
+## What to use
+- **Something changes place** (opens, folds, is removed): wrap the change in `glide(which elements, change)` from `web/src/motion.ts`.
+- **A window or menu closes:** nothing to do. `installLeaving()` handles every `.modal-backdrop`, right-click menu, person card and notice.
+- **The writing window changes size:** `resizeComposer(change)`.
+- **Nothing to show in the reading area:** `EmptyScene` with a `kind`. Each moving part is its own `svg`, at most three.
+
+## Rules
+1. Move only `transform` and `opacity` (the growing writing window also uses `clip-path`). Never width, height, shadow or blur. The sidebar and folder groups are the older exception; they are short and measured.
+2. Nothing in the writing area moves: no text, cursor, selection or key press.
+3. The message list keeps its own motion.
+4. An icon moves only when what it says changes.
+5. Endless movement only in the empty pictures and while something is really loading. The pictures rest when the window is in the background.
+6. "Reduce motion" switches off everything except colour changes.
+7. A folder is called empty only after its mail was looked for: loading, no connection, failed, no search results and empty are five different pictures.

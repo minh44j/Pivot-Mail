@@ -7,7 +7,7 @@
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
 const topModal = (): HTMLElement | null => {
-  const all = document.querySelectorAll<HTMLElement>('.modal-backdrop')
+  const all = document.querySelectorAll<HTMLElement>('.modal-backdrop:not(.going *)')
   return all.length > 0 ? (all[all.length - 1] ?? null) : null
 }
 

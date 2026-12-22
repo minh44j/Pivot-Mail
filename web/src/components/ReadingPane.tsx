@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment, Message, Person } from '../types'
 import { formatFullDate } from '../util'
+import { glide } from '../motion'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
-import { EmptyState } from './EmptyState'
+import { EmptyScene, type SceneKind } from './EmptyScene'
 import { MessageBody } from './MessageBody'
 import { ReaderFind } from './ReaderFind'
 import { SenderCard } from './SenderCard'
@@ -41,6 +42,8 @@ interface Props {
   banner?: { text: string; actions: { label: string; onClick: () => void }[] }
   /** Shown instead of "Select a message to read" (for example the case page) */
   placeholder?: React.ReactNode
+  /** Nothing is open: which picture and words stand in the middle (loading, an empty folder, no connection…) */
+  empty?: { kind: SceneKind; note?: string; onRetry?: () => void }
   onPrint?: () => void
   onPopout?: () => void
   /** Junk Email: move the conversation back to the Inbox */
@@ -60,7 +63,7 @@ interface Props {
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [] }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, empty, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [] }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
@@ -142,18 +145,25 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   if (messages.length === 0) {
     return (
       <section className="reader empty-reader" aria-label="Reading pane">
-        {placeholder ?? <EmptyState kind="reader" text="Select a message to read" />}
+        {placeholder ?? <EmptyScene kind={empty?.kind ?? 'reader'} note={empty?.note} onRetry={empty?.onRetry} />}
       </section>
     )
   }
 
+  /** Opening or folding: the mails below slide to their new place; the parts that appear fade in. */
+  const mails = () => scrollBox.current?.querySelectorAll<HTMLElement>('.msg') ?? []
+  const parts = (id: string) => [...Array.from(mails()), ...Array.from(scrollBox.current?.querySelectorAll<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"] > *`) ?? [])]
   const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    glide(
+      () => parts(id),
+      () =>
+        setOpen((prev) => {
+          const next = new Set(prev)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        }),
+    )
   const addr = (email: string, name = '') => (
     <span
       className="addr"
@@ -164,12 +174,16 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     </span>
   )
   const toggleDetails = (id: string) =>
-    setDetails((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    glide(
+      () => parts(id),
+      () =>
+        setDetails((prev) => {
+          const next = new Set(prev)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        }),
+    )
   const personMenu = (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, p: Person) => {
     if (e.type === 'click' && !document.getSelection()?.isCollapsed) return // the address was being selected, not pressed
     e.preventDefault()
@@ -319,11 +333,11 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           <div className="reader-all">
             <span>{shown.length} messages</span>
             {shown.every((m) => open.has(m.id)) ? (
-              <button type="button" className="link" onClick={() => setOpen(() => new Set([lastId]))}>
+              <button type="button" className="link" onClick={() => glide(mails, () => setOpen(() => new Set([lastId])))}>
                 Close older mails
               </button>
             ) : (
-              <button type="button" className="link" onClick={() => setOpen(() => new Set(shown.map((m) => m.id)))}>
+              <button type="button" className="link" onClick={() => glide(mails, () => setOpen(() => new Set(shown.map((m) => m.id))))}>
                 Open all
               </button>
             )}
@@ -332,7 +346,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
         {shown.map((m) => {
           const expanded = open.has(m.id)
           return (
-            <article key={m.id} className={`msg${expanded ? ' open' : ''}`}>
+            <article key={m.id} data-mid={m.id} className={`msg${expanded ? ' open' : ''}`}>
               {/* The whole line folds the mail with the mouse; for the keyboard and screen readers the arrow at its end is the button. */}
               <div
                 className="msg-head"
