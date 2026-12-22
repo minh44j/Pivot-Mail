@@ -62,7 +62,26 @@ interface Props {
   onToast: (m: string) => void
 }
 
-const DRAFT_KEY = 'pm.draft'
+export const DRAFT_KEY = 'pm.draft'
+
+/** The message kept on this computer while it is written (one place, shared by every Pivot Mail window). */
+export function draftSlot(): ComposeInit | null {
+  try {
+    return JSON.parse(platform.storage.get(DRAFT_KEY) ?? 'null') as ComposeInit | null
+  } catch {
+    return null
+  }
+}
+/** Empties that place, but only when it holds this very message: another window may be keeping its own there. */
+export function clearSlot(key: string | undefined): void {
+  const now = draftSlot()
+  if (now && now.key && key && now.key !== key) return
+  platform.storage.remove(DRAFT_KEY)
+}
+export function markSlot(key: string, change: Partial<ComposeInit>): void {
+  const now = draftSlot()
+  if (now?.key === key) platform.storage.set(DRAFT_KEY, JSON.stringify({ ...now, ...change }))
+}
 
 interface Box {
   top: number
@@ -714,7 +733,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const discard = () => {
     const x = fresh()
     finished.current = true
-    platform.storage.remove(DRAFT_KEY)
+    clearSlot(d.key)
     // What was thrown away goes along, so it can be brought back (the button sits right beside the others).
     onClose(touched.current ? x : undefined, true)
   }
@@ -728,10 +747,10 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     const has = x.to.trim() !== '' || x.cc.trim() !== '' || x.subject.trim() !== '' || (holder.textContent ?? '').trim() !== '' || x.attachments.length > 0
     if (touched.current && has) {
       finished.current = true
-      platform.storage.remove(DRAFT_KEY)
+      keepLocally(x) // until the draft is safe in Gmail (the app empties it then)
       onClose(x)
     } else {
-      if (!has) platform.storage.remove(DRAFT_KEY)
+      if (!has) clearSlot(d.key)
       onClose()
     }
   }

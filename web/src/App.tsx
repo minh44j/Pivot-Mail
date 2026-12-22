@@ -32,7 +32,7 @@ import { addBlocked, isBlockedSender, isOwnDomain, removeBlocked, setKnownFrom }
 import { loadIgnored, loadMeta, saveIgnored, saveMeta, setMeta, withMeta } from './localMeta'
 import type { MetaMap } from './localMeta'
 import type { OutJob } from './outbox'
-import { createLabel, createDraft, deleteDraft, deleteLabel, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameLabel, sendRaw, updateDraft } from './gmail/client'
+import { createLabel, createDraft, deleteDraft, deleteLabel, findDrafts, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameLabel, sendRaw, updateDraft } from './gmail/client'
 import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } from './gmail/compose'
 import { inlineImageUri } from './gmail/inline'
 import type { OutAttachment } from './gmail/compose'
@@ -78,12 +78,13 @@ import { Rail, SideHead, Toolbar } from './components/Toolbar'
 import { SearchBox } from './components/SearchBox'
 import { Tooltips } from './components/Tooltips'
 import { composerExit } from './motion'
+import { inTurn, keptDraft, newKey, newest, replaced, saving, setKept, settled } from './draftKeep'
 import { useWide } from './wide'
 import { FolderPane } from './components/FolderPane'
 import type { FolderSel } from './components/FolderPane'
 import { MessageList } from './components/MessageList'
 import { ReadingPane } from './components/ReadingPane'
-import { Composer } from './components/Composer'
+import { Composer, clearSlot, markSlot } from './components/Composer'
 import { Icon } from './components/Icon'
 import { refGeneratorOn } from './features'
 import { fixMojibake, fixMojibakeHtml } from './mojibake'
@@ -579,7 +580,10 @@ export default function App() {
   const [deepFor, setDeepFor] = useState<string | null>(null)
 
   /** Everything fetched from Gmail goes through here: into the list and into this device's local copy. */
-  const mergeIn = useCallback((msgs: Message[]) => {
+  /** Drafts of messages that are being sent: not shown any more, also when a sync that began earlier still lists them. */
+  const sentDrafts = useRef(new Map<string, string>())
+  const mergeIn = useCallback((all: Message[]) => {
+    const msgs = sentDrafts.current.size > 0 ? all.filter((m) => !sentDrafts.current.has(m.id)) : all
     setMessages((prev) => {
       // What Gmail sends back a moment after a change made here may still be the old picture: keep what the person just did.
       const now = stamp()
@@ -612,7 +616,7 @@ export default function App() {
    */
   const addStored = useCallback((stored: Message[]) => {
     const usable = stored
-      .filter((m) => !goneIds.current.has(m.id))
+      .filter((m) => !goneIds.current.has(m.id) && !sentDrafts.current.has(m.id))
       // Copies made before the Arabic fix: the garbled letters are put right at once (and the mail is read again from Gmail when opened).
       .map((m) => (looksArabicGarbled(m.body) ? { ...m, body: fixArabicGarbled(m.body).text, html: m.html ? fixArabicGarbledHtml(m.html).html : m.html } : m))
     if (usable.length === 0) return
@@ -878,10 +882,13 @@ export default function App() {
 
   /** A newer Pivot Mail on the website: reload quietly when nobody is using it, else offer Refresh (see update.ts). */
   const composeOpen = useRef(false)
+  /** Which message is open for writing (draftKeep.ts) */
+  const composeKeyRef = useRef<string | null>(null)
   /** Set below, where the outbox lives: is a message being built, waiting or on its way? */
   const sendBusy = useRef<() => boolean>(() => false)
   useEffect(() => {
     composeOpen.current = compose !== null
+    composeKeyRef.current = compose?.key ?? null
   }, [compose])
   useEffect(() => {
     const w = watchForUpdates({
@@ -1727,10 +1734,13 @@ export default function App() {
     (init?: Partial<ComposeInit>) => {
       displacing.current = composeOpen.current
       setComposeKey((k) => k + 1)
-      setCompose({ accountId, to: '', cc: '', bcc: '', subject: '', body: '', attachments: [], ...init })
+      setCompose({ accountId, to: '', cc: '', bcc: '', subject: '', body: '', attachments: [], ...init, key: init?.key ?? newKey() })
     },
     [accountId],
   )
+
+  /** Messages being prepared (files read, message built) before they reach the outbox */
+  const preparing = useRef(0)
 
   /* ---------- "Open in new window": a mail being written moves to a window of its own (Outlook's pop-out) ---------- */
   const popKey = useMemo(() => (typeof location !== 'undefined' ? (location.hash.match(/^#compose=([\w-]+)$/)?.[1] ?? null) : null), [])
@@ -1756,8 +1766,21 @@ export default function App() {
   // The mail was sent or closed: the window has done its job.
   useEffect(() => {
     if (!popKey || !popOpened.current || compose !== null) return
-    const t = window.setTimeout(() => window.close(), 1500)
-    return () => window.clearTimeout(t)
+    // Only once nothing is left to do: it used to close after 1.5 s whatever happened, so a mail with files still being read was
+    // lost, and a send or a save to Drafts was cut off half way (2026-12-22).
+    let over = false // the mail was refused and is open again: the window stays
+    let quiet = 0
+    const look = async () => {
+      const busy = preparing.current > 0 || saving() || (await allJobs()).some((j) => j.attempts > 0 && !j.lastError)
+      if (over) return
+      quiet = busy ? 0 : quiet + 1
+      if (quiet > 5) window.close()
+      else window.setTimeout(() => void look(), 250)
+    }
+    void look()
+    return () => {
+      over = true
+    }
   }, [popKey, compose])
   const popOutCompose = (d: ComposeInit) => {
     if (d.attachments.some((a) => a.file instanceof File)) {
@@ -1777,9 +1800,12 @@ export default function App() {
       showToast('The browser blocked the new window. Allow pop-ups for this site.')
       return
     }
+    // It lives in the other window now: "New mail" here must not bring it back.
+    poppedOut.current = d.key ?? null
     composerExit('close')
     setCompose(null)
   }
+  const poppedOut = useRef<string | null>(null)
 
   const [unsub, setUnsub] = useState<Message | null>(null)
 
@@ -1960,6 +1986,7 @@ export default function App() {
       unread: false,
       flagged: false,
       attachments: d.attachments,
+      ...(d.reply ? { rfcInReplyTo: d.reply.messageId, rfcRefs: folder === 'drafts' ? d.reply.references : undefined } : {}),
       ...extra,
     }
   }
@@ -1969,7 +1996,7 @@ export default function App() {
   const MAX_FILES_BYTES = 25 * 1024 * 1024
   const MAX_MESSAGE_BYTES = 35 * 1024 * 1024
   /** Everything the composer holds, as the raw email Gmail sends. */
-  const outgoing = async (d: ComposeInit, acc: AuthAccount, lenient = false, messageId?: string, date?: Date): Promise<string> => {
+  const outgoing = async (d: ComposeInit, acc: AuthAccount, lenient = false, messageId?: string, date?: Date, draftKey?: string): Promise<string> => {
     const files: OutAttachment[] = []
     let total = 0
     // Files forwarded from another mail are fetched from Gmail all at once, not one after another.
@@ -2001,6 +2028,7 @@ export default function App() {
         inReplyTo: d.reply?.messageId || undefined,
         references: d.reply?.references || undefined,
         messageId,
+        draftKey,
         importance: d.importance,
         date,
         replyTo: d.replyTo?.trim() ? parseRecipients(d.replyTo) : undefined,
@@ -2027,10 +2055,9 @@ export default function App() {
   const refreshOutbox = useCallback(async () => {
     const jobs = await allJobs()
     outboxRef.current = jobs
+    for (const j of jobs) if (j.d.draftId) sentDrafts.current.set(j.d.draftId, j.d.key ?? '')
     setOutbox(jobs)
   }, [])
-  /** Messages being prepared (files read, message built) before they reach the outbox */
-  const preparing = useRef(0)
 
   /** Tells the server log about a send that was refused or keeps failing (numbers only; best effort, never in the way). */
   const reportSendProblem = (job: OutJob, e: unknown, refused: boolean) => {
@@ -2051,6 +2078,43 @@ export default function App() {
     showToast('Message sent')
   }
 
+  /** Did this message ever have a copy in Gmail's Drafts? */
+  const mayHaveDraft = (j: OutJob): boolean => Boolean(j.gmailDraftId || j.d.draftTried || keptDraft(j.d.key) || saving(j.d.key))
+
+  /** A message is on its way: its draft leaves the list at once, and stays away while Gmail is still removing it. */
+  const hideDraft = (d: ComposeInit) => {
+    const ids = [d.draftId, ((k) => k && `${k.accountId}:${k.messageId}`)(keptDraft(d.key))].filter((x): x is string => Boolean(x))
+    for (const id of ids) sentDrafts.current.set(id, d.key ?? '')
+    const gone = messagesRef.current.filter((m) => ids.includes(m.id) || (d.gmailDraftId && m.gmailDraftId === d.gmailDraftId)).map((m) => m.id)
+    for (const id of gone) sentDrafts.current.set(id, d.key ?? '')
+    if (ids.length + gone.length === 0) return
+    setMessages((prev) => prev.filter((m) => !sentDrafts.current.has(m.id)))
+    void platform.cache.remove([...new Set([...ids, ...gone])])
+  }
+
+  /** It did not go: the message opens again exactly as it was, and its draft may be shown again. */
+  const reopen = (d: ComposeInit) => {
+    for (const [id, key] of sentDrafts.current) if (key === (d.key ?? '')) sentDrafts.current.delete(id)
+    openCompose({ ...d, draftId: d.draftId ?? `u-${stamp()}`, unsent: true })
+  }
+
+  /** The message is in Sent: every copy of it in Drafts goes (the one it was opened from, and any whose save lost its answer). */
+  const removeDrafts = async (job: OutJob) => {
+    const { d } = job
+    // A save still on its way would put the draft back after it was removed.
+    if (!(await settled(d.key))) throw new Error('still saving')
+    const k = keptDraft(d.key)
+    hideDraft({ ...d, gmailDraftId: k?.id ?? job.gmailDraftId })
+    const all = new Map<string, string>()
+    if (job.gmailDraftId) all.set(job.gmailDraftId, job.draftAccountId ?? job.accountId)
+    if (k) all.set(k.id, k.accountId)
+    if (d.key && all.size === 0) for (const a of new Set([job.accountId, job.draftAccountId ?? job.accountId])) for (const x of await findDrafts(a, d.key)) all.set(x.id, a)
+    for (const [id, a] of all) await deleteDraft(a, id).catch((e: unknown) => {
+      if (!(e instanceof GmailError && e.status === 404)) throw e
+    })
+    if (d.key) setKept(d.key, null)
+  }
+
   /** One job, one step: send it (or confirm Gmail already has it), then remove the draft it came from. */
   const outboxStep = async (job: OutJob): Promise<void> => {
     const acc = realAccountsRef.current.find((x) => x.id === job.accountId)
@@ -2061,24 +2125,22 @@ export default function App() {
       }
       await removeJob(job.id)
       showToast(`${sendError(new Error('no account'))} Your message is open again.`)
-      openCompose({ ...job.d, draftId: job.d.draftId ?? `u-${stamp()}`, unsent: true })
+      reopen(job.d)
       return
     }
     if (job.stage === 'draft') {
       try {
-        if (job.gmailDraftId) await deleteDraft(acc.id, job.gmailDraftId)
+        await removeDrafts(job)
       } catch (e) {
-        if (!(e instanceof GmailError && e.status === 404)) {
-          const attempts = job.attempts + 1
-          if (attempts < 12) {
-            await putJob({ ...job, attempts, nextAt: Date.now() + retryDelay(attempts) })
-            return
-          }
-          showToast('Sent. The old draft is still in Drafts — delete it.')
+        console.warn('[outbox] draft not removed yet', e)
+        const attempts = job.attempts + 1
+        if (attempts < 12) {
+          await putJob({ ...job, attempts, nextAt: Date.now() + retryDelay(attempts) })
+          return
         }
+        showToast('Sent. The old draft is still in Drafts — delete it.')
       }
       await removeJob(job.id)
-      setMessages((prev) => prev.filter((m) => !(m.accountId === acc.id && m.gmailDraftId === job.gmailDraftId)))
       return
     }
     // Counted BEFORE the request: if the page closes while it is on its way, the next try asks Gmail first (never twice).
@@ -2089,7 +2151,7 @@ export default function App() {
       // A large message went through Gmail's upload address, whose answer the browser cannot read: it is looked for longer.
       const sent = (tried ? await findSentByMessageId(acc.id, job.messageId, job.raw.length > 4_000_000 ? 10 : 3, job.raw.length > 4_000_000 ? 3000 : 2000) : null) ?? (await sendRaw(acc.id, job.raw, job.threadId, job.messageId))
       sentNow(job, sent)
-      if (job.gmailDraftId) await putJob({ ...job, stage: 'draft', sentId: sent.id, sentThreadId: sent.threadId, raw: '', attempts: 0, nextAt: 0 })
+      if (mayHaveDraft(job)) await putJob({ ...job, stage: 'draft', sentId: sent.id, sentThreadId: sent.threadId, raw: '', attempts: 0, nextAt: 0 })
       else await removeJob(job.id)
     } catch (e) {
       console.warn('[outbox] send step failed', e)
@@ -2097,7 +2159,7 @@ export default function App() {
         reportSendProblem(job, e, true)
         await removeJob(job.id)
         showToast(`${sendError(e)} Your message is open again.`)
-        openCompose({ ...job.d, draftId: job.d.draftId ?? `u-${stamp()}`, unsent: true })
+        reopen(job.d)
         return
       }
       // The connection dropped or Gmail hiccuped (no answer, or a server error): the message may be in Gmail already. Asked
@@ -2106,7 +2168,7 @@ export default function App() {
         const found = await findSentByMessageId(acc.id, job.messageId, 3, 2000).catch(() => null)
         if (found) {
           sentNow(job, found)
-          if (job.gmailDraftId) await putJob({ ...job, stage: 'draft', sentId: found.id, sentThreadId: found.threadId, raw: '', attempts: 0, nextAt: 0 })
+          if (mayHaveDraft(job)) await putJob({ ...job, stage: 'draft', sentId: found.id, sentThreadId: found.threadId, raw: '', attempts: 0, nextAt: 0 })
           else await removeJob(job.id)
           return
         }
@@ -2233,22 +2295,58 @@ export default function App() {
   }, [])
 
   /** Keep what was typed as a Gmail draft (created the first time, updated after that). If Gmail cannot keep it, the message opens again: closing never loses text. */
-  const saveDraftReal = async (d: ComposeInit, oldId?: string, reopen = true) => {
+  const saveDraftReal = (dIn: ComposeInit, oldId?: string, openAgain = true): Promise<void> => {
+    const key = dIn.key ?? newKey()
+    // Noted before anything goes to Gmail: if the page closes now, the message still knows a draft of it may exist.
+    markSlot(key, { draftTried: true })
+    return inTurn(key, () => saveDraftNow({ ...dIn, key, draftTried: true }, key, oldId, openAgain, Boolean(dIn.draftTried)))
+  }
+  const saveDraftNow = async (d: ComposeInit, key: string, oldId: string | undefined, openAgain: boolean, triedBefore: boolean) => {
     const acc = realAccountsRef.current.find((x) => x.id === d.accountId)
     if (!acc) {
-      showToast(reopen ? 'Draft not saved. Your message is open again.' : 'Draft not saved.')
-      if (reopen) openCompose({ ...d, draftId: d.draftId ?? `u-${stamp()}`, unsent: true })
+      showToast(openAgain ? 'Draft not saved. Your message is open again.' : 'Draft not saved.')
+      if (openAgain) reopen(d)
       return
     }
     try {
-      const raw = await outgoing(d, acc, true)
-      const saved = d.gmailDraftId ? await updateDraft(acc.id, d.gmailDraftId, raw, d.reply?.threadId) : await createDraft(acc.id, raw, d.reply?.threadId)
-      setMessages((prev) => prev.filter((x) => x.id !== oldId))
+      const raw = await outgoing(d, acc, true, undefined, undefined, key)
+      const k = keptDraft(key) ?? (d.gmailDraftId ? { id: d.gmailDraftId, accountId: d.draftAccountId ?? acc.id, messageId: '' } : undefined)
+      const create = async () => {
+        // An earlier save ended without an answer: the draft it may have made is used, not doubled.
+        const earlier = triedBefore ? (await findDrafts(acc.id, key))[0] : undefined
+        if (earlier) return await updateDraft(acc.id, earlier.id, raw, d.reply?.threadId)
+        try {
+          return await createDraft(acc.id, raw, d.reply?.threadId)
+        } catch (e) {
+          // The answer was lost, not necessarily the draft: Gmail is asked, instead of making a second one.
+          if (e instanceof GmailError && e.status > 0 && e.status < 500) throw e
+          const have = (await findDrafts(acc.id, key))[0]
+          if (!have) throw e
+          return have
+        }
+      }
+      // The draft was deleted elsewhere: saved as a new one. From was changed: a draft cannot move, so it is made again there.
+      const saved =
+        k && k.accountId === acc.id
+          ? await updateDraft(acc.id, k.id, raw, d.reply?.threadId).catch((e: unknown) => {
+              if (e instanceof GmailError && e.status === 404) return create()
+              throw e
+            })
+          : await create()
+      if (k && k.accountId !== acc.id) await deleteDraft(k.accountId, k.id).catch(() => showToast('The first draft is still in the other mailbox. Delete it from Drafts.'))
+      setKept(key, { accountId: acc.id, id: saved.id, messageId: saved.message.id })
+      // Safe in Gmail: the copy kept on this computer goes, or "New mail" would open the same message a second time.
+      if (composeKeyRef.current !== key) clearSlot(key)
+      else markSlot(key, { gmailDraftId: saved.id, draftAccountId: acc.id })
+      const before = [oldId, k?.messageId ? `${k.accountId}:${k.messageId}` : undefined].filter((x): x is string => Boolean(x) && x !== `${acc.id}:${saved.message.id}`)
+      for (const id of before) replaced(id, `${acc.id}:${saved.message.id}`)
+      setMessages((prev) => prev.filter((x) => !before.includes(x.id)))
+      if (before.length > 0) void platform.cache.remove(before)
       mergeIn([fromCompose(d, `${acc.id}:${saved.message.id}`, 'drafts', { threadId: saved.message.threadId, loaded: true, gmailDraftId: saved.id })])
       showToast('Draft saved in Gmail')
     } catch {
-      showToast(reopen ? 'Draft not saved. Your message is open again.' : 'Draft not saved. Kept on this computer.')
-      if (reopen) openCompose({ ...d, draftId: d.draftId ?? `u-${stamp()}`, unsent: true })
+      showToast(openAgain ? 'Draft not saved. Your message is open again.' : 'Draft not saved. Kept on this computer.')
+      if (openAgain) reopen(d)
     }
   }
 
@@ -2273,7 +2371,8 @@ export default function App() {
         showToast(`Fixed ${b.fixed + sj.fixed} garbled character${b.fixed + sj.fixed === 1 ? '' : 's'} before sending.`)
       }
     }
-    if (d.draftId) setMessages((prev) => prev.filter((x) => x.id !== d.draftId))
+    if (realMode) hideDraft(d)
+    else if (d.draftId) setMessages((prev) => prev.filter((x) => x.id !== d.draftId))
     composerExit('send')
     setCompose(null)
     if (!realMode) {
@@ -2300,9 +2399,9 @@ export default function App() {
         if (Math.floor((raw.length * 3) / 4) > MAX_MESSAGE_BYTES) throw new Error('toolarge')
         const { unsent: _u, ...keep } = d
         const nextAt = sendAt ? Date.parse(sendAt) : hold > 0 ? Date.now() + hold * 1000 : 0
-        await putJob({ id: mid, accountId: acc.id, raw, messageId: mid, threadId: d.reply?.threadId, gmailDraftId: d.gmailDraftId, d: keep, stage: 'send', attempts: 0, nextAt, createdAt: Date.now(), ...(sendAt ? { scheduledFor: sendAt } : hold > 0 ? { holdUntil: nextAt } : {}) })
+        await putJob({ id: mid, accountId: acc.id, raw, messageId: mid, threadId: d.reply?.threadId, gmailDraftId: d.gmailDraftId, draftAccountId: d.draftAccountId, d: keptDraft(d.key) || saving(d.key) ? { ...keep, draftTried: true } : keep, stage: 'send', attempts: 0, nextAt, createdAt: Date.now(), ...(sendAt ? { scheduledFor: sendAt } : hold > 0 ? { holdUntil: nextAt } : {}) })
         // The copy kept while writing is no longer needed: the outbox holds the message now.
-        platform.storage.remove('pm.draft')
+        clearSlot(d.key)
         await refreshOutbox()
         // Another Pivot Mail window (the main one, when this mail was written in its own window) picks it up too.
         try {
@@ -2325,7 +2424,7 @@ export default function App() {
         void drainOutbox()
       } catch (e) {
         showToast(`${sendError(e)} Your message is open again.`)
-        openCompose({ ...d, draftId: d.draftId ?? `u-${stamp()}`, unsent: true })
+        reopen(d)
       } finally {
         preparing.current -= 1
         setSendingCount((n) => Math.max(0, n - 1))
@@ -2342,7 +2441,7 @@ export default function App() {
     await removeJob(id)
     await refreshOutbox()
     setMessages((prev) => prev.filter((m) => m.id !== `outq:${id}`))
-    openCompose({ ...d, draftId: d.draftId ?? `u-${stamp()}`, unsent: true })
+    reopen(d)
   }
   const scheduleSend = (d: ComposeInit, iso: string) => {
     if (realMode) {
@@ -2379,8 +2478,15 @@ export default function App() {
 
   /** Reopen a draft in the composer. */
   /** A Gmail draft: fetch the whole message and find its draft id, then edit it where it is. */
-  const openDraftReal = async (m: Message) => {
-    const msgs = await loadThread(m)
+  const openDraftReal = async (clicked: Message) => {
+    let m = clicked
+    // Still being saved: the newest words are opened, not the copy that is about to be replaced.
+    if (saving()) {
+      await settled(undefined, 10_000)
+      await new Promise((r) => window.setTimeout(r, 60))
+    }
+    m = messagesRef.current.find((x) => x.id === newest(clicked.id)) ?? m
+    const msgs = await loadThread(m, m.bcc === undefined)
     const full = msgs.find((x) => x.id === m.id) ?? m
     let draftId = full.gmailDraftId
     if (!draftId) {
@@ -2394,15 +2500,25 @@ export default function App() {
       showToast('Could not open this draft for editing.')
       return
     }
+    // The pictures inside it: without this they went out as empty boxes once the draft was opened again (2026-12-22).
+    const pictures = await picturesOf(full, 15_000)
+    if (Object.keys(full.inline ?? {}).some((c) => full.html?.toLowerCase().includes(`cid:${c}`) && !pictures?.[c])) {
+      showToast('A picture in this draft did not load. Try again.')
+      return
+    }
     openCompose({
       accountId: m.accountId,
       to: full.to.map(addressToken).join(', '),
       cc: (full.cc ?? []).map(addressToken).join(', '),
+      // Bcc and the conversation it answers were dropped here: the Bcc people never got the mail (2026-12-22).
+      bcc: (full.bcc ?? []).map(addressToken).join(', '),
+      reply: full.rfcInReplyTo || msgs.some((x) => x.id !== m.id) ? { threadId: full.threadId, messageId: full.rfcInReplyTo ?? '', references: full.rfcRefs ?? full.rfcInReplyTo ?? '' } : undefined,
       subject: full.subject === '(no subject)' ? '' : full.subject,
-      body: full.html ?? textToHtml(full.body),
+      body: full.html ? withPictures(full.html, pictures) : textToHtml(full.body),
       attachments: full.attachments,
       draftId: m.id,
       gmailDraftId: draftId,
+      draftAccountId: m.accountId,
     })
   }
   const openDraft = (m: Message) =>
@@ -2573,15 +2689,16 @@ export default function App() {
   /** Puts the pictures that belong inside a message (cid:) into its HTML so they survive in a reply or forward. */
   const withPictures = (html: string, pictures?: Record<string, string>): string =>
     pictures ? html.replace(/(\ssrc\s*=\s*["']?)cid:([^"'\s>]+)/gi, (all, pre: string, cid: string) => (pictures[cid.toLowerCase()] ? `${pre}${pictures[cid.toLowerCase()]}` : all)) : html
-  /** The quote with its inline pictures, waiting a few seconds at most for them. */
-  const quoteFull = async (m: Message): Promise<string> => {
+  /** The pictures inside a message, by their number (cid), waiting `ms` at most for them. */
+  const picturesOf = async (m: Message, ms: number): Promise<Record<string, string> | undefined> => {
     const items = Object.entries(m.inline ?? {})
-    if (!m.html || m.loaded === false || items.length === 0) return quote(m)
+    if (!m.html || m.loaded === false || items.length === 0) return undefined
     const fetched = Promise.all(items.map(async ([cid, img]) => [cid, await inlineImageUri(img)] as const))
-    const got = await Promise.race([fetched, new Promise<null>((res) => window.setTimeout(() => res(null), 4000))])
-    const pictures = got ? Object.fromEntries(got.filter((x): x is readonly [string, string] => x[1] !== null)) : undefined
-    return quote(m, pictures)
+    const got = await Promise.race([fetched, new Promise<null>((res) => window.setTimeout(() => res(null), ms))])
+    return got ? Object.fromEntries(got.filter((x): x is readonly [string, string] => x[1] !== null)) : undefined
   }
+  /** The quote with its inline pictures, waiting a few seconds at most for them. */
+  const quoteFull = async (m: Message): Promise<string> => quote(m, await picturesOf(m, 4000))
   /** Outlook-style quoted message: a rule, a From/Sent/To/Cc/Subject block, then the original text. No side bar. */
   const quote = (m: Message, pictures?: Record<string, string>): string => {
     const who = (p: Person): string => `${escapeHtml(p.name)} &lt;${escapeHtml(p.email)}&gt;`
@@ -3802,22 +3919,24 @@ export default function App() {
           onSend={(d, opts) => (opts?.sendAt ? scheduleSend(d, opts.sendAt) : sendNow(d))}
           onClose={(draft, discarded) => {
             const id = compose?.draftId
-            const gd = compose?.gmailDraftId
             if (realMode) {
               if (discarded) {
                 if (id) setMessages((prev) => prev.filter((x) => x.id !== id))
-                if (gd) void deleteDraft(compose?.accountId ?? '', gd).catch((e) => {
-                  if (!(e instanceof GmailError && e.status === 404)) showToast('Draft not deleted in Gmail. Delete it from Drafts.')
-                })
+                const x = draft ?? compose
+                const gone = { id: '', accountId: x.accountId, raw: '', messageId: '', gmailDraftId: x.gmailDraftId, draftAccountId: x.draftAccountId, d: x, stage: 'draft' as const, attempts: 0, nextAt: 0, createdAt: 0 }
+                if (mayHaveDraft(gone)) void removeDrafts(gone).catch(() => showToast('Draft not deleted in Gmail. Delete it from Drafts.'))
               } else if (draft) void saveDraftReal(draft, id)
             } else if (discarded) {
               if (id) setMessages((prev) => prev.filter((x) => x.id !== id))
-            } else if (draft) upsert(fromCompose(draft, id ?? `d-${stamp()}`, 'drafts'))
+            } else if (draft) {
+              upsert(fromCompose(draft, id ?? `d-${stamp()}`, 'drafts'))
+              clearSlot(draft.key)
+            }
             composerExit('close')
             setCompose(null)
             if (discarded) {
               const x = draft
-              showToast('Draft discarded', x ? { action: { label: 'Undo', onClick: () => openCompose({ ...x, draftId: undefined, gmailDraftId: undefined, unsent: true }) } } : undefined)
+              showToast('Draft discarded', x ? { action: { label: 'Undo', onClick: () => openCompose({ ...x, draftId: undefined, gmailDraftId: undefined, draftAccountId: undefined, draftTried: undefined, key: undefined, unsent: true }) } } : undefined)
             }
           }}
           onDisplaced={(x) => {
@@ -3826,6 +3945,10 @@ export default function App() {
               if (realMode) void saveDraftReal(x, x.draftId, false)
               else upsert(fromCompose(x, x.draftId ?? `d-${stamp()}`, 'drafts'))
               showToast('Saved to Drafts')
+              return
+            }
+            if (x.key && poppedOut.current === x.key) {
+              clearSlot(x.key)
               return
             }
             // The window went away for another screen (Settings): it comes back exactly as it was left.

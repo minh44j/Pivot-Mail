@@ -120,6 +120,12 @@ export interface ComposeInit {
   draftId?: string
   /** Real mail: the Gmail draft this composer edits */
   gmailDraftId?: string
+  /** The mailbox that draft is in (From may have been changed since) */
+  draftAccountId?: string
+  /** One key for this message from the first letter until it is sent (draftKeep.ts) */
+  key?: string
+  /** A save to Gmail's Drafts was started: a copy may be there even if its number never came back */
+  draftTried?: boolean
   /** Real mail: reply headers, so the answer joins the conversation */
   reply?: { threadId: string; messageId: string; references: string }
   /** High or Low importance (default: normal) */

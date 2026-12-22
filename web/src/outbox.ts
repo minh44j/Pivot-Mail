@@ -26,6 +26,8 @@ export interface OutJob {
   threadId?: string
   /** The Gmail draft this message was written from: removed once the message is sent */
   gmailDraftId?: string
+  /** The mailbox that draft is in, when it is not the one the message goes from */
+  draftAccountId?: string
   /** What was written, to show it in Sent and to open it again after a refusal */
   d: ComposeInit
   stage: 'send' | 'draft'

@@ -556,7 +556,28 @@ export interface GDraft {
   message: { id: string; threadId: string }
 }
 
-export const listDrafts = async (accountId: string): Promise<GDraft[]> => (await gget<{ drafts?: GDraft[] }>(accountId, '/drafts', [['maxResults', '100']])).drafts ?? []
+export async function listDrafts(accountId: string, pages = 5): Promise<GDraft[]> {
+  const out: GDraft[] = []
+  let token = ''
+  for (let i = 0; i < pages; i++) {
+    const r = await gget<{ drafts?: GDraft[]; nextPageToken?: string }>(accountId, '/drafts', [['maxResults', '100'], ...(token ? [['pageToken', token] as [string, string]] : [])], true)
+    out.push(...(r.drafts ?? []))
+    token = r.nextPageToken ?? ''
+    if (!token) break
+  }
+  return out
+}
+/** The drafts saved for one message (X-Pivot-Draft), among the newest. For when Gmail kept a draft but its answer never came. */
+export async function findDrafts(accountId: string, key: string): Promise<GDraft[]> {
+  const newest = (await listDrafts(accountId, 1)).slice(0, 25)
+  const got = await pool(newest, 4, (d) =>
+    gget<GMessage>(accountId, `/messages/${enc(d.message.id)}`, [['format', 'metadata'], ['metadataHeaders', 'X-Pivot-Draft']], true).catch((e: unknown) => {
+      if (e instanceof GmailError && e.status === 404) return null
+      throw e
+    }),
+  )
+  return newest.filter((_, i) => got[i]?.payload?.headers?.some((h) => h.name.toLowerCase() === 'x-pivot-draft' && h.value === key))
+}
 export const createDraft = (accountId: string, raw: string, threadId?: string) => greq<GDraft>(accountId, '/drafts', { method: 'POST', body: { message: { raw, ...(threadId ? { threadId } : {}) } }, idempotent: false })
 export const updateDraft = (accountId: string, draftId: string, raw: string, threadId?: string) =>
   greq<GDraft>(accountId, `/drafts/${enc(draftId)}`, { method: 'PUT', body: { message: { raw, ...(threadId ? { threadId } : {}) } }, idempotent: true })
