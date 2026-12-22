@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EMAIL_RE, bareAddress, cleanRecipient, displayName, splitRecipients, suggestContacts } from '../data/contacts'
 import { Icon } from './Icon'
@@ -11,14 +11,22 @@ interface Props {
   onChange: (v: string) => void
   autoFocus?: boolean
   rightSlot?: ReactNode
+  /** A person is being dragged between To, Cc and Bcc (the boxes that are hidden open for it) */
+  onDragging?: (on: boolean) => void
 }
+
+/** The person being dragged, and how to take them out of the box they came from. */
+let carried: { token: string; from: symbol; remove: () => void } | null = null
 
 const SEP = /[;,\n]/
 
 const join = (chips: string[], pending: string): string => chips.join(', ') + (chips.length > 0 ? ', ' : '') + pending
 
 /** To, Cc and Bcc: recipient chips plus suggestions from contacts. Works from a plain string so drafts and replies stay simple. */
-export function RecipientField({ label, value, onChange, autoFocus, rightSlot }: Props) {
+export function RecipientField({ label, value, onChange, autoFocus, rightSlot, onDragging }: Props) {
+  const self = useRef(Symbol(label))
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
   const [focused, setFocused] = useState(false)
   const [active, setActive] = useState(0)
   const [closed, setClosed] = useState(false)
@@ -58,16 +66,76 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot }:
     if (pending.trim()) onChange(join([...chips, pending.trim()], ''))
   }
 
+  /** Double-click: the address goes back into the box as text, to correct it. */
+  const edit = (i: number) => {
+    const rest = chips.filter((_, k) => k !== i)
+    if (pending.trim()) rest.push(pending.trim())
+    onChange(join(rest, chips[i] ?? ''))
+    window.setTimeout(() => {
+      input.current?.focus()
+      input.current?.select()
+    }, 0)
+  }
+
   return (
-    <div className="field recip">
-      <label className="field-inner">
+    <div
+      className={`field recip${over ? ' drop' : ''}`}
+      onDragOver={(e) => {
+        if (!carried || carried.from === self.current) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        setOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={(e) => {
+        setOver(false)
+        const c = carried
+        if (!c || c.from === self.current) return
+        e.preventDefault()
+        e.stopPropagation()
+        carried = null
+        c.remove()
+        if (!chips.some((x) => bareAddress(x).toLowerCase() === bareAddress(c.token).toLowerCase())) onChange(join([...chips, c.token], pending))
+      }}
+    >
+      <label
+        className="field-inner"
+        onClick={(e) => {
+          // A label presses the first button inside it: pressing a person (or the word "To") pressed the first person's × and took
+          // them off the mail. Only the × itself removes; anywhere else puts the cursor in the box.
+          if ((e.target as HTMLElement).closest('button, input')) return
+          e.preventDefault()
+          input.current?.focus()
+        }}
+      >
         <span>{label}</span>
         <span className="rwrap">
           {chips.map((c, i) => {
             const addr = bareAddress(c)
             const bad = !EMAIL_RE.test(addr)
             return (
-              <span key={`${c}-${i}`} className={`rchip${bad ? ' bad' : ''}`}>
+              <span
+                key={`${c}-${i}`}
+                className={`rchip${bad ? ' bad' : ''}`}
+                title={`${bad ? c : addr}\nDrag to To, Cc or Bcc. Double-click to edit.`}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', c)
+                  carried = { token: c, from: self.current, remove: () => onChange(join(chips.filter((_, k) => k !== i), pending)) }
+                  window.setTimeout(() => onDragging?.(true), 0) // (changing the page during dragstart cancels the drag)
+                }}
+                onDragEnd={() => {
+                  carried = null
+                  onDragging?.(false)
+                }}
+                onDoubleClick={(e) => {
+                  e.preventDefault()
+                  edit(i)
+                }}
+              >
                 <span>{bad ? c : displayName(addr)}</span>
                 {bad && <span className="sr-only"> (not a valid address)</span>}
                 <button type="button" aria-label={`Remove ${c}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(join(chips.filter((_, k) => k !== i), pending))}>
@@ -77,6 +145,7 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot }:
             )
           })}
           <input
+            ref={input}
             value={pending}
             autoFocus={autoFocus}
             inputMode="email"

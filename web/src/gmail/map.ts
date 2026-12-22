@@ -64,6 +64,7 @@ export function toMessage(accountId: string, g: GMessage, labelNames: Record<str
     to: parseAddresses(header(p, 'to')),
     replyTo: replyToOf(p, from.email),
     cc: parseAddresses(header(p, 'cc')),
+    bcc: full ? parseAddresses(header(p, 'bcc')) : undefined,
     subject: decodeWords(header(p, 'subject') ?? '').trim() || '(no subject)',
     body: plain,
     html: bodies?.html || undefined,

@@ -32,7 +32,8 @@ import { Icon } from './Icon'
 import { WhenDialog } from './WhenDialog'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
 import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '../compose/paste'
-import { saysAttached } from '../compose/attachReminder'
+import { sendProblems } from '../compose/sendChecks'
+import type { SendProblem } from '../compose/sendChecks'
 import { autoCorrectAtCaret } from '../autocorrect'
 
 interface Props {
@@ -594,13 +595,29 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     if (folders > 0) onToast(folders === 1 ? "Folders can't be attached." : `${folders} folders can't be attached.`)
   }
 
+  // Dragging a person between To, Cc and Bcc: the hidden boxes show while the drag lasts, and stay only if someone landed in them.
+  const opened = useRef({ cc: false, bcc: false })
+  const recipDrag = (on: boolean) => {
+    if (on) {
+      opened.current = { cc: !showCc, bcc: !showBcc }
+      setShowCc(true)
+      setShowBcc(true)
+      return
+    }
+    const was = opened.current
+    opened.current = { cc: false, bcc: false }
+    window.setTimeout(() => {
+      if (was.cc && !latest.current.cc.trim()) setShowCc(false)
+      if (was.bcc && !latest.current.bcc.trim()) setShowBcc(false)
+    }, 0)
+  }
   const canSend = d.to.trim().length > 0
   const sigNow = sigInBody(d.body, accounts, d.accountId)
   const mySigs = accounts.find((a) => a.id === d.accountId)?.signatures ?? []
 
-  // "Forgot the attachment?": asked once per send; the answer is Attach files or Send anyway.
-  const [remind, setRemind] = useState<{ sendAt?: string } | null>(null)
-  const send = (sendAt?: string, attachmentChecked = false) => {
+  // Before a send: an empty subject, a forgotten attachment, a template blank not filled in. Asked once per send; never blocks.
+  const [remind, setRemind] = useState<{ sendAt?: string; problems: SendProblem[] } | null>(null)
+  const send = (sendAt?: string, checked = false) => {
     if (!canSend) {
       onToast('Add at least one recipient')
       return
@@ -610,8 +627,9 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
       onToast(`Fix the highlighted address: ${bad[0]}`)
       return
     }
-    if (!attachmentChecked && d.attachments.length === 0 && saysAttached(d.subject, d.body)) {
-      setRemind({ sendAt })
+    const problems = checked ? [] : sendProblems({ subject: d.subject, body: d.body, files: d.attachments.length })
+    if (problems.length > 0) {
+      setRemind({ sendAt, problems })
       return
     }
     // Offline: it goes into the outbox and is sent when the connection returns (the copy kept while writing is removed by the
@@ -1016,7 +1034,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         <RecipientField
           label="To"
           value={d.to}
-          onChange={(v) => setD((p) => ({ ...p, to: v }))}
+          onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, to: v }))}
           autoFocus={!d.to}
           rightSlot={
             !showCc || !showBcc ? (
@@ -1035,8 +1053,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             ) : undefined
           }
         />
-        {showCc && <RecipientField label="Cc" value={d.cc} onChange={(v) => setD((p) => ({ ...p, cc: v }))} autoFocus={!d.cc} />}
-        {showBcc && <RecipientField label="Bcc" value={d.bcc} onChange={(v) => setD((p) => ({ ...p, bcc: v }))} autoFocus={!d.bcc} />}
+        {showCc && <RecipientField label="Cc" value={d.cc} onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, cc: v }))} autoFocus={!d.cc && !opened.current.cc} />}
+        {showBcc && <RecipientField label="Bcc" value={d.bcc} onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, bcc: v }))} autoFocus={!d.bcc && !opened.current.bcc} />}
         {showReplyTo && <RecipientField label="Reply to" value={d.replyTo ?? ''} onChange={(v) => setD((p) => ({ ...p, replyTo: v }))} autoFocus={!d.replyTo} />}
         {(tips.length > 0 || d.readReceipt || d.followUpDays) && (
           <div className="mailtips" role="status">
@@ -1263,10 +1281,12 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
                 }}
               >
                 <div className="modal-head">
-                  <h2 id="att-remind-title">Forgot the attachment?</h2>
+                  <h2 id="att-remind-title">{remind.problems.length === 1 && remind.problems[0]?.kind === 'attachment' ? 'Forgot the attachment?' : 'Send this mail?'}</h2>
                 </div>
                 <div className="modal-body">
-                  <p>The mail mentions an attachment, but nothing is attached.</p>
+                  {remind.problems.map((p) => (
+                    <p key={p.kind}>{p.text}</p>
+                  ))}
                   <div className="modal-actions">
                     <button
                       type="button"
@@ -1279,6 +1299,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
                     >
                       Send anyway
                     </button>
+                    {remind.problems.some((p) => p.kind === 'attachment') ? (
                     <button
                       type="button"
                       className="btn primary"
@@ -1291,6 +1312,11 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
                     >
                       <Icon name="clip" size={16} /> Attach files
                     </button>
+                    ) : (
+                      <button type="button" className="btn primary" autoFocus onClick={() => setRemind(null)}>
+                        Go back
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

@@ -52,6 +52,8 @@ export interface Message {
   to: Person[]
   /** Where replies should go when it is not the sender (contact forms, notification systems) */
   replyTo?: Person[]
+  /** Bcc: only on our own sent mail and drafts (Gmail never tells a receiver). Undefined = read before Bcc was kept. */
+  bcc?: Person[]
   cc?: Person[]
   subject: string
   body: string

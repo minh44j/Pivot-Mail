@@ -751,15 +751,27 @@ export default function App() {
   )
 
   /** Fetch the whole conversation (bodies, attachments) when it is opened. */
+  const bccAsked = useRef(new Set<string>())
   const loadThread = useCallback(
-    async (m: Message, force = false, quiet = false) => {
+    async (m: Message, force = false, quiet = false): Promise<Message[]> => {
+      // Our own sent mail kept before Bcc was read: shown at once from the copy, and read again quietly (once) for its Bcc.
+      const askBcc = (xs: Message[]) => {
+        const key = `${m.accountId}/${m.threadId}`
+        if (quiet || !navigator.onLine || bccAsked.current.has(key) || !xs.some((x) => x.folder === 'sent' && x.bcc === undefined)) return
+        bccAsked.current.add(key)
+        void loadThread(m, true, true)
+      }
       const have = messagesRef.current.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId)
-      if (!force && have.length > 0 && have.every(isWhole)) return have
+      if (!force && have.length > 0 && have.every(isWhole)) {
+        askBcc(have)
+        return have
+      }
       // Windows app: the conversation is usually stored complete on this computer; open it from there at once.
       if (!force) {
         const local = await (platform.cache.thread(m.accountId, m.threadId) ?? Promise.resolve([]))
         if (local.length > 0 && local.length >= have.length && local.every(isWhole) && have.every((h) => local.some((x) => x.id === h.id))) {
           addStored(local)
+          askBcc(local)
           return local
         }
       }
@@ -1959,6 +1971,7 @@ export default function App() {
       from: { name: acc.name, email: acc.email },
       to: parseAddrs(d.to),
       cc: parseAddrs(d.cc),
+      bcc: parseAddrs(d.bcc),
       subject: d.subject.trim() || '(no subject)',
       body: htmlToPlain(d.body),
       html: d.body,
@@ -3693,6 +3706,7 @@ export default function App() {
             onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
             onUnsubscribe={(m) => setUnsub(m)}
             personInfo={personInfo}
+            mine={accounts.map((a) => a.email)}
             translations={translations}
             onTranslation={(m, act) => (act === 'close' ? setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n }) : void translateMsg(m, act))}
             onReact={(m, e) => void reactTo(m, e)}

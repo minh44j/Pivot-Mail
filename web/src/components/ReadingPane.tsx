@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Attachment, Message } from '../types'
+import type { Attachment, Message, Person } from '../types'
 import { formatFullDate } from '../util'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
@@ -9,6 +9,7 @@ import { EmptyState } from './EmptyState'
 import { MessageBody } from './MessageBody'
 import { ReaderFind } from './ReaderFind'
 import { SenderCard } from './SenderCard'
+import { MailDetails, RecipientLine } from './MailDetails'
 import { InviteCard, ReactionRow } from './MailExtras'
 import { TranslationBox } from './ReadTools'
 import type { Reaction } from './MailExtras'
@@ -48,6 +49,8 @@ interface Props {
   personInfo?: (email: string) => PersonInfo
   onMailTo?: (email: string) => void
   onSearchFor?: (q: string) => void
+  /** The person's own mailboxes: shown as "You" */
+  mine?: string[]
   onReact?: (m: Message, emoji: string) => void
   translations?: Record<string, { text: string; from: string; to: string } | 'busy'>
   /** 'close' hides the translation; a language code translates again into it */
@@ -56,11 +59,13 @@ interface Props {
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [] }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
   const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
+  // Mails whose full list of people (From, To, Cc, Bcc) is open.
+  const [details, setDetails] = useState<Set<string>>(new Set())
   useEffect(() => {
     if (!addrMenu) return
     const close = () => setAddrMenu(null)
@@ -166,22 +171,26 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   const addr = (email: string, name = '') => (
     <span
       className="addr"
-      onContextMenu={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        setAddrMenu({ x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 140), email, name })
-      }}
+      onClick={(e) => personMenu(e, { email, name })}
+      onContextMenu={(e) => personMenu(e, { email, name })}
     >
       {email}
     </span>
   )
-  const list = (xs: { name?: string; email: string }[]) =>
-    xs.map((t, i) => (
-      <span key={`${t.email}${i}`}>
-        {i > 0 && ', '}
-        {addr(t.email, t.name ?? '')}
-      </span>
-    ))
+  const toggleDetails = (id: string) =>
+    setDetails((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const personMenu = (e: React.MouseEvent<HTMLElement>, p: Person) => {
+    if (e.type === 'click' && !document.getSelection()?.isCollapsed) return // the address was being selected, not pressed
+    e.preventDefault()
+    e.stopPropagation()
+    const r = e.currentTarget.getBoundingClientRect()
+    setAddrMenu({ x: Math.max(8, Math.min(r.left, window.innerWidth - 240)), y: r.bottom + 210 > window.innerHeight ? Math.max(8, r.top - 200) : r.bottom + 4, email: p.email, name: p.name ?? '' })
+  }
   const copy = (text: string) => {
     setAddrMenu(null)
     void platform.copyText(text).then((ok) => onToast(ok ? 'Copied.' : "Couldn't copy."))
@@ -318,6 +327,20 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       <div className="reader-body">
       <div className="reader-scroll" tabIndex={-1} ref={scrollBox}>
       <div className="reader-zoom" style={{ zoom: zoom / 100 }}>
+        {shown.length > 1 && (
+          <div className="reader-all">
+            <span>{shown.length} messages</span>
+            {shown.every((m) => open.has(m.id)) ? (
+              <button type="button" className="link" onClick={() => setOpen(() => new Set([lastId]))}>
+                Close older mails
+              </button>
+            ) : (
+              <button type="button" className="link" onClick={() => setOpen(() => new Set(shown.map((m) => m.id)))}>
+                Open all
+              </button>
+            )}
+          </div>
+        )}
         {shown.map((m) => {
           const expanded = open.has(m.id)
           return (
@@ -362,10 +385,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                     <small className="msg-mail">
                       &lt;{addr(m.from.email, m.from.name)}&gt;
                     </small>
-                    <small className="msg-to">
-                      To: {list(m.to)}
-                      {m.cc && m.cc.length > 0 && <> · Cc: {list(m.cc)}</>}
-                    </small>
+                    <RecipientLine m={m} mine={mine} open={details.has(m.id)} onToggle={() => toggleDetails(m.id)} />
                   </span>
                 ) : (
                   /* Folded: one slim line, like a list row: who, the start of what they wrote, when. */
@@ -382,6 +402,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               </div>
               {expanded && (
                 <>
+                  {details.has(m.id) && <MailDetails m={m} mine={mine} onPerson={personMenu} onCopyAll={(xs) => copy(xs.map((p) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email)).join('; '))} />}
                   {messages.length > 1 && !isDraft && (
                     <div className="msg-actions" role="toolbar" aria-label={`Actions for the message from ${m.from.name}`}>
                       <button type="button" data-tone="blue" onClick={() => onReplyTo(false, m)} aria-label={`Reply to ${m.from.name}`}>
@@ -457,26 +478,24 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       {addrMenu &&
         createPortal(
           <div className="ctx addr-menu" role="menu" style={{ left: addrMenu.x, top: addrMenu.y, zIndex: 90 }} onMouseDown={(e) => e.stopPropagation()}>
+            {onMailTo && (
+              <button type="button" role="menuitem" onClick={() => { setAddrMenu(null); onMailTo(addrMenu.email) }}>
+                New mail to this person
+              </button>
+            )}
+            {onSearchFor && (
+              <button type="button" role="menuitem" onClick={() => { setAddrMenu(null); onSearchFor(`from:${addrMenu.email}`) }}>
+                Find mail from this person
+              </button>
+            )}
             <button type="button" role="menuitem" onClick={() => copy(addrMenu.email)}>
-              Copy
+              Copy address
             </button>
             {addrMenu.name && addrMenu.name !== addrMenu.email && (
               <button type="button" role="menuitem" onClick={() => copy(`${addrMenu.name} <${addrMenu.email}>`)}>
                 Copy name and address
               </button>
             )}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setAddrMenu(null)
-                const sel = document.getSelection()
-                const el = document.querySelector('.msg.open .msg-head')
-                if (sel && el) sel.selectAllChildren(el)
-              }}
-            >
-              Select all
-            </button>
           </div>,
           document.body,
         )}
