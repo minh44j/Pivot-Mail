@@ -38,6 +38,9 @@ const isMac = process.platform === 'darwin'
 /** Where a Mac downloads a newer version (a Mac app without Apple's paid certificate cannot replace itself). */
 const MAC_DOWNLOAD_PAGE = 'https://github.com/minh44j/Pivot-Mail/releases/latest'
 
+/** The colour behind every window before its page is drawn: the same as the page (--ground in web/src/look.css and static/*.css), so nothing flashes. */
+const ground = (dark?: boolean): string => (dark ? '#0f0f12' : '#e9eaee')
+
 interface Settings {
   company?: Company
   bounds?: { x: number; y: number; width: number; height: number; maximized?: boolean }
@@ -503,7 +506,7 @@ function openSignIn(query: Record<string, string> = {}): void {
       show: false,
       title: 'Pivot Mail',
       icon: nativeImage.createFromPath(asset('build', 'icon.png')),
-      backgroundColor: settings.dark ? '#0b1626' : '#eaf3fc',
+      backgroundColor: ground(settings.dark),
       autoHideMenuBar: true,
       webPreferences: { preload: asset('dist', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
     })
@@ -553,7 +556,7 @@ function createWindow(hidden = false, load = true): void {
     show: false,
     title: 'Pivot Mail',
     icon: nativeImage.createFromPath(asset('build', 'icon.png')),
-    backgroundColor: settings.dark ? '#0f0f12' : '#e9eaee',
+    backgroundColor: ground(settings.dark),
     autoHideMenuBar: true,
     webPreferences: {
       preload: asset('dist', 'preload.js'),
@@ -919,7 +922,7 @@ function bridge(): void {
   ipcMain.on('pm:theme', (e, theme: unknown) => {
     if (!win || !fromApp(e) || (theme !== 'light' && theme !== 'dark')) return
     const dark = theme === 'dark'
-    win.setBackgroundColor(dark ? '#141416' : '#ffffff')
+    win.setBackgroundColor(ground(dark))
     if (!!settings.dark !== dark) {
       settings.dark = dark
       saveSettings()

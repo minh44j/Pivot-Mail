@@ -420,7 +420,7 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
     const page1 = await w.evaluate(() => ({ url: location.protocol, h1: document.querySelector('h1')?.textContent, code: document.getElementById('code')?.textContent, dark: document.body.classList.contains('dark'), sh: document.documentElement.scrollHeight, ih: innerHeight }))
     console.log('   offline screen:', JSON.stringify(page1))
     ok('D35 no internet at start: a clear built-in screen (not a blank window), with the reason for IT', page1.url === 'file:' && page1.h1 === 'No internet connection' && /\(-\d+\)/.test(page1.code || '') && page1.sh <= page1.ih)
-    ok('D36 a person who chose dark mode gets a dark window and a dark screen from the first moment', page1.dark && (await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase())) === '#141416')
+    ok('D36 a person who chose dark mode gets a dark window and a dark screen from the first moment', page1.dark && (await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase())) === '#0f0f12')
     macShot('4-mac-no-internet.png')
     await w.screenshot({ path: path.join(os.tmpdir(), 'pm-offline-dark.png') })
     // the connection comes back: it opens by itself (checked every 5 s)
