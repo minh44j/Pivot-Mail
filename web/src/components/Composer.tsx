@@ -1,3 +1,4 @@
+import { Arc } from '../phone/Arc'
 import { combo } from '../shortcuts'
 import type { ZoomEvent } from '../zoomkeys'
 import { useEffect, useRef, useState } from 'react'
@@ -706,6 +707,12 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   }
 
   const phone = !useWide()
+  // The mail list steps back while a mail is written, and comes forward again as the window leaves.
+  useEffect(() => {
+    if (!phone) return
+    document.documentElement.classList.add('ph-writing')
+    return () => document.documentElement.classList.remove('ph-writing')
+  }, [phone])
   const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'templates' | 'signature'>(null)
   useBack(phone, () => close())
   const measure = () => setRect(readerBox())
@@ -873,6 +880,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         } else if (e.key === 'Escape') close()
       }}
     >
+      {phone && <Arc />}
       {phone && (
         <header className="ph-top ph-writetop">
           <button type="button" className="ph-ic" onClick={close} aria-label="Close and keep draft">
@@ -880,7 +888,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           </button>
           <span className="ph-title">
             <strong>{init.reply || /^(re|fwd?):/i.test(d.subject) ? (/^fwd?:/i.test(d.subject) ? 'Forward' : 'Reply') : 'New mail'}</strong>
-            <small className={saved === 'failed' || saved === 'nopics' ? 'save-warn' : undefined}>
+            <small key={saved} className={saved === 'failed' || saved === 'nopics' ? 'save-warn' : undefined}>
               {saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : (accounts.find((a) => a.id === d.accountId)?.email ?? '')}
             </small>
           </span>

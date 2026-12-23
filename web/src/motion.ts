@@ -10,6 +10,9 @@ import { flushSync } from 'react-dom'
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const MOVE = 220
 const OPEN = 180
+/** On a phone windows cover the whole screen and travel further: they get the time an iPhone gives them, and its curve. */
+export const PHONE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
+const onPhone = (): boolean => matchMedia('(max-width: 899px)').matches
 
 export const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -57,19 +60,22 @@ export function useGlide(count: string): React.RefObject<HTMLDivElement | null> 
 }
 
 /** A still picture of an element, laid exactly over it; it plays its way out and removes itself. */
-function picture(el: HTMLElement, frames: Keyframe[], duration: number): void {
+function picture(el: HTMLElement, frames: Keyframe[], duration: number, easing = 'cubic-bezier(0.4, 0, 1, 1)'): void {
   const r = el.getBoundingClientRect()
   if (r.width < 4 || r.height < 4 || el.innerHTML.length > 400_000) return
   const g = el.cloneNode(true) as HTMLElement
   // A copy does not carry what was typed into the boxes: write it over, so the copy looks like the original did.
   const live = el.querySelectorAll<HTMLInputElement>('input, textarea, select')
   g.querySelectorAll<HTMLInputElement>('input, textarea, select').forEach((c, i) => c.setAttribute('value', live[i]?.value ?? ''))
+  // A list box shows its first choice again when copied: tell it which one was picked.
+  const lists = el.querySelectorAll('select')
+  g.querySelectorAll('select').forEach((c, i) => c.options[lists[i]?.selectedIndex ?? -1]?.setAttribute('selected', ''))
   for (const n of [g, ...g.querySelectorAll('[id], [aria-label], [contenteditable], [role]')]) for (const a of ['id', 'aria-label', 'contenteditable', 'role']) n.removeAttribute(a)
   Object.assign(g.style, { position: 'fixed', inset: 'auto', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', animation: 'none', zIndex: '60' })
   const box = goingBox()
   box.append(g)
   const done = () => box.remove()
-  g.animate(frames, { duration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).onfinish = done
+  g.animate(frames, { duration, easing, fill: 'forwards' }).onfinish = done
   setTimeout(done, duration + 200)
 }
 
@@ -90,6 +96,12 @@ export function composerExit(kind: 'send' | 'close'): void {
   try {
     const el = composer()
     if (!el || reduced()) return
+    if (onPhone()) {
+      // Sent: the sheet gathers itself and flies up and away. Closed: it goes back down where it came from.
+      if (kind === 'send') picture(el, [{ opacity: 1, transform: 'none', borderRadius: '0' }, { opacity: 1, transform: 'scale(0.86)', borderRadius: '28px', offset: 0.42, easing: 'cubic-bezier(0.5, 0, 0.75, 0)' }, { opacity: 0.4, transform: 'translateY(-105%) scale(0.7)', borderRadius: '28px' }], 520, 'cubic-bezier(0.32, 0.72, 0, 1)')
+      else picture(el, [{ transform: 'none' }, { transform: 'translateY(102%)' }], 380, PHONE_EASE)
+      return
+    }
     picture(el, kind === 'send' ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate(24px, -36px) scale(0.97)' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], kind === 'send' ? MOVE : OPEN)
   } catch {
     /* motion only: never in the way of sending */
@@ -150,7 +162,7 @@ export function installLeaving(): void {
         const box = goingBox()
         box.append(n)
         n.querySelectorAll('*').forEach((x) => scrolled.has(x) && (x.scrollTop = scrolled.get(x) ?? 0))
-        setTimeout(() => box.remove(), OPEN)
+        setTimeout(() => box.remove(), onPhone() && !n.matches('.status-card') ? 300 : OPEN)
       }
     }
   }).observe(document.body, { childList: true, subtree: true })

@@ -26,3 +26,6 @@ Curves: coming in and moving `--ease` (quick, then settling); going out ease-in;
 5. Endless movement only in the empty pictures and while something is really loading. The pictures rest when the window is in the background.
 6. "Reduce motion" switches off everything except colour changes.
 7. A folder is called empty only after its mail was looked for: loading, no connection, failed, no search results and empty are five different pictures.
+
+## On a phone (Minhaj, 2026-12-23: "classy and premium")
+Screens cover everything and travel further, so they get 380 to 460 ms and the iPhone's curve (`--ph-ease`, `PHONE_EASE`). A mail slides in while the list steps back into the shade; the mail just read glows once on return. The writing screen rises and the app behind it becomes a card; sent, it gathers itself and flies up; closed, it goes down. Files and Settings rise and go back down. Markers (views, Mail / You) slide. New mail settles in from above. While mail is fetched a light runs along the arc. `audit/tools/phone-smooth.cjs` measures all of it on a slowed processor.

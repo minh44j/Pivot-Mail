@@ -4,9 +4,11 @@
   the left); sheets come from the bottom. Only transform and opacity move.
 */
 .phone-app,
+.composer,
 .sheet,
 .ph-top {
-  --ph-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* the iPhone's own curve: off at once, a long soft landing */
+  --ph-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --ph-tabs: 54px;
   /* the floating bar at the bottom: how far from the edge, and how much room the pages leave for it */
   --ph-off: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
@@ -66,27 +68,71 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--content);
-  transition: transform 320ms var(--ph-ease), filter 320ms var(--ph-ease);
+  background: var(--ph-night);
+  transition: transform 440ms var(--ph-ease);
+}
+/* the list steps back into the shade while a mail lies over it */
+.ph-home::after {
+  content: '';
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 440ms var(--ph-ease);
 }
 .ph-reader {
   z-index: 10;
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform 320ms var(--ph-ease), visibility 0s 320ms;
-  box-shadow: -12px 0 32px rgb(0 0 0 / 0.1);
+  transition: transform 440ms var(--ph-ease), visibility 0s 440ms;
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.16);
 }
 .phone-app[data-view='read'] .ph-reader {
   transform: none;
   visibility: visible;
-  transition: transform 320ms var(--ph-ease), visibility 0s;
+  transition: transform 440ms var(--ph-ease), visibility 0s;
 }
 .phone-app[data-view='read'] .ph-home {
-  transform: translateX(-22%);
-  filter: brightness(0.9);
+  transform: translateX(-28%);
+}
+.phone-app[data-view='read'] .ph-home::after {
+  opacity: 0.22;
+}
+/* what the mail says rises a little as its page arrives */
+.phone-app[data-view='read'] .ph-reader .reader-scroll {
+  animation: ph-rise 520ms 40ms var(--ph-ease) backwards;
+}
+@keyframes ph-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes ph-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+/* writing: the app becomes a card in the dark behind the new sheet */
+.app:has(> .phone-app) {
+  background: #05060f !important;
+}
+.phone-app {
+  transition: transform 460ms var(--ph-ease), border-radius 460ms var(--ph-ease), opacity 460ms;
+}
+.ph-writing .phone-app {
+  transform: translateY(10px) scale(0.94);
+  border-radius: 24px;
+  opacity: 0.7;
 }
 /* The iPhone already slid the screen away under the finger: no second slide on top. */
 .sys-back :is(.ph-home, .ph-reader, .ph-panel, .ph-shade) {
+  transition: none !important;
+}
+.sys-back .ph-home::after {
   transition: none !important;
 }
 .ph-page {
@@ -97,7 +143,7 @@
   flex-direction: column;
 }
 .ph-youpage {
-  animation: ph-in 220ms var(--ph-ease);
+  background: var(--ph-night);
 }
 @keyframes ph-in {
   from {
@@ -134,10 +180,10 @@
 .ph-mail {
   background: var(--ph-night);
 }
-.ph-mail > * {
+:is(.ph-mail, .ph-youpage, .ph-reader .reader, .composer) > :where(*) {
   position: relative;
 }
-.ph-mail > .ph-arc {
+:is(.ph-mail, .ph-youpage, .ph-reader .reader, .composer) > .ph-arc {
   position: absolute;
   top: 0;
   right: 0;
@@ -145,8 +191,51 @@
   height: calc(var(--safe-t) + 150px);
   pointer-events: none;
 }
-.ph-mail > .ph-top {
+:is(.ph-mail, .ph-youpage, .ph-reader .reader, .composer) > .ph-top {
   background: none;
+}
+/* a shorter top: the arc sits higher, so as much of it shows as over the list */
+:is(.ph-youpage, .ph-reader .reader, .composer) > .ph-arc {
+  top: -46px;
+}
+/* while mail is fetched a light runs along the arc; done, it fades where it is */
+.ph-arc-run {
+  fill: none;
+  stroke: #e4efff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 9 91;
+  opacity: 0;
+  animation: ph-run 1500ms linear infinite paused;
+  transition: opacity 600ms;
+}
+.ph-arc[data-live] .ph-arc-run {
+  opacity: 0.95;
+  animation-play-state: running;
+}
+@keyframes ph-run {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+/* the white sheets: the list, You, an open mail, a mail being written */
+.ph-listbox,
+.ph-youpage .ph-you {
+  animation: ph-sheet-in 420ms var(--ph-ease);
+}
+@keyframes ph-sheet-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(22px);
+  }
+}
+.ph-youtop {
+  padding-left: 18px;
+}
+.phone-app .ph-youtop h1 {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 25px;
 }
 .ph-top h1,
 .ph-top strong {
@@ -304,7 +393,16 @@
 }
 .ph-picktop,
 .ph-searchtop {
-  animation: ph-fade 160ms ease-out;
+  animation: ph-fade 240ms ease-out;
+}
+.ph-search {
+  animation: ph-grow 380ms var(--ph-ease);
+}
+@keyframes ph-grow {
+  from {
+    opacity: 0.3;
+    transform: translateX(36px);
+  }
 }
 @keyframes ph-fade {
   from {
@@ -468,7 +566,7 @@
   color: rgb(255 255 255 / 0.86);
   font: 500 13px/1 var(--font);
   touch-action: pan-x;
-  transition: background-color 200ms, color 200ms;
+  transition: color 240ms, transform 200ms var(--ph-ease);
 }
 /* one strip of glass, its end out of sight: it slides */
 .ph-chips {
@@ -495,8 +593,19 @@
   inset: -6px -3px;
 }
 .phone-app .ph-chip[aria-pressed='true'] {
-  background: #fff;
   color: #14152e;
+}
+.ph-mark {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 32px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}
+.ph-mark[data-ready] {
+  transition: transform 420ms var(--ph-ease), width 420ms var(--ph-ease);
 }
 :root .phone-app .status-banner {
   margin: 0 10px 10px;
@@ -535,7 +644,13 @@
 }
 .ph-rows {
   position: relative;
-  animation: ph-fade 200ms ease-out;
+  animation: ph-rows 360ms var(--ph-ease);
+}
+@keyframes ph-rows {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 .ph-end {
   height: calc(var(--ph-room) + 8px);
@@ -592,7 +707,7 @@
   top: 0;
   left: 0;
   right: 0;
-  transition: transform 260ms var(--ph-ease);
+  transition: transform 380ms var(--ph-ease);
 }
 .pr-day {
   display: flex;
@@ -859,6 +974,7 @@
   background: var(--accent-fill);
   color: var(--on-fill);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+  animation: ph-pop 380ms var(--ph-ease);
   transition: transform 160ms var(--ph-ease);
 }
 .ph-new:active {
@@ -897,17 +1013,30 @@
   min-width: 0;
   padding: 0;
   border: 0;
+  position: relative;
   border-radius: 23px;
   background: none;
   color: var(--label-2);
+  transition: color 240ms;
   font: 500 11px/1 var(--font);
 }
 .ph-tabs button:active .ph-tabic {
   transform: scale(0.9);
 }
 .ph-tabs [aria-current] {
-  background: var(--fill);
   color: var(--accent-text);
+}
+/* the marker slides from one to the other */
+.ph-tabs:not(.ph-acts)::before {
+  content: '';
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 23px;
+  background: var(--fill);
+  transition: transform 420ms var(--ph-ease);
+}
+[data-tab='you'] .ph-tabs:not(.ph-acts)::before {
+  transform: translateX(100%);
 }
 .ph-tabs [data-red] {
   color: var(--c-red);
@@ -951,7 +1080,7 @@
   right: 12px;
   width: auto;
   margin: 0;
-  animation: ph-up 220ms var(--ph-ease);
+  animation: ph-up 380ms var(--ph-ease);
 }
 .ph-acts button {
   color: var(--label);
@@ -973,7 +1102,7 @@
   z-index: 20;
   inset: 0;
   visibility: hidden;
-  transition: visibility 0s 300ms;
+  transition: visibility 0s 420ms;
 }
 .ph-drawer[data-open] {
   visibility: visible;
@@ -987,7 +1116,7 @@
 }
 .ph-shade {
   opacity: 0;
-  transition: opacity 260ms;
+  transition: opacity 360ms;
 }
 .ph-drawer[data-open] .ph-shade {
   opacity: 1;
@@ -998,7 +1127,7 @@
   width: min(84vw, 340px);
   background: var(--content);
   transform: translateX(-102%);
-  transition: transform 300ms var(--ph-ease);
+  transition: transform 420ms var(--ph-ease);
   touch-action: pan-y;
 }
 .ph-drawer[data-open] .ph-panel {
@@ -1112,8 +1241,8 @@
   background: var(--surface);
   box-shadow: 0 -8px 40px rgb(0 0 0 / 0.18);
   transform-origin: bottom;
-  animation: ph-sheet 300ms var(--ph-ease);
-  transition: transform 240ms var(--ph-ease);
+  animation: ph-sheet 420ms var(--ph-ease);
+  transition: transform 380ms var(--ph-ease);
   touch-action: pan-y;
 }
 .sheet::before {
@@ -1133,7 +1262,7 @@
   }
 }
 .going .ctx.mctx.sheet {
-  animation: ph-sheet-out 180ms ease-in forwards !important;
+  animation: ph-sheet-out 280ms cubic-bezier(0.4, 0, 0.7, 0.2) forwards !important;
 }
 @keyframes ph-sheet-out {
   to {
@@ -1182,9 +1311,10 @@
 }
 
 /* ---------- You ---------- */
-.ph-you {
-  padding-top: calc(var(--safe-t) + 16px);
-  background: linear-gradient(var(--ph-night), var(--ph-night)) 0 0 / 100% calc(var(--safe-t) + 52px) no-repeat local, var(--ground);
+.ph-youpage .ph-you {
+  padding-top: 16px;
+  border-radius: 20px 20px 0 0;
+  background: var(--ground);
 }
 .ph-card {
   overflow: hidden;
@@ -1307,15 +1437,18 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: var(--content);
+  background: var(--ph-night);
   box-shadow: none;
   animation: none;
   container-type: normal;
 }
 .ph-reader .reader.empty-reader {
   display: grid !important;
+  background: var(--content);
 }
 .ph-reader .reader-body {
+  border-radius: 20px 20px 0 0;
+  background: var(--content);
   flex: 1;
   min-height: 0;
   display: flex;
@@ -1496,8 +1629,21 @@
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: var(--content);
-    animation: ph-sheet 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    background: var(--ph-night);
+    animation: ph-sheet 460ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .going > .composer {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--ph-night);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+  }
+  .ph-writetop small {
+    animation: ph-fade 300ms ease-out;
   }
   .composer .composer-head,
   .composer .composer-bar {
@@ -1537,7 +1683,9 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 0 16px;
+    padding: 6px 16px 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--content);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1692,7 +1840,7 @@
     max-height: calc(var(--vvh, 100dvh) - 40px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     border-radius: 20px 20px 0 0;
-    animation: ph-modal-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: ph-modal-up 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
   }
   .keyboard .modal-backdrop {
     top: var(--vvt, 0);
@@ -1703,6 +1851,44 @@
     flex: 1;
     min-height: 46px;
   }
+}
+/* windows that fill the phone (Settings, a file) come up from the bottom and go back there */
+@media (max-width: 719px) {
+  :root .modal:not(.small) {
+    animation: ph-modal-up 460ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  :root .modal.preview {
+    animation-name: ph-file;
+  }
+  .modal.preview :is(.preview-img, .preview-frame, .preview-text) {
+    animation: ph-fade 320ms ease-out;
+  }
+  :root .going .modal {
+    animation: ph-sheet-out 290ms cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+  }
+  :root .going .modal-backdrop {
+    animation: go-fade 290ms ease-in forwards;
+  }
+}
+@keyframes ph-file {
+  from {
+    opacity: 0;
+    transform: translateY(9%) scale(0.9);
+    border-radius: 28px;
+  }
+}
+/* everything pressed gives a little */
+.phone-app :is(.ph-ic, .ph-text, .ph-chip, .ph-reply button, .ph-quick button, .att-btn, .ph-box) {
+  transition: transform 220ms var(--ph-ease), background-color 160ms, color 240ms;
+}
+.phone-app :is(.ph-ic, .ph-text, .ph-chip, .ph-reply button, .ph-quick button, .att-btn):active {
+  transform: scale(0.93);
+}
+.phone-app .ph-box:active {
+  transform: scale(0.97);
+}
+.ph-ic.on-flag svg {
+  animation: ph-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @keyframes ph-modal-up {
   from {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { SenderAvatar } from '../components/SenderAvatar'
 import { Icon } from '../components/Icon'
@@ -16,7 +16,7 @@ import { PULL_AT, armAt, commits, direction, pulled, stiff } from './swipe'
 /** Outlook's own measure on an iPhone: 87 points a mail, with two lines of its text. */
 const ROW = 86
 const HEAD = 36
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
 
 interface Props {
   rows: Row[]
@@ -96,6 +96,17 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
   useEffect(() => {
     if (box.current) box.current.scrollTop = 0
   }, [identity])
+  // Mail that arrives (or comes back with Undo) settles in from above while the others make room.
+  const known = useRef<{ identity: string; ids: Set<string> }>({ identity: '', ids: new Set() })
+  useLayoutEffect(() => {
+    const was = known.current
+    known.current = { identity, ids: new Set(rows.map((r) => r.msg.id)) }
+    if (was.identity !== identity || was.ids.size === 0 || reduced()) return
+    const fresh = rows.filter((r) => !was.ids.has(r.msg.id))
+    if (fresh.length > 12) return
+    for (const r of fresh)
+      box.current?.querySelector(`.pr[data-id="${CSS.escape(r.msg.id)}"] .pr-face`)?.animate([{ opacity: 0, transform: 'translateY(-16px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE })
+  }, [rows, identity])
 
   const from = win.top - ROW * 8
   const to = win.top + win.height + ROW * 8
@@ -117,7 +128,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       face.style.transform = ''
       const done = () => delete under.dataset.on
       if (reduced()) return done()
-      face.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 260, easing: EASE }).onfinish = done
+      face.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 380, easing: EASE }).onfinish = done
     }
     const drop = () => {
       if (!g) return
@@ -193,6 +204,8 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       const id = now.row.msg.id
       if (act === 'flag' || act === 'unread') {
         latest.current.onAction(id, act)
+        // The flag pops in as the mail glides back.
+        if (act === 'flag' && !reduced()) window.setTimeout(() => now.el.querySelector('.pr-flag')?.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.5)', offset: 0.55 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }), 90)
         return home(now.face, now.dx, now.under)
       }
       // The mail leaves the way it was pushed; then the ones below close up.
@@ -210,7 +223,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
         }, 450)
       }
       if (reduced()) return act2()
-      now.face.animate([{ transform: `translateX(${now.dx}px)` }, { transform: `translateX(${end}px)` }], { duration: Math.max(90, 170 * (1 - Math.abs(now.dx) / now.el.clientWidth)), easing: 'ease-out' }).onfinish = act2
+      now.face.animate([{ transform: `translateX(${now.dx}px)` }, { transform: `translateX(${end}px)` }], { duration: Math.max(120, 240 * (1 - Math.abs(now.dx) / now.el.clientWidth)), easing: 'ease-out' }).onfinish = act2
     }
     const click = (e: MouseEvent) => {
       const r = (e.target as Element).closest<HTMLElement>('.pr')
@@ -253,7 +266,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
     let on: boolean | null = null
     let at = 0
     const place = (y: number, glide = false) => {
-      t.style.transition = s.style.transition = glide ? `transform 280ms ${EASE}, opacity 200ms` : 'none'
+      t.style.transition = s.style.transition = glide ? `transform 420ms ${EASE}, opacity 260ms` : 'none'
       t.style.transform = y ? `translateY(${y}px)` : ''
       s.style.transform = `translate(-50%, ${y - 40}px)`
       s.style.opacity = String(Math.min(1, y / 40))

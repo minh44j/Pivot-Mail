@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../components/Icon'
@@ -17,7 +17,9 @@ import { initials } from '../util'
 import { muteAlerts, testAlert, turnAlertsOff, turnAlertsOn, useAlerts } from '../away'
 import { useBack } from './back'
 import { useDragAway } from './drag'
+import { Arc } from './Arc'
 import { PhoneList } from './PhoneList'
+import { Strip } from './Strip'
 import { SWIPE_CHOICES, setSwipes, useSwipes } from './prefs'
 import type { SwipeAction } from './prefs'
 
@@ -118,13 +120,21 @@ export function PhoneMail(p: PhoneProps) {
     if (k && !p.smart.includes(k)) p.onSmart(k)
     document.getElementById('message-list')?.scrollTo({ top: 0 })
   }
+  // Back in the list, the mail just read glows for a moment: the eye finds its place again.
+  const read = useRef('')
+  useEffect(() => {
+    if (reading || !read.current) return
+    const face = document.querySelector<HTMLElement>(`.phone-app .pr[data-id="${CSS.escape(read.current)}"] .pr-face`)
+    read.current = ''
+    if (face && !reduced()) face.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 14%, var(--content))' }, {}], { duration: 1100, easing: 'ease-out' })
+  }, [reading])
   const blank = searching && bar.query.trim() === ''
 
   return (
     <div className="phone-app" data-view={view} data-tab={tab}>
       <div className="ph-home" inert={reading || drawer || undefined}>
         <section className="ph-page ph-mail" aria-label="Mail" inert={tab !== 'mail' || undefined} hidden={tab !== 'mail'}>
-          <Arc />
+          <Arc live={p.sync.state === 'syncing'} />
           {picking ? (
             <header className="ph-top ph-picktop">
               <button type="button" className="ph-ic" aria-label="Stop selecting" onClick={() => setPicked([])}>
@@ -213,26 +223,15 @@ export function PhoneMail(p: PhoneProps) {
           )}
 
           {searching && !picking && (
-            <div className="ph-chips" role="group" aria-label="Search in">
-              {[...(bar.hereLabel ? [{ id: 'here' as const, label: bar.hereLabel }] : []), ...[...SEARCH_SCOPES].reverse()].map((o) => (
-                <button key={o.id} type="button" className="ph-chip" aria-pressed={bar.searchIn === o.id} onClick={() => bar.onSearchIn(o.id)}>
-                  {o.label}
-                </button>
-              ))}
-            </div>
+            <Strip key="in" label="Search in" items={[...(bar.hereLabel ? [{ id: 'here' as const, label: bar.hereLabel }] : []), ...[...SEARCH_SCOPES].reverse()].map((o) => ({ id: o.id, label: o.label, on: bar.searchIn === o.id, pick: () => bar.onSearchIn(o.id) }))} />
           )}
           {!searching && p.showSmart && (
-            <div className="ph-chips" role="group" aria-label="Show" inert={picking || undefined}>
-              <button type="button" className="ph-chip" aria-pressed={p.smart.length === 0} onClick={() => showOnly(null)}>
-                All
-              </button>
-              {VIEWS.map((d) => (
-                <button key={d.id} type="button" className="ph-chip" aria-pressed={p.smart.includes(d.id)} onClick={() => showOnly(p.smart.includes(d.id) ? null : d.id)}>
-                  <Icon name={d.icon} size={16} />
-                  {d.label}
-                </button>
-              ))}
-            </div>
+            <Strip
+              key="show"
+              label="Show"
+              off={picking}
+              items={[{ id: 'all', label: 'All', on: p.smart.length === 0, pick: () => showOnly(null) }, ...VIEWS.map((d) => ({ ...d, on: p.smart.includes(d.id), pick: () => showOnly(p.smart.includes(d.id) ? null : d.id) }))]}
+            />
           )}
           {p.banner}
 
@@ -244,6 +243,7 @@ export function PhoneMail(p: PhoneProps) {
               picked={picked}
               onOpen={(id) => {
                 ;(document.activeElement as HTMLElement | null)?.blur?.()
+                read.current = id
                 p.onOpen(id)
               }}
               onPick={toggle}
@@ -290,6 +290,10 @@ export function PhoneMail(p: PhoneProps) {
         </section>
 
         <section className="ph-page ph-youpage" aria-label="You" hidden={tab !== 'you'}>
+          <Arc />
+          <header className="ph-top ph-youtop">
+            <h1>You</h1>
+          </header>
           <You bar={bar} boxes={p.alertBoxes} onToast={p.onToast} />
         </section>
 
@@ -356,35 +360,6 @@ export function PhoneMail(p: PhoneProps) {
         />
       )}
     </div>
-  )
-}
-
-/** The light behind the top of the screen: one thin arc and its glow. Still, so it costs nothing while scrolling. */
-function Arc() {
-  return (
-    <svg className="ph-arc" viewBox="0 0 400 190" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="ph-arc-line" x1="0" x2="1">
-          <stop offset="0.12" stopColor="#4f8dff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#8fc0ff" />
-          <stop offset="0.74" stopColor="#a58bff" />
-          <stop offset="1" stopColor="#7a4dff" stopOpacity="0.1" />
-        </linearGradient>
-        <radialGradient id="ph-arc-glow" cx="0.72" cy="0.42" r="0.55">
-          <stop offset="0" stopColor="#4b63ff" stopOpacity="0.55" />
-          <stop offset="0.55" stopColor="#3b2fb8" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#1b1750" stopOpacity="0" />
-        </radialGradient>
-        <filter id="ph-arc-blur" x="-20%" y="-60%" width="140%" height="220%">
-          <feGaussianBlur stdDeviation="7" />
-        </filter>
-      </defs>
-      <rect width="400" height="190" fill="url(#ph-arc-glow)" />
-      <g fill="none" stroke="url(#ph-arc-line)">
-        <path d="M40 215 C150 105 270 28 430 62" strokeWidth="9" opacity="0.6" filter="url(#ph-arc-blur)" />
-        <path d="M40 215 C150 105 270 28 430 62" strokeWidth="1.4" />
-      </g>
-    </svg>
   )
 }
 
