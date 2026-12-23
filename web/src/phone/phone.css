@@ -1456,6 +1456,9 @@
   display: grid !important;
   background: var(--content);
 }
+:root .ph-reader .reader-body {
+  animation: none; /* the page itself is there at once; only what is written on it fades in */
+}
 .ph-reader .reader-body {
   border-radius: 20px 20px 0 0;
   background: var(--content);
