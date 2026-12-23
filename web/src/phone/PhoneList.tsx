@@ -264,6 +264,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
     let x0 = 0
     let on: boolean | null = null
     let at = 0
+    let fetching = 0
     const place = (y: number, glide = false) => {
       t.style.transition = s.style.transition = glide ? `transform 560ms ${EASE}, opacity 420ms` : 'none'
       t.style.transform = y ? `translateY(${y}px)` : ''
@@ -305,12 +306,18 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       busy.current = true
       s.classList.add('busy')
       place(54, true)
-      const least = new Promise((r) => window.setTimeout(r, 650))
-      void Promise.allSettled([latest.current.onRefresh?.(), least]).then(() => {
+      // The wheel only says "I heard you", then goes. Fetching carries on by itself: new mail slides in when it is there, and a
+      // failure says so (Minhaj, 2026-12-23: a wheel that waits for the end makes it look slow).
+      const now = performance.now()
+      if (now > fetching) {
+        fetching = now + 30_000 // a second pull does not start another one meanwhile
+        void Promise.resolve(latest.current.onRefresh?.()).catch(() => {}).finally(() => (fetching = 0))
+      }
+      window.setTimeout(() => {
         busy.current = false
         s.classList.remove('busy')
         place(0, true)
-      })
+      }, 900)
     }
     el.addEventListener('touchstart', start, { passive: true })
     el.addEventListener('touchmove', move, { passive: false })
