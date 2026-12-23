@@ -40,10 +40,10 @@
   --r-pill: 999px;
 
   /* motion */
-  --t-hover: 140ms; /* colour and ground under the mouse */
-  --t-open: 180ms; /* menus, popovers, tooltips, folding */
-  --t-move: 220ms; /* windows and panels */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-hover: 180ms; /* colour and ground under the mouse */
+  --t-open: 260ms; /* menus, popovers, tooltips, folding */
+  --t-move: 380ms; /* windows and panels */
+  --ease: cubic-bezier(0.3, 0.2, 0.2, 1);
 
   /* layers, from the page up */
   --z-raised: 2;
@@ -56,8 +56,16 @@
   --z-menu: 90;
   --z-tip: 120;
 }
+/* The mail list keeps its own movement. */
+.list {
+  --t-hover: 140ms;
+  --t-open: 180ms;
+  --t-move: 220ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  .list {
     --t-open: 1ms;
     --t-move: 1ms;
   }

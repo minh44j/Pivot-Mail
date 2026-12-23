@@ -7,8 +7,12 @@
 .composer,
 .sheet,
 .ph-top {
-  /* the iPhone's own curve: off at once, a long soft landing */
-  --ph-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  /* starts softly, never far in one picture, a long landing (Minhaj 2026-12-23: "creamy"; the earlier curve was half way in 80 ms) */
+  --ph-ease: cubic-bezier(0.3, 0.2, 0.2, 1);
+  /* a whole screen, a panel or marker, something small */
+  --ph-long: 680ms;
+  --ph-mid: 580ms;
+  --ph-short: 260ms;
   --ph-tabs: 54px;
   /* the floating bar at the bottom: how far from the edge, and how much room the pages leave for it */
   --ph-off: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
@@ -68,8 +72,9 @@
   inset: 0;
   display: flex;
   flex-direction: column;
+  will-change: transform; /* kept ready, so nothing has to be drawn anew as it starts to move */
   background: var(--ph-night);
-  transition: transform 440ms var(--ph-ease);
+  transition: transform var(--ph-long) var(--ph-ease);
 }
 /* the list steps back into the shade while a mail lies over it */
 .ph-home::after {
@@ -80,19 +85,19 @@
   background: #000;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 440ms var(--ph-ease);
+  transition: opacity var(--ph-long) var(--ph-ease);
 }
 .ph-reader {
   z-index: 10;
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform 440ms var(--ph-ease), visibility 0s 440ms;
+  transition: transform var(--ph-long) var(--ph-ease), visibility 0s var(--ph-long);
   box-shadow: -12px 0 32px rgb(0 0 0 / 0.16);
 }
 .phone-app[data-view='read'] .ph-reader {
   transform: none;
   visibility: visible;
-  transition: transform 440ms var(--ph-ease), visibility 0s;
+  transition: transform var(--ph-long) var(--ph-ease), visibility 0s;
 }
 .phone-app[data-view='read'] .ph-home {
   transform: translateX(-28%);
@@ -102,7 +107,7 @@
 }
 /* what the mail says rises a little as its page arrives */
 .phone-app[data-view='read'] .ph-reader .reader-scroll {
-  animation: ph-rise 520ms 40ms var(--ph-ease) backwards;
+  animation: ph-rise 700ms 60ms var(--ph-ease) backwards;
 }
 @keyframes ph-rise {
   from {
@@ -121,7 +126,7 @@
   background: #05060f !important;
 }
 .phone-app {
-  transition: transform 460ms var(--ph-ease), border-radius 460ms var(--ph-ease), opacity 460ms;
+  transition: transform var(--ph-long) var(--ph-ease), opacity var(--ph-long) var(--ph-ease);
 }
 .ph-writing .phone-app {
   transform: translateY(10px) scale(0.94);
@@ -228,7 +233,7 @@
 /* the white sheets: the list, You, an open mail, a mail being written */
 .ph-listbox,
 .ph-youpage .ph-you {
-  animation: ph-sheet-in 420ms var(--ph-ease);
+  animation: ph-sheet-in var(--ph-mid) var(--ph-ease);
 }
 @keyframes ph-sheet-in {
   from {
@@ -383,7 +388,7 @@
   background: var(--ph-glass);
   box-shadow: var(--ph-edge);
   color: #fff;
-  transition: transform 160ms var(--ph-ease), background-color 160ms;
+  transition: transform var(--ph-short) var(--ph-ease), background-color 160ms;
 }
 .ph-tools button::after {
   content: '';
@@ -400,10 +405,10 @@
 }
 .ph-picktop,
 .ph-searchtop {
-  animation: ph-fade 240ms ease-out;
+  animation: ph-fade 380ms ease-in-out;
 }
 .ph-search {
-  animation: ph-grow 380ms var(--ph-ease);
+  animation: ph-grow var(--ph-mid) var(--ph-ease);
 }
 @keyframes ph-grow {
   from {
@@ -573,7 +578,7 @@
   color: rgb(255 255 255 / 0.86);
   font: 500 13px/1 var(--font);
   touch-action: pan-x;
-  transition: color 240ms, transform 200ms var(--ph-ease);
+  transition: color 240ms, transform var(--ph-short) var(--ph-ease);
 }
 /* one strip of glass, its end out of sight: it slides */
 .ph-chips {
@@ -581,10 +586,8 @@
   margin: 2px 0 12px 10px;
   padding: 3px 14px 3px 3px;
   border-radius: 13px 0 0 13px;
-  background: var(--ph-glass);
+  background: rgb(38 40 78 / 0.72); /* not a live blur: an iPhone would work it out again for every picture while the screen moves */
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 1px 0 0 rgb(255 255 255 / 0.13), inset 0 -1px 0 rgb(255 255 255 / 0.13);
-  -webkit-backdrop-filter: blur(7px);
-  backdrop-filter: blur(7px);
 }
 /* Selecting mails: the strip waits, so the list does not jump under the finger. */
 .ph-chips[inert] {
@@ -612,7 +615,7 @@
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
 }
 .ph-mark[data-ready] {
-  transition: transform 420ms var(--ph-ease), width 420ms var(--ph-ease);
+  transition: transform var(--ph-mid) var(--ph-ease), width var(--ph-mid) var(--ph-ease);
 }
 :root .phone-app .status-banner {
   margin: 0 10px 10px;
@@ -651,7 +654,7 @@
 }
 .ph-rows {
   position: relative;
-  animation: ph-rows 360ms var(--ph-ease);
+  animation: ph-rows var(--ph-mid) var(--ph-ease);
 }
 @keyframes ph-rows {
   from {
@@ -714,7 +717,7 @@
   top: 0;
   left: 0;
   right: 0;
-  transition: transform 380ms var(--ph-ease);
+  transition: transform var(--ph-mid) var(--ph-ease);
 }
 .pr-day {
   display: flex;
@@ -764,7 +767,7 @@
   color: #fff;
   opacity: 0;
   transform: scale(0.6);
-  transition: opacity 140ms, transform 220ms var(--ph-ease);
+  transition: opacity 140ms, transform var(--ph-short) var(--ph-ease);
 }
 .pr.picked .pr-tick {
   opacity: 1;
@@ -981,8 +984,8 @@
   background: var(--accent-fill);
   color: var(--on-fill);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
-  animation: ph-pop 380ms var(--ph-ease);
-  transition: transform 160ms var(--ph-ease);
+  animation: ph-pop var(--ph-mid) var(--ph-ease);
+  transition: transform var(--ph-short) var(--ph-ease);
 }
 .ph-new:active {
   transform: scale(0.95);
@@ -1040,7 +1043,7 @@
   inset: 4px 50% 4px 4px;
   border-radius: 23px;
   background: var(--fill);
-  transition: transform 420ms var(--ph-ease);
+  transition: transform var(--ph-mid) var(--ph-ease);
 }
 [data-tab='you'] .ph-tabs:not(.ph-acts)::before {
   transform: translateX(100%);
@@ -1052,7 +1055,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  transition: transform 160ms var(--ph-ease);
+  transition: transform var(--ph-short) var(--ph-ease);
 }
 .ph-tabic b,
 .ph-badge {
@@ -1087,7 +1090,7 @@
   right: 12px;
   width: auto;
   margin: 0;
-  animation: ph-up 380ms var(--ph-ease);
+  animation: ph-up var(--ph-mid) var(--ph-ease);
 }
 .ph-acts button {
   color: var(--label);
@@ -1109,7 +1112,7 @@
   z-index: 20;
   inset: 0;
   visibility: hidden;
-  transition: visibility 0s 420ms;
+  transition: visibility 0s var(--ph-long);
 }
 .ph-drawer[data-open] {
   visibility: visible;
@@ -1123,7 +1126,7 @@
 }
 .ph-shade {
   opacity: 0;
-  transition: opacity 360ms;
+  transition: opacity var(--ph-long) var(--ph-ease);
 }
 .ph-drawer[data-open] .ph-shade {
   opacity: 1;
@@ -1134,7 +1137,7 @@
   width: min(84vw, 340px);
   background: var(--content);
   transform: translateX(-102%);
-  transition: transform 420ms var(--ph-ease);
+  transition: transform var(--ph-mid) var(--ph-ease);
   touch-action: pan-y;
 }
 .ph-drawer[data-open] .ph-panel {
@@ -1229,7 +1232,7 @@
 .sheet-shade {
   position: fixed;
   z-index: var(--z-menu);
-  animation: ph-fade 200ms ease-out;
+  animation: ph-fade 420ms ease-in-out;
 }
 :root .ctx.mctx.sheet {
   position: fixed;
@@ -1248,8 +1251,8 @@
   background: var(--surface);
   box-shadow: 0 -8px 40px rgb(0 0 0 / 0.18);
   transform-origin: bottom;
-  animation: ph-sheet 420ms var(--ph-ease);
-  transition: transform 380ms var(--ph-ease);
+  animation: ph-sheet var(--ph-mid) var(--ph-ease);
+  transition: transform var(--ph-mid) var(--ph-ease);
   touch-action: pan-y;
 }
 .sheet::before {
@@ -1269,7 +1272,7 @@
   }
 }
 .going .ctx.mctx.sheet {
-  animation: ph-sheet-out 280ms cubic-bezier(0.4, 0, 0.7, 0.2) forwards !important;
+  animation: ph-sheet-out 460ms cubic-bezier(0.3, 0.2, 0.2, 1) forwards !important;
 }
 @keyframes ph-sheet-out {
   to {
@@ -1637,7 +1640,7 @@
     border: 0;
     border-radius: 0;
     background: var(--ph-night);
-    animation: ph-sheet 460ms cubic-bezier(0.32, 0.72, 0, 1);
+    animation: ph-sheet 680ms cubic-bezier(0.3, 0.2, 0.2, 1);
   }
   .going > .composer {
     display: flex;
@@ -1645,12 +1648,12 @@
     overflow: hidden;
     padding: 0;
     border: 0;
-    border-radius: 0;
+    border-radius: 24px;
     background: var(--ph-night);
     box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
   }
   .ph-writetop small {
-    animation: ph-fade 300ms ease-out;
+    animation: ph-fade 380ms ease-in-out;
   }
   .composer .composer-head,
   .composer .composer-bar {
@@ -1847,7 +1850,7 @@
     max-height: calc(var(--vvh, 100dvh) - 40px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     border-radius: 20px 20px 0 0;
-    animation: ph-modal-up 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: ph-modal-up 580ms cubic-bezier(0.3, 0.2, 0.2, 1) both;
   }
   .keyboard .modal-backdrop {
     top: var(--vvt, 0);
@@ -1862,31 +1865,32 @@
 /* windows that fill the phone (Settings, a file) come up from the bottom and go back there */
 @media (max-width: 719px) {
   :root .modal:not(.small) {
-    animation: ph-modal-up 460ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: ph-modal-up 680ms cubic-bezier(0.3, 0.2, 0.2, 1) both;
   }
   :root .modal.preview {
     animation-name: ph-file;
   }
   .modal.preview :is(.preview-img, .preview-frame, .preview-text) {
-    animation: ph-fade 320ms ease-out;
+    animation: ph-fade 420ms ease-in-out;
   }
+  :root .settings-backdrop.leaving .settings-modal,
   :root .going .modal {
-    animation: ph-sheet-out 290ms cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+    animation: ph-sheet-out 520ms cubic-bezier(0.3, 0.2, 0.2, 1) forwards;
   }
+  :root .settings-backdrop.leaving,
   :root .going .modal-backdrop {
-    animation: go-fade 290ms ease-in forwards;
+    animation: go-fade 480ms ease-in-out forwards;
   }
 }
 @keyframes ph-file {
   from {
     opacity: 0;
-    transform: translateY(9%) scale(0.9);
-    border-radius: 28px;
+    transform: translateY(8%) scale(0.92);
   }
 }
 /* everything pressed gives a little */
 .phone-app :is(.ph-ic, .ph-text, .ph-chip, .ph-reply button, .ph-quick button, .att-btn, .ph-box) {
-  transition: transform 220ms var(--ph-ease), background-color 160ms, color 240ms;
+  transition: transform var(--ph-short) var(--ph-ease), background-color 160ms, color 240ms;
 }
 .phone-app :is(.ph-ic, .ph-text, .ph-chip, .ph-reply button, .ph-quick button, .att-btn):active {
   transform: scale(0.93);
@@ -1895,7 +1899,7 @@
   transform: scale(0.97);
 }
 .ph-ic.on-flag svg {
-  animation: ph-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: ph-pop var(--ph-mid) cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @keyframes ph-modal-up {
   from {

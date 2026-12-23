@@ -183,7 +183,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     window.setTimeout(() => {
       take()
       setLeaving((l) => l.filter((x) => x !== id))
-    }, 170)
+    }, 250)
   }
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')

@@ -19,7 +19,7 @@ const PHONE = {
     p.on('pageerror', (e) => bad.push(`${n} ${width}: ${e.message}`))
     await p.goto(url + (o.hash ?? '#demo')); await p.waitForTimeout(800)
     try { if (act) await act(p) } catch (e) { bad.push(`${n} ${width}: could not open (${e.message.split('\n')[0]})`) }
-    await p.waitForTimeout(450)
+    await p.waitForTimeout(850)
     await p.screenshot({ path: `${out}/${n}-${width}.jpg`, type: 'jpeg', quality: 80 })
     for (const x of await p.evaluate(() => {
       const r = []; if (document.documentElement.scrollWidth > innerWidth) r.push('page scrolls sideways')

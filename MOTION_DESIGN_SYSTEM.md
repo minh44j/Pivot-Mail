@@ -5,12 +5,12 @@
 | Name (`web/src/tokens.css`) | Time | For |
 |---|---|---|
 | (press) | 90 ms | A button answering a press |
-| `--t-hover` | 140 ms | Colour under the mouse, a window going away |
-| `--t-open` | 180 ms | Menus, details, notices, tooltips |
-| `--t-move` | 220 ms | Things that travel: mails, the writing window |
+| `--t-hover` | 180 ms | Colour under the mouse, a window going away |
+| `--t-open` | 260 ms | Menus, details, notices, tooltips |
+| `--t-move` | 380 ms | Things that travel: mails, the writing window |
 | (scenes) | 3.5 to 6.5 s | The pictures in an empty reading area |
 
-Curves: coming in and moving `--ease` (quick, then settling); going out ease-in; the pictures ease-in-out. No bounce.
+Curve: `--ease` (starts softly, lands softly; never more than about 8 % of the way in one picture. Minhaj, 2026-12-23: "superfast, not smooth and creamy"); going out ease-in-out; the pictures ease-in-out. No bounce.
 
 ## What to use
 - **Something changes place** (opens, folds, is removed): wrap the change in `glide(which elements, change)` from `web/src/motion.ts`.
@@ -28,4 +28,4 @@ Curves: coming in and moving `--ease` (quick, then settling); going out ease-in;
 7. A folder is called empty only after its mail was looked for: loading, no connection, failed, no search results and empty are five different pictures.
 
 ## On a phone (Minhaj, 2026-12-23: "classy and premium")
-Screens cover everything and travel further, so they get 380 to 460 ms and the iPhone's curve (`--ph-ease`, `PHONE_EASE`). A mail slides in while the list steps back into the shade; the mail just read glows once on return. The writing screen rises and the app behind it becomes a card; sent, it gathers itself and flies up; closed, it goes down. Files and Settings rise and go back down. Markers (views, Mail / You) slide. New mail settles in from above. While mail is fetched a light runs along the arc. `audit/tools/phone-smooth.cjs` measures all of it on a slowed processor.
+Screens cover everything and travel further, so they get 580 to 680 ms (`--ph-mid`, `--ph-long`) and the same soft curve (`--ph-ease`). No live blur, moving corners or redrawn glow: an iPhone stutters on them. A mail slides in while the list steps back into the shade; the mail just read glows once on return. The writing screen rises and the app behind it becomes a card; sent, it gathers itself and flies up; closed, it goes down. Files and Settings rise and go back down. Markers (views, Mail / You) slide. New mail settles in from above. While mail is fetched a light runs along the arc. `audit/tools/phone-smooth.cjs` measures all of it on a slowed processor.

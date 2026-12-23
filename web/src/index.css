@@ -5269,7 +5269,8 @@ a.btn.google.real:hover {
 /* ---- Motion for the message list (Minhaj 2026-12-02) ----
    Only transform and opacity, and only on rows that change: nothing runs on rows that merely scroll into view. Short (about
    150-280 ms), one easing. "Reduce motion" in the computer's settings switches all of it off (last block). */
-:root, .list { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); }
+:root, .list { --ease-out: cubic-bezier(0.3, 0.2, 0.2, 1); --ease-in: cubic-bezier(0.4, 0, 0.6, 1); }
+.list { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); }
 /* Rows are placed by transform, so when rows above change they glide to their new place instead of jumping. */
 .row, .group-head { transition: transform 240ms var(--ease-out), background-color 160ms ease; }
 /* removed row: slides out to the left and fades while the rows below close up */
@@ -5457,8 +5458,8 @@ a.btn.google.real:hover {
 
 /* ---- Settings as a window over the mail (Minhaj 2026-12-02) ---- */
 .settings-backdrop { z-index: var(--z-dialog-top); }
-.settings-backdrop.leaving { animation: settings-fade-out var(--t-open) ease-in both; pointer-events: none; }
-.settings-backdrop.leaving .settings-modal { animation: settings-out var(--t-open) cubic-bezier(0.4, 0, 1, 1) both; }
+.settings-backdrop.leaving { animation: settings-fade-out var(--t-open) ease-in-out both; pointer-events: none; }
+.settings-backdrop.leaving .settings-modal { animation: settings-out var(--t-open) ease-in-out both; }
 @keyframes settings-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes settings-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(0.985); } }
 @media (prefers-reduced-motion: reduce) { .settings-backdrop.leaving, .settings-backdrop.leaving .settings-modal { animation: none; } }

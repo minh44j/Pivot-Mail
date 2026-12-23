@@ -290,15 +290,15 @@ export function SettingsPage(p: Props) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const isAdmin = p.role === 'admin'
   const dialog = useRef<HTMLDivElement>(null)
-  /** Closing fades the window out first (about 180 ms), unless the person asked for less motion. */
+  /** Closing fades the window out first (a phone: slides it down), unless the person asked for less motion. */
+  const phone = !useWide()
   const [leaving, setLeaving] = useState(false)
   const close = () => {
     if (leaving) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return p.onBack()
     setLeaving(true)
-    window.setTimeout(p.onBack, 180)
+    window.setTimeout(p.onBack, phone ? 500 : 250)
   }
-  const phone = !useWide()
   useBack(phone, close)
   useEffect(() => {
     dialog.current?.focus()

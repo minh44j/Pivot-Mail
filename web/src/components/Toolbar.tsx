@@ -91,7 +91,7 @@ function Menu(props: { label: string; className?: string; trigger: (open: boolea
     window.setTimeout(() => {
       setPos(null)
       setLeaving(false)
-    }, 140)
+    }, 180)
   }, [])
 
   useEffect(() => {

@@ -1125,9 +1125,9 @@
 
 /* On their way out: windows, menus, notices. Nobody can press them any more. */
 .going { pointer-events: none; }
-.going .modal-backdrop { animation: go-fade var(--t-hover) ease-in forwards; }
-.going .modal { animation: go-down var(--t-hover) ease-in forwards; }
-.going > :is(.mctx, .sender-card) { animation: go-up 110ms ease-in forwards; }
+.going .modal-backdrop { animation: go-fade var(--t-open) ease-in-out forwards; }
+.going .modal { animation: go-down var(--t-open) ease-in-out forwards; }
+.going > :is(.mctx, .sender-card) { animation: go-up var(--t-hover) ease-in-out forwards; }
 .going > .status-card { animation: toast-out var(--t-open) ease-in forwards; margin: 0; }
 @keyframes go-fade { to { opacity: 0; } }
 @keyframes go-down { to { opacity: 0; transform: translateY(6px) scale(0.985); } }

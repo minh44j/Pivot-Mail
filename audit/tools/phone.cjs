@@ -24,8 +24,8 @@ const subject = (p, n = 0) => row(p, n).locator('.pr-sub').innerText()
 const has = (p, s) => p.locator('.pr-sub', { hasText: s }).count()
 const view = (p) => p.locator('.phone-app').getAttribute('data-view')
 const tap = (l) => l.tap()
-const settled = (p) => p.waitForTimeout(540)
-const back = async (p) => { await p.goBack(); await p.waitForTimeout(540) }
+const settled = (p) => p.waitForTimeout(760)
+const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
   'swipe right deletes, Undo brings it back': async (p) => { const s = await subject(p); const [x, y] = await mid(row(p)); await finger(p, x - 80, y, 220, 4, { rest: 80 }); await until(async () => !(await has(p, s)), 'still in the list'); await p.locator('.status-card-action', { hasText: 'Undo' }).tap(); await until(async () => (await has(p, s)) === 1, 'Undo did not bring it back') },
   'swipe left flags, again takes it off': async (p) => { const [x, y] = await mid(row(p, 1)); await finger(p, x + 80, y, -200, 3, { rest: 80 }); await until(() => row(p, 1).locator('.pr-flag').count(), 'no flag'); await settled(p); ok(!(await row(p, 1).locator('.pr-face').evaluate((e) => e.style.transform)), 'the row did not come back'); await finger(p, x + 80, y, -200, 3, { rest: 80 }); await until(async () => !(await row(p, 1).locator('.pr-flag').count()), 'flag stayed') },
