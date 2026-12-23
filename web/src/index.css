@@ -964,20 +964,43 @@ small {
   width: 100%;
   height: 100%;
   overflow: auto;
-  padding: 16px;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y; /* two fingers are ours (PdfPages.tsx) */
   background: var(--fill-2, #e9e9ee);
 }
+/* --z: how much larger. The space around the pages grows with them, so a spot stays under the fingers. */
 .pdf-sheets {
+  --z: 1;
   display: grid;
   justify-items: center;
-  gap: 12px;
+  gap: calc(12px * var(--z));
+  box-sizing: border-box;
+  width: calc(100% * var(--z));
+  padding: calc(16px * var(--z));
 }
-.pdf-page {
-  max-width: 100%;
-  height: auto;
+.pdf-sheet {
+  width: 100%;
+  max-width: calc(1100px * var(--z));
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
-  animation: ctx-in var(--t-move) var(--ease);
+}
+.pdf-page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: pdf-in 320ms ease-in-out;
+}
+.pdf-page[data-again] {
+  animation: none;
+}
+@keyframes pdf-in {
+  from {
+    opacity: 0;
+  }
+}
+.pdf-wait {
+  position: absolute;
+  inset-inline: 0;
 }
 .pdf-note {
   text-align: center;

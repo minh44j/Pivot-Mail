@@ -2204,3 +2204,14 @@
     margin-right: 4px;
   }
 }
+
+/* A PDF on the phone: as wide as the screen allows, and nothing in the top that has nothing to do. */
+@media (max-width: 899px) {
+  .pdf-sheets {
+    gap: calc(8px * var(--z));
+    padding: calc(8px * var(--z)) calc(8px * var(--z)) calc((env(safe-area-inset-bottom, 0px) + 16px) * var(--z));
+  }
+  .preview-head[data-only] :is([aria-label='Previous attachment'], [aria-label='Next attachment']) {
+    display: none !important;
+  }
+}

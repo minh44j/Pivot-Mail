@@ -10,8 +10,12 @@ import { FileIcon } from './FileIcon'
 import { Icon } from './Icon'
 import { PdfPages } from './PdfPages'
 
-/** The browser's own PDF viewer is missing in the Windows and Mac apps (Electron leaves it off): pages are drawn instead. */
-const nativePdf = (): boolean => typeof navigator === 'undefined' || (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false
+/**
+ * The browser's own PDF viewer is missing in the Windows and Mac apps (Electron leaves it off): pages are drawn instead. Phones and
+ * tablets say they have one, but inside a page it stays white (iPhone) or shows a button (Android): drawn there too.
+ */
+const handheld = (): boolean => /iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const nativePdf = (): boolean => typeof navigator === 'undefined' || ((navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false && !handheld())
 
 interface Props {
   files: Attachment[]
@@ -106,7 +110,7 @@ export function AttachmentPreview({ files, index, onIndex, onClose, onDownload, 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal preview" role="dialog" aria-modal="true" aria-label={`Preview of ${a.name}`}>
-        <div className="preview-head">
+        <div className="preview-head" data-only={files.length === 1 || undefined}>
           <button type="button" className="icon-btn" style={{ display: 'inline-grid' }} onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label="Previous attachment">
             <Icon name="back" />
           </button>
