@@ -61,6 +61,7 @@ table.zip { width: 100%; }
 
 /* PowerPoint */
 .pptx-box { display: flex; justify-content: center; }
+.pptx-box .pptx-preview-wrapper { height: auto !important; overflow: visible !important; background: none !important; }
 
 /* Attached mail */
 .mail-head { background: #fff; padding: 16px 20px; border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--line); }
@@ -75,3 +76,15 @@ table.zip { width: 100%; }
 /* TIFF pages */
 .pages { display: grid; justify-items: center; gap: 12px; }
 .page { max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); }
+
+/* On a phone: the words of a letter as wide as the screen (as Word itself does there), not a sheet of paper squeezed into it. */
+@media (max-width: 640px) {
+  #out { padding: 10px 8px 28px; }
+  .docx-box .docx-wrapper > section.docx { width: auto !important; min-height: 0 !important; padding: 20px 16px !important; overflow-x: auto; box-sizing: border-box; }
+  .docx-box section.docx > header, .docx-box section.docx > footer { min-height: 0 !important; margin: 0 !important; }
+  .docx-box img { max-width: 100% !important; height: auto !important; }
+  .docx-box p { hyphens: manual; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { flex: none; padding: 9px 14px; border-radius: 9px; }
+  table.grid td, table.grid th { padding: 6px 9px; }
+}
