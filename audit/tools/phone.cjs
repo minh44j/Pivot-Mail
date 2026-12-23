@@ -27,6 +27,7 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'a notice is pushed away with a finger': async (p) => { const [x, y] = await mid(row(p)); await finger(p, x - 80, y, 220, 4, { rest: 80 }); const c = p.locator('.notices .status-card'); await c.waitFor(); await p.waitForTimeout(700); const b = await c.boundingBox(); ok(Math.abs(b.x + b.width / 2 - 195) < 3 && b.width < 360, 'not a pill in the middle'); await finger(p, b.x + 50, b.y + 20, 0, 60, { gap: 10 }); await until(async () => !(await c.count()), 'still there', 1500); ok(!(await p.locator('.phone-app[data-view="read"]').count()), 'opened a mail') },
   'text size: larger and smaller in the menu, list and open mail, kept': async (p) => {
     const size = (l) => l.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), sub = () => size(row(p).locator('.pr-sub')), tall = async () => Math.round((await row(p).boundingBox()).height)
     const more = () => tap(p.getByLabel('More', { exact: true }))

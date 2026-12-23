@@ -150,9 +150,15 @@ export function installLeaving(): void {
   // A notice stands in a stack: its place is noted while it is there.
   const places = new WeakMap<Element, DOMRect>()
   const cards = (n: Node): HTMLElement[] => (!(n instanceof HTMLElement) ? [] : n.matches('.status-card') ? [n] : n.matches('.notices') ? Array.from(n.querySelectorAll<HTMLElement>('.status-card')) : [])
+  const note = () => {
+    const box = document.querySelector<HTMLElement>('.notices')
+    const b = box?.getBoundingClientRect()
+    if (box && b) box.querySelectorAll<HTMLElement>('.status-card').forEach((c) => places.set(c, new DOMRect(b.left + c.offsetLeft, b.top + c.offsetTop, c.offsetWidth, c.offsetHeight)))
+  }
   new MutationObserver((list) => {
     for (const m of list) {
-      for (const n of m.addedNodes) for (const c of cards(n)) requestAnimationFrame(() => places.set(c, c.getBoundingClientRect()))
+      // (from the box it stands in, not from where it is drawn: it may still be gliding there; and again when the stack changes)
+      if ((m.target as Element).matches?.('.notices') || [...m.addedNodes].some((n) => cards(n).length > 0)) requestAnimationFrame(note)
       // The last notice goes together with the box around it.
       for (const n of [...m.removedNodes].flatMap((x) => (x instanceof HTMLElement && x.matches('.notices') ? cards(x) : [x]))) {
         if (!(n instanceof HTMLElement) || !n.matches(LEAVES) || document.contains(n) || (m.target as Element).closest?.('.going') || reduced()) continue
@@ -163,7 +169,7 @@ export function installLeaving(): void {
         const box = goingBox()
         box.append(n)
         n.querySelectorAll('*').forEach((x) => scrolled.has(x) && (x.scrollTop = scrolled.get(x) ?? 0))
-        setTimeout(() => box.remove(), onPhone() && !n.matches('.status-card') ? 510 : OPEN)
+        setTimeout(() => box.remove(), n.matches('.status-card') ? 340 : onPhone() ? 510 : OPEN)
       }
     }
   }).observe(document.body, { childList: true, subtree: true })

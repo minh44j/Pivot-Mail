@@ -1059,7 +1059,6 @@
 /* Menus and lists that open: one shadow, corners that follow each other (12 outside, 6 inside). */
 :root :is(.popover, .ctx, .suggest, .recip-pop, .mention-menu, .sender-card) { border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow); }
 :root :is(.menu-item, .ctx button:not(.swatch), .suggest-item, .recip-pop li, .mention-menu button) { border-radius: var(--r-sm); }
-:root .status-card { border: 0; box-shadow: var(--shadow); }
 :root :is(.ctx, .popover) .menu-head { color: var(--label-3); font-weight: var(--fw-label); }
 
 /* One arrow for every list that drops down. */
@@ -1128,7 +1127,8 @@
 .going .modal-backdrop { animation: go-fade var(--t-open) ease-in-out forwards; }
 .going .modal { animation: go-down var(--t-open) ease-in-out forwards; }
 .going > :is(.mctx, .sender-card) { animation: go-up var(--t-hover) ease-in-out forwards; }
-.going > .status-card { animation: toast-out var(--t-open) ease-in forwards; margin: 0; }
+.going > .status-card { animation: toast-out 340ms ease-in-out forwards; margin: 0; }
+.going > .status-card .draw { animation: none; }
 @keyframes go-fade { to { opacity: 0; } }
 @keyframes go-down { to { opacity: 0; transform: translateY(6px) scale(0.985); } }
 @keyframes go-up { to { opacity: 0; transform: translateY(-3px); } }
@@ -1144,7 +1144,6 @@
 /* An icon moves only when what it says changes. */
 .reader-actions button[aria-pressed='true'] svg { animation: icon-set var(--t-open) var(--ease); }
 @keyframes icon-set { from { transform: scale(0.8); opacity: 0.4; } }
-.status-card.success .status-card-icon svg { animation: icon-set var(--t-move) var(--ease) 80ms both; }
 
 /* ---------- nothing to show: a small picture in the middle of the reading area ---------- */
 .scene {

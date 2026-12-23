@@ -53,7 +53,7 @@ import { midsOfRows, matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSe
 import { Welcome } from './components/Welcome'
 import { fetchWeather } from './weather'
 import type { Weather } from './weather'
-import { Notices } from './components/Notices'
+import { Notices, NoticeSign } from './components/Notices'
 import type { BarProps, HistoryItem } from './components/Toolbar'
 import type { Notice, NoticeKind } from './components/Notices'
 import { sanitizeEmailHtml, splitQuotedText } from './mailhtml'
@@ -105,7 +105,7 @@ import { SignIn } from './components/SignIn'
 import { PerformancePage } from './components/PerformancePage'
 import { SettingsPage } from './components/SettingsPage'
 import { SettingsContext, mergeColours } from './settings'
-import { MAC_SYSTEM_KEYS, MOD, combo, isMac } from './shortcuts'
+import { MAC_SYSTEM_KEYS, combo, isMac } from './shortcuts'
 import { watchForUpdates } from './update'
 import { rememberCopiedEmail } from './emailClipboard'
 import { SMART, smartMatches } from './smart'
@@ -399,7 +399,7 @@ export default function App() {
   /** One status card. Wording that says something went wrong is shown as an error without every caller having to say so. */
   const showToast = useCallback(
     (text: string, opts?: { kind?: NoticeKind; action?: Notice['action']; sticky?: boolean; duration?: number }) => {
-      const kind = opts?.kind ?? (/\b(couldn'?t|could not|can'?t|cannot|failed|not sent|not allowed|error|refused|blocked|over gmail|please attach|did not accept|did not confirm|didn'?t|not available|unavailable|is not a gmail|can only be|only mail that|put back|try again|offline, so)/i.test(text) ? 'error' : 'success')
+      const kind = opts?.kind ?? (/\b(couldn'?t|could not|can'?t|cannot|failed|not sent|not allowed|error|refused|blocked|over gmail|please attach|did not accept|did not confirm|didn'?t|not available|unavailable|is not a gmail|can only be|only mail that|put back|try again|offline, so|at least one|enter a valid|fix the highlighted)/i.test(text) ? 'error' : /^(nothing to undo|you are offline)/i.test(text) ? 'info' : 'success')
       const id = ++noticeSeq.current
       setNotices((l) => {
         const rest = l.filter((n) => n.text !== text)
@@ -2853,7 +2853,7 @@ export default function App() {
             realUndo.current.push({ before, inverse: async () => void (await call(['UNREAD'], [])) })
             inboxUnreadStale.current = true
             void pollRef.current()
-            showToast(`${total} message${total === 1 ? '' : 's'} marked as read.${wide ? ` ${combo('Z')} to undo.` : ''}`)
+            doneToast(`${total} message${total === 1 ? '' : 's'} marked as read`)
           },
           () => {
             restoreLocal(before)
@@ -2863,7 +2863,7 @@ export default function App() {
       return
     }
     patch(ids, { unread: false })
-    showToast(`${ids.length} message${ids.length === 1 ? '' : 's'} marked as read.${wide ? ` ${combo('Z')} to undo.` : ''}`)
+    doneToast(`${ids.length} message${ids.length === 1 ? '' : 's'} marked as read`)
   }
   const emptyDeleted = () => {
     if (realMode) {
@@ -3216,9 +3216,8 @@ export default function App() {
     setMessages((prev) => prev.map((m) => byId.get(m.id) ?? m))
   }
 
-  /** Says what was done, with the way back: the keys on a computer, a button on a phone. */
+  /** Says what was done, with the way back in it (Ctrl+Z does the same). */
   const doneToast = (text: string) => {
-    if (wide) return showToast(`${text} · ${MOD}+Z to undo`)
     const entry = realMode ? realUndo.current.at(-1) : undoStack.current.at(-1)
     showToast(text, { action: { label: 'Undo', onClick: () => undoRef.current(entry) }, duration: 5000 })
   }
@@ -4460,9 +4459,7 @@ export default function App() {
               if (sendingCount > 0 || outboxActive) {
                 return (
                   <div className="status-card progress" role="status">
-                    <span className="status-card-icon" aria-hidden="true">
-                      <span className="spinner" />
-                    </span>
+                    <NoticeSign kind="progress" />
                     <span className="status-card-text">{n > 1 ? `Sending ${n}…` : 'Sending…'}</span>
                   </div>
                 )

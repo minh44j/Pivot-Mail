@@ -1965,13 +1965,26 @@
   .app:has(.phone-app:not([data-view='read'])[data-tab]) .notices {
     bottom: calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 64px);
   }
+  :root .notices {
+    align-items: center;
+  }
   :root .status-card {
-    border-radius: 14px;
+    --t-toast: var(--ph-mid);
+    min-height: 48px;
+    border-radius: 16px;
+    transition: transform var(--ph-short) var(--ph-ease);
+    touch-action: none;
+  }
+  .status-card-text,
+  .status-card-action {
     font-size: 14px;
   }
   .status-card-action {
     min-height: 40px;
-    font-size: 14px;
+  }
+  .status-card.stays .status-card-x {
+    width: 36px;
+    height: 40px;
   }
 }
 
