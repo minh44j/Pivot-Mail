@@ -208,10 +208,14 @@ async function lookAt(box: Box, mark: { history_id: string; checked_at: string }
     // Read or moved meanwhile (on the computer): no alert.
     if (m.data?.labelIds?.includes('INBOX') && m.data.labelIds.includes('UNREAD')) mails.push(m.data)
   })
+  // Our own mailboxes often send without a name ("support@…"): the alert then says whose it is.
+  const nameless = [...new Set(mails.map((m) => fromOf(header(m, 'from'))).filter((f) => f.name.toLowerCase() === f.email && /^[a-z0-9._+-]+@(?:pivotscl|pivottmc)\.com$/.test(f.email)).map((f) => f.email))]
+  const ours = nameless.length ? await select<{ email: string; display_name: string }>('mail_accounts', `email=${inList(nameless.map(encodeURIComponent))}&select=email,display_name`).catch(() => []) : []
+  const known = Object.fromEntries(ours.map((x) => [x.email, x.display_name.trim()]))
   let n = 0
   await Promise.all(
     phones.map(async (s) => {
-      for (const a of alertsFor(box, mails, s)) if (await sendAlert(s, a)) n++
+      for (const a of alertsFor(box, mails, s, known)) if (await sendAlert(s, a)) n++
     }),
   )
   return n
@@ -239,8 +243,29 @@ export function decodeWords(s: string): string {
 
 const plain = (s: string): string => s.replace(/&#(\d+);/g, (_, n: string) => (Number(n) > 0 && Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : '')).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[\u200b-\u200d\u034f\ufeff\u00ad]/g, '').replace(/\s+/g, ' ').trim()
 
+/** The subject with "Re:" and "Fwd:" said once, not five times. */
+const subjectOf = (m: Meta): string => {
+  const s = decodeWords(header(m, 'subject')).replace(/\s+/g, ' ').trim()
+  return s.replace(/^((?:re|fwd?)\s*:)\s*(?:(?:re|fwd?)\s*:\s*)+/i, '$1 ') || '(no subject)'
+}
+
+/** The first words that say something: without the subject again, without "Dear team,", and ending at a whole word. */
+export function gist(snippet: string, subject: string): string {
+  let s = plain(snippet)
+  if (s.toLowerCase().startsWith(subject.toLowerCase())) s = s.slice(subject.length).replace(/^[\s.,:;|–—-]+/, '')
+  s = s.replace(/^(?:dear|hello|hi|hey|good (?:morning|afternoon|evening|day)|greetings)\b[^,.!?:]{0,40}[,!]\s*/i, '') || s
+  if (s.length <= 100) return s
+  const cut = s.slice(0, 100)
+  return `${(cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut).replace(/[\s.,:;|–—-]+$/, '')}…`
+}
+
 /** Up to three mails are named one by one; more become one line, so a busy minute does not fill the phone. */
-export function alertsFor(box: Pick<Box, 'id' | 'email'>, mails: Meta[], s: Pick<Subscription, 'skip'>): Alert[] {
+export function alertsFor(box: Pick<Box, 'id' | 'email'>, mails: Meta[], s: Pick<Subscription, 'skip'>, known: Record<string, string> = {}): Alert[] {
+  /** The person's name; without one the name of our own mailbox, else the address. */
+  const who = (m: Meta) => {
+    const f = fromOf(header(m, 'from'))
+    return f.name.toLowerCase() === f.email ? known[f.email] || f.email : f.name
+  }
   const skip = new Set(s.skip)
   const list = mails.filter((m) => {
     const { email } = fromOf(header(m, 'from'))
@@ -248,12 +273,12 @@ export function alertsFor(box: Pick<Box, 'id' | 'email'>, mails: Meta[], s: Pick
     return email !== box.email && !skip.has(`${box.id}/${m.threadId}`) && !parts.some((x) => x && skip.has(skipHash(x)))
   })
   if (list.length > 3) {
-    const names = [...new Set(list.map((m) => fromOf(header(m, 'from')).name))]
+    const names = [...new Set(list.map(who))]
     return [{ title: `${list.length} new mails`, body: `${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}\n${box.email}`, tag: `box-${box.id}`, url: `/?open=${box.id}` }]
   }
   return list.map((m) => ({
-    title: fromOf(header(m, 'from')).name,
-    body: [decodeWords(header(m, 'subject')).trim() || '(no subject)', plain(m.snippet ?? '').slice(0, 140)].filter(Boolean).join('\n'),
+    title: who(m),
+    body: [subjectOf(m), gist(m.snippet ?? '', subjectOf(m))].filter(Boolean).join('\n'),
     tag: `mail-${m.id}`,
     url: `/?open=${box.id}:${m.id}`,
   }))

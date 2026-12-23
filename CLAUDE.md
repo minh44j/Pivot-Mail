@@ -41,7 +41,7 @@ light and dark, a still arc of light, glass buttons, the views (Unread, Flagged,
   offered never goes from the device until the server has given it back). Not handed over (offline, server down) = it waits on the
   device as before and says so.
 - Phone alerts: every minute the server looks at Gmail's change list of mailboxes whose person has alerts on, and sends the sender,
-  subject and first line encrypted to that phone. Nothing of a mail is stored or logged on the server. Keep it that way.
+  subject and first line encrypted to that phone. Nothing of a mail is stored or logged on the server. Keep it that way. The look (2026-12-23): sender's name (our own mailboxes by their name), subject, then the first words without the greeting. The line "from Pivot Mail" is the iPhone's own and cannot be removed, also not with "Pivot Mail" as the title (he tried).
 - The timer is in the database (`background_tick`, pg_cron, `web/db/migrations/0007_away.sql`), calls `web/api/background.ts` with a
   random password from the vault, and only when there is something to do.
 - Vercel's free plan allows 12 server functions; `web/api` now has exactly 12. A new endpoint goes into an existing file.
