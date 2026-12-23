@@ -10,7 +10,6 @@ import { EmptyState } from '../components/EmptyState'
 import type { EmptyKind } from '../components/EmptyState'
 import { suggestContacts } from '../data/contacts'
 import { reduced } from '../motion'
-import { SMART } from '../smart'
 import type { SmartKey } from '../smart'
 import { SEARCH_SCOPES } from '../searchScope'
 import type { MobileView, Row } from '../types'
@@ -63,13 +62,19 @@ export interface PhoneProps {
 
 type Tab = 'mail' | 'you'
 
-const FILTER_ICON: Record<SmartKey, IconName> = { unread: 'inbox', important: 'important', followup: 'flag', attachments: 'clip', today: 'clock' }
+/** The views under the title, in the order they are used most. */
+const VIEWS: { id: SmartKey; label: string; icon: IconName }[] = [
+  { id: 'unread', label: 'Unread', icon: 'mail' },
+  { id: 'followup', label: 'Flagged', icon: 'flag' },
+  { id: 'attachments', label: 'Files', icon: 'clip' },
+  { id: 'important', label: 'Important', icon: 'important' },
+  { id: 'today', label: 'Today', icon: 'clock' },
+]
 
 export function PhoneMail(p: PhoneProps) {
   const { bar, view, setView, picked, setPicked } = p
   const [tab, setTab] = useState<Tab>('mail')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [filters, setFilters] = useState(false)
   const [more, setMore] = useState(false)
   const searchBox = useRef<HTMLInputElement>(null)
   const searching = searchOpen || bar.query.trim() !== ''
@@ -105,15 +110,21 @@ export function PhoneMail(p: PhoneProps) {
     if (searching) closeSearch()
   }
 
-  // Like Outlook, the top is one line. Under it only what matters: which mailbox, or that there is no connection.
   const offline = p.sync.state === 'offline'
-  const under = offline ? 'Offline' : p.mailbox ? p.subtitle : ''
+  const under = offline ? 'Offline' : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : 'Nothing unread', p.subtitle].filter(Boolean).join(' · ')
+  /** One view at a time: All, or one of the others. */
+  const showOnly = (k: SmartKey | null) => {
+    for (const on of p.smart) if (on !== k) p.onSmart(on)
+    if (k && !p.smart.includes(k)) p.onSmart(k)
+    document.getElementById('message-list')?.scrollTo({ top: 0 })
+  }
   const blank = searching && bar.query.trim() === ''
 
   return (
     <div className="phone-app" data-view={view} data-tab={tab}>
       <div className="ph-home" inert={reading || drawer || undefined}>
         <section className="ph-page ph-mail" aria-label="Mail" inert={tab !== 'mail' || undefined} hidden={tab !== 'mail'}>
+          <Arc />
           {picking ? (
             <header className="ph-top ph-picktop">
               <button type="button" className="ph-ic" aria-label="Stop selecting" onClick={() => setPicked([])}>
@@ -178,7 +189,10 @@ export function PhoneMail(p: PhoneProps) {
                   {p.mailbox ? p.mailbox.name.trim().charAt(0).toUpperCase() : <Icon name="layers" size={16} />}
                 </span>
                 <span className="ph-title">
-                  <h1>{p.title}</h1>
+                  <h1>
+                    <span>{p.title}</span>
+                    <Icon name="chevron" size={16} />
+                  </h1>
                   {under && (
                     <small>
                       {offline && <i className="sync-dot offline" aria-hidden="true" />}
@@ -191,11 +205,6 @@ export function PhoneMail(p: PhoneProps) {
                 <button type="button" aria-label="Search mail" onClick={openSearch}>
                   <Icon name="search" size={20} />
                 </button>
-                {p.showSmart && (
-                  <button type="button" aria-label="Filter" aria-haspopup="menu" data-on={p.smart.length > 0 || undefined} onClick={() => setFilters(true)}>
-                    <Icon name="filter" size={20} />
-                  </button>
-                )}
                 <button type="button" aria-label="More" aria-haspopup="menu" onClick={() => setMore(true)}>
                   <Icon name="more" size={20} />
                 </button>
@@ -212,12 +221,15 @@ export function PhoneMail(p: PhoneProps) {
               ))}
             </div>
           )}
-          {!searching && !picking && p.showSmart && p.smart.length > 0 && (
-            <div className="ph-chips" role="group" aria-label="Filters that are on">
-              {SMART.filter((d) => p.smart.includes(d.id)).map((d) => (
-                <button key={d.id} type="button" className="ph-chip" aria-label={`Remove filter ${d.label}`} onClick={() => p.onSmart(d.id)}>
+          {!searching && p.showSmart && (
+            <div className="ph-chips" role="group" aria-label="Show" inert={picking || undefined}>
+              <button type="button" className="ph-chip" aria-pressed={p.smart.length === 0} onClick={() => showOnly(null)}>
+                All
+              </button>
+              {VIEWS.map((d) => (
+                <button key={d.id} type="button" className="ph-chip" aria-pressed={p.smart.includes(d.id)} onClick={() => showOnly(p.smart.includes(d.id) ? null : d.id)}>
+                  <Icon name={d.icon} size={16} />
                   {d.label}
-                  <Icon name="close" size={14} />
                 </button>
               ))}
             </div>
@@ -331,14 +343,6 @@ export function PhoneMail(p: PhoneProps) {
         {p.reader}
       </div>
 
-      {filters && (
-        <ContextMenu
-          x={0}
-          y={0}
-          onClose={() => setFilters(false)}
-          entries={[{ type: 'head', label: 'Show only' }, ...SMART.map((d): MenuEntry => ({ type: 'item', label: d.label, icon: p.smart.includes(d.id) ? 'check' : FILTER_ICON[d.id], onSelect: () => p.onSmart(d.id) }))]}
-        />
-      )}
       {more && (
         <ContextMenu
           x={0}
@@ -352,6 +356,35 @@ export function PhoneMail(p: PhoneProps) {
         />
       )}
     </div>
+  )
+}
+
+/** The light behind the top of the screen: one thin arc and its glow. Still, so it costs nothing while scrolling. */
+function Arc() {
+  return (
+    <svg className="ph-arc" viewBox="0 0 400 190" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="ph-arc-line" x1="0" x2="1">
+          <stop offset="0.12" stopColor="#4f8dff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#8fc0ff" />
+          <stop offset="0.74" stopColor="#a58bff" />
+          <stop offset="1" stopColor="#7a4dff" stopOpacity="0.1" />
+        </linearGradient>
+        <radialGradient id="ph-arc-glow" cx="0.72" cy="0.42" r="0.55">
+          <stop offset="0" stopColor="#4b63ff" stopOpacity="0.55" />
+          <stop offset="0.55" stopColor="#3b2fb8" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#1b1750" stopOpacity="0" />
+        </radialGradient>
+        <filter id="ph-arc-blur" x="-20%" y="-60%" width="140%" height="220%">
+          <feGaussianBlur stdDeviation="7" />
+        </filter>
+      </defs>
+      <rect width="400" height="190" fill="url(#ph-arc-glow)" />
+      <g fill="none" stroke="url(#ph-arc-line)">
+        <path d="M40 215 C150 105 270 28 430 62" strokeWidth="9" opacity="0.6" filter="url(#ph-arc-blur)" />
+        <path d="M40 215 C150 105 270 28 430 62" strokeWidth="1.4" />
+      </g>
+    </svg>
   )
 }
 

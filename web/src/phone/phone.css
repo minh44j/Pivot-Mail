@@ -11,6 +11,10 @@
   /* the floating bar at the bottom: how far from the edge, and how much room the pages leave for it */
   --ph-off: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
   --ph-room: calc(var(--ph-off) + var(--ph-tabs) + 16px);
+  /* the top of every phone screen: deep blue in light and dark alike, glass on it */
+  --ph-night: #0b0c24;
+  --ph-glass: rgb(255 255 255 / 0.11);
+  --ph-edge: inset 0 0 0 1px rgb(255 255 255 / 0.13);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -108,10 +112,41 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: calc(54px + var(--safe-t));
+  min-height: calc(56px + var(--safe-t));
   padding: calc(var(--safe-t) + 4px) 6px 4px;
-  background: var(--content);
-  color: var(--label);
+  background: var(--ph-night);
+  color: #fff;
+}
+.phone-app .ph-top :is(.ph-ic, .ph-text),
+.ph-writetop :is(.ph-ic, .ph-text) {
+  color: #fff;
+}
+.ph-top :is(.ph-ic, .ph-text, .ph-box):active {
+  background: var(--ph-glass);
+}
+.ph-top small {
+  color: rgb(255 255 255 / 0.72) !important;
+}
+:is(.ph-readtop, .ph-writetop) {
+  min-height: calc(52px + var(--safe-t));
+}
+/* ---------- the light behind the list's top ---------- */
+.ph-mail {
+  background: var(--ph-night);
+}
+.ph-mail > * {
+  position: relative;
+}
+.ph-mail > .ph-arc {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: calc(var(--safe-t) + 150px);
+  pointer-events: none;
+}
+.ph-mail > .ph-top {
+  background: none;
 }
 .ph-top h1,
 .ph-top strong {
@@ -145,7 +180,7 @@
   background: var(--fill);
 }
 .ph-ic.on-flag {
-  color: #d9730d;
+  color: #ffa64d !important;
 }
 .ph-ic.on-flag svg {
   fill: currentColor;
@@ -165,8 +200,8 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 44px;
+  gap: 11px;
+  height: 48px;
   padding: 0 8px 0 10px;
   border: 0;
   border-radius: 14px;
@@ -179,31 +214,41 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   background: var(--ac, var(--accent-fill));
   color: #fff;
   font-size: 14px;
   font-weight: 600;
 }
 .ph-ava[data-all] {
-  background: var(--accent-fill);
-  color: var(--on-fill);
+  background: var(--ph-glass);
+  box-shadow: var(--ph-edge);
+  color: #fff;
 }
 .ph-title {
   flex: 1;
   min-width: 0;
   display: block;
 }
-/* On its own the name is Outlook's size; with a line under it, both fit the same height. */
-.phone-app .ph-box h1:only-child {
+.phone-app .ph-box h1 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font-size: 21px;
-  line-height: 26px;
+  font-weight: 700;
+  line-height: 25px;
+  letter-spacing: -0.02em;
 }
-.phone-app .ph-box h1:not(:only-child) {
-  font-size: 17px;
-  line-height: 20px;
+.ph-box h1 span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ph-box h1 svg {
+  flex: none;
+  opacity: 0.75;
 }
 .ph-title strong {
   display: block;
@@ -223,52 +268,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* search, filter and more, together */
+/* search and more: two pieces of glass */
 .ph-tools {
   flex: none;
   display: flex;
-  height: 38px;
-  margin-right: 8px;
-  border-radius: 19px;
-  background: var(--fill);
+  gap: 8px;
+  margin-right: 10px;
 }
 .ph-tools button {
   position: relative;
   display: grid;
   place-items: center;
-  width: 42px;
+  width: 38px;
   height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 19px;
-  background: none;
-  color: var(--label);
+  border-radius: 12px;
+  background: var(--ph-glass);
+  box-shadow: var(--ph-edge);
+  color: #fff;
+  transition: transform 160ms var(--ph-ease), background-color 160ms;
 }
 .ph-tools button::after {
   content: '';
   position: absolute;
-  inset: -4px 0;
+  inset: -4px;
 }
 .ph-tools button:active {
-  background: var(--fill);
-}
-.ph-tools [data-on] {
-  color: var(--accent-text);
-}
-.ph-tools [data-on]::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.phone-app .sync-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
+  transform: scale(0.93);
+  background: rgb(255 255 255 / 0.2);
 }
 .ph-picktop h1 {
   flex: 1;
@@ -295,8 +323,15 @@
   margin: 0 0 0 8px;
   padding: 0 4px 0 12px;
   border-radius: 12px;
-  background: var(--fill);
-  color: var(--label-3);
+  background: var(--ph-glass);
+  box-shadow: var(--ph-edge);
+  color: rgb(255 255 255 / 0.72);
+}
+.ph-search input::placeholder {
+  color: rgb(255 255 255 / 0.72);
+}
+.phone-app .ph-search button {
+  color: rgb(255 255 255 / 0.8);
 }
 .ph-search input {
   flex: 1;
@@ -306,7 +341,9 @@
   border: 0;
   outline: 0;
   background: none;
-  color: var(--label);
+  color: #fff;
+  caret-color: #fff;
+  color-scheme: dark;
   font: 400 16px/1.2 var(--font);
   -webkit-appearance: none;
   appearance: none;
@@ -422,16 +459,31 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
+  gap: 6px;
+  height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
-  background: var(--fill);
-  color: var(--label-2);
+  border-radius: 10px;
+  background: none;
+  color: rgb(255 255 255 / 0.86);
   font: 500 13px/1 var(--font);
   touch-action: pan-x;
-  transition: background-color 160ms, color 160ms;
+  transition: background-color 200ms, color 200ms;
+}
+/* one strip of glass, its end out of sight: it slides */
+.ph-chips {
+  gap: 2px;
+  margin: 2px 0 12px 10px;
+  padding: 3px 14px 3px 3px;
+  border-radius: 13px 0 0 13px;
+  background: var(--ph-glass);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 1px 0 0 rgb(255 255 255 / 0.13), inset 0 -1px 0 rgb(255 255 255 / 0.13);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+/* Selecting mails: the strip waits, so the list does not jump under the finger. */
+.ph-chips[inert] {
+  opacity: 0.45;
 }
 /* The finger may land a little beside it. */
 .ph-chip {
@@ -443,11 +495,12 @@
   inset: -6px -3px;
 }
 .phone-app .ph-chip[aria-pressed='true'] {
-  background: var(--accent-fill);
-  color: var(--on-fill);
+  background: #fff;
+  color: #14152e;
 }
-.phone-app .banner {
-  margin: 0;
+:root .phone-app .status-banner {
+  margin: 0 10px 10px;
+  border-radius: 12px;
 }
 
 /* ---------- the list ---------- */
@@ -456,7 +509,12 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border-top: 1px solid var(--separator);
+  border-radius: 20px 20px 0 0;
+  background: var(--content);
+}
+.ph-start {
+  border-radius: 20px 20px 0 0;
+  background: var(--content);
 }
 .ph-scroll {
   position: absolute;
@@ -473,6 +531,7 @@
 }
 .ph-track {
   min-height: 100%;
+  padding-top: 6px;
 }
 .ph-rows {
   position: relative;
@@ -1125,7 +1184,7 @@
 /* ---------- You ---------- */
 .ph-you {
   padding-top: calc(var(--safe-t) + 16px);
-  background: var(--ground);
+  background: linear-gradient(var(--ph-night), var(--ph-night)) 0 0 / 100% calc(var(--safe-t) + 52px) no-repeat local, var(--ground);
 }
 .ph-card {
   overflow: hidden;
@@ -1139,6 +1198,11 @@
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
+}
+.ph-me .ph-ava {
+  background: var(--accent-fill);
+  box-shadow: none;
+  color: var(--on-fill);
 }
 .ph-me img,
 .ph-me .ph-ava {
@@ -1250,9 +1314,6 @@
 }
 .ph-reader .reader.empty-reader {
   display: grid !important;
-}
-.ph-readtop {
-  border-bottom: 1px solid var(--separator);
 }
 .ph-reader .reader-body {
   flex: 1;
@@ -1442,9 +1503,6 @@
   .composer .composer-bar {
     display: none !important;
   }
-  .ph-writetop {
-    border-bottom: 1px solid var(--separator);
-  }
   .ph-writetop .ph-title {
     padding-left: 4px;
   }
@@ -1463,13 +1521,13 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: var(--accent-fill);
-    color: var(--on-fill);
+    background: #fff;
+    color: #14152e;
     transition: background-color 160ms, color 160ms, transform 160ms;
   }
   .ph-send:disabled {
-    background: var(--fill);
-    color: var(--label-3);
+    background: var(--ph-glass);
+    color: rgb(255 255 255 / 0.55);
   }
   .ph-send:active:not(:disabled) {
     transform: scale(0.93);

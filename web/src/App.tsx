@@ -2297,7 +2297,23 @@ export default function App() {
       else showToast('A scheduled mail was not sent: its draft was deleted.', { kind: 'info', sticky: true })
     }
     const live = list.filter((s) => s.status === 'waiting' || s.status === 'sending')
-    keepAway(live)
+    // Off the list without a word: sent, or cancelled on another device. Gmail knows which; until it has said so the mail stays
+    // under Scheduled, so that one already sent never stands in Drafts to be sent again.
+    const left = awayRef.current.filter((x) => !list.some((s) => s.id === x.id) && realAccountsRef.current.some((a) => a.id === x.accountId))
+    const unsure: AwaySend[] = []
+    for (const acc of new Set(left.map((x) => x.accountId))) {
+      const mine = left.filter((x) => x.accountId === acc)
+      try {
+        const got = await getMetadataMany(acc, mine.map((x) => x.gmailId))
+        const drafts = new Set(got.filter((g) => g.labelIds?.includes('DRAFT')).map((g) => g.id))
+        const gone = mine.filter((x) => !drafts.has(x.gmailId)).map((x) => `${acc}:${x.gmailId}`)
+        if (gone.length > 0) dropGone(gone)
+      } catch {
+        unsure.push(...mine)
+      }
+    }
+    if (turn !== awayTurn.current) return loadAway()
+    keepAway([...live, ...unsure])
     // Scheduled on another device: the draft may not be on this one yet.
     const missing = live.filter((x) => realAccountsRef.current.some((a) => a.id === x.accountId) && !messagesRef.current.some((m) => m.id === `${x.accountId}:${x.gmailId}`))
     for (const acc of new Set(missing.map((x) => x.accountId))) {
