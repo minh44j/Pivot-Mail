@@ -212,6 +212,7 @@ const LINE: Partial<Record<IconName, LucideIcon>> = {
   access: Accessibility,
   layers: Layers,
   filter: ListFilter,
+  minus: Minus,
   mail: Mail,
   alignCenter: AlignCenter,
   justify: AlignJustify,
@@ -233,7 +234,7 @@ const LINE: Partial<Record<IconName, LucideIcon>> = {
   plane: Plane,
 }
 
-export type IconName = SolidName | 'sidebar' | 'layers' | 'filter' | 'mail' | 'signature' | 'book' | 'speaker' | 'access'
+export type IconName = SolidName | 'sidebar' | 'layers' | 'filter' | 'minus' | 'mail' | 'signature' | 'book' | 'speaker' | 'access'
 
 export type Tone = 'red' | 'orange' | 'blue' | 'purple' | 'green' | 'teal' | 'gray'
 

@@ -1,6 +1,7 @@
 import { ARABIC_FACE } from '../arabicFont'
 import { arabicFirst, arabicFirstCss } from '../arabicFirst'
 import { zoomKey } from '../zoomkeys'
+import { useTextSize } from '../phone/prefs'
 import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
@@ -122,12 +123,15 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   // On a phone a mail made for a computer (a 600 px newsletter) is made as small as the screen, as Gmail and Outlook do, instead of
   // being cut off. `fit` is how small, `near` how much closer the person has gone with two fingers (or a double tap).
   const phone = !useWide()
-  const [fit, setFit] = useState(1)
+  /** The letters asked for in the phone's menu: the mail is laid out for a narrower or wider page and then enlarged or made smaller. */
+  const asked = useTextSize() / 100
+  const base = phone ? asked : 1
+  const [fit, setFit] = useState(base)
   const [near, setNear] = useState(1)
   const nearNow = useRef(1)
   const holder = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
-  const fitNow = useRef(1)
+  const fitNow = useRef(base)
   const refit = () => {
     const f = ref.current
     const d = f?.contentDocument
@@ -144,11 +148,12 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
     }
   }
   useEffect(() => {
-    fitNow.current = 1
+    fitNow.current = base
     nearNow.current = 1
-    setFit(1)
+    seen.current = { list: [], lock: 0 }
+    setFit(base)
     setNear(1)
-  }, [html])
+  }, [html, base])
   const scale = fit * near
   const goNear = (k: number, atX: number) => {
     const next = Math.min(3, Math.max(1, k))
@@ -199,7 +204,7 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
       window.clearInterval(t)
       window.clearTimeout(stop)
     }
-  }, [html])
+  }, [html, base])
   // Right-click inside the mail (links, selected text, pictures) and the link a pointer rests on (where it really goes).
   const [menu, setMenu] = useState<{ x: number; y: number; href: string; linkText: string; sel: string; img: string; flagged: boolean; doc: Document } | null>(null)
   const [hover, setHover] = useState<{ href: string; left: number; bottom: number } | null>(null)

@@ -697,7 +697,7 @@
 .ph-skel {
   align-items: flex-start;
   gap: 10px;
-  height: 86px;
+  height: calc(14px + 72px * var(--tz, 1));
   padding: 8px 16px 0;
 }
 .ph-skel .skel-lines {
@@ -874,7 +874,7 @@
 }
 .pr-l3 {
   position: relative;
-  height: 34px;
+  height: calc(34px * var(--tz, 1));
 }
 /* Mailbox and marks sit at the end of the second line; the text fades out before them. */
 .pr-tags {
@@ -885,7 +885,7 @@
   align-items: center;
   gap: 8px;
   max-width: 80%;
-  height: 17px;
+  height: calc(17px * var(--tz, 1));
   padding-left: 30px;
   background: linear-gradient(to right, transparent, var(--row) 24px);
 }
@@ -901,9 +901,9 @@
 }
 .pr-from {
   flex: 0 1 auto;
-  font-size: 15px;
+  font-size: calc(15px * var(--tz, 1));
   font-weight: 500;
-  line-height: 20px;
+  line-height: calc(20px * var(--tz, 1));
 }
 .pr-n {
   flex: none;
@@ -912,8 +912,8 @@
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px var(--separator);
   color: var(--label-3);
-  font-size: 11.5px;
-  line-height: 17px;
+  font-size: calc(11.5px * var(--tz, 1));
+  line-height: calc(17px * var(--tz, 1));
   text-align: center;
 }
 .pr.unread .pr-n {
@@ -926,12 +926,12 @@
   margin-left: auto;
   padding-left: 6px;
   color: var(--label-3);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--tz, 1));
   font-variant-numeric: tabular-nums;
 }
 .pr-sub {
-  font-size: 13.5px;
-  line-height: 18px;
+  font-size: calc(13.5px * var(--tz, 1));
+  line-height: calc(18px * var(--tz, 1));
 }
 .pr-l2 svg {
   flex: none;
@@ -952,8 +952,8 @@
   text-align: start;
   overflow-wrap: anywhere;
   color: var(--label-3);
-  font-size: 13px;
-  line-height: 17px;
+  font-size: calc(13px * var(--tz, 1));
+  line-height: calc(17px * var(--tz, 1));
 }
 .pr-tag {
   flex: none;
@@ -962,9 +962,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--label-2);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--tz, 1));
   font-weight: 500;
-  line-height: 17px;
+  line-height: calc(17px * var(--tz, 1));
 }
 .pr-acc {
   color: color-mix(in srgb, var(--ac) 82%, var(--label));
@@ -1686,9 +1686,9 @@
   margin: 0;
   padding: 14px 16px 8px;
   color: var(--label);
-  font-size: 18px;
+  font-size: calc(18px * var(--tz, 1));
   font-weight: 600;
-  line-height: 24px;
+  line-height: calc(24px * var(--tz, 1));
   letter-spacing: -0.01em;
   text-align: start;
   overflow-wrap: anywhere;
@@ -1786,7 +1786,7 @@
   max-width: none;
 }
 .ph-reader .msg-body {
-  font-size: 15px;
+  font-size: calc(15px * var(--tz, 1));
   line-height: 1.5;
 }
 .html-hold[data-near] {
@@ -2214,4 +2214,44 @@
   .preview-head[data-only] :is([aria-label='Previous attachment'], [aria-label='Next attachment']) {
     display: none !important;
   }
+}
+
+/* Text size, in the "…" menus */
+.ctx-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 10px 0 14px;
+  font-size: 15px;
+}
+.ctx-size .ph {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  margin-right: 6px;
+}
+.ctx-size button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--label);
+  font: 600 14px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  transition: transform var(--ph-short) var(--ph-ease), opacity 200ms;
+}
+.ctx-size button.now {
+  width: 54px;
+  background: none;
+}
+.ctx-size button:active {
+  transform: scale(0.94);
+}
+.ctx-size button:disabled {
+  opacity: 0.35;
 }

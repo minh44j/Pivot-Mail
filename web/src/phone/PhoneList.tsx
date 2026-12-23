@@ -9,13 +9,14 @@ import { FOLDER_TAG } from '../searchScope'
 import type { Message, Row } from '../types'
 import { formatListTime, groupLabel } from '../util'
 import { fmtWhen } from '../when'
-import { tick, useSwipes } from './prefs'
+import { tick, useSwipes, useTextSize } from './prefs'
 import type { SwipeAction } from './prefs'
 import { Skeletons, fromStart } from './PhoneStart'
 import { PULL_AT, armAt, commits, speedOf, direction, pulled, stiff } from './swipe'
 
 /** Outlook's own measure on an iPhone: 87 points a mail, with two lines of its text. */
-const ROW = 86
+/** A mail: 86 px with letters of the normal size */
+const rowOf = (percent: number) => Math.round(14 + (72 * percent) / 100)
 const HEAD = 36
 const EASE = 'cubic-bezier(0.3, 0.2, 0.2, 1)'
 
@@ -58,6 +59,14 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
   const track = useRef<HTMLDivElement>(null)
   const [win, setWin] = useState({ top: 0, height: 800 })
 
+  const ROW = rowOf(useTextSize())
+  // Larger or smaller letters: the mails at the top of the screen stay there.
+  const rowWas = useRef(ROW)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (el && rowWas.current !== ROW) el.scrollTop = (el.scrollTop * ROW) / rowWas.current
+    rowWas.current = ROW
+  }, [ROW])
   const items = useMemo<Item[]>(() => {
     const out: Item[] = []
     let last = ''
@@ -78,7 +87,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       y += 'head' in it ? HEAD : ROW
     }
     return { tops, total: y }
-  }, [items])
+  }, [items, ROW])
 
   // Only the rows near the screen exist. The window moves in steps, so scrolling draws nothing new most of the time.
   const onScroll = () => {

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Colour } from '../types'
 import { useBack } from '../phone/back'
 import { useDragAway } from '../phone/drag'
+import { TEXT_STEPS, stepText, useTextSize } from '../phone/prefs'
 import { useSettings } from '../settings'
 import { useWide } from '../wide'
 import { Icon } from './Icon'
@@ -12,6 +13,7 @@ export type MenuEntry =
   | { type: 'item'; label: string; icon?: IconName; tone?: Tone; onSelect: () => void; disabled?: boolean; danger?: boolean; /** The key that does the same */ hint?: string }
   | { type: 'sep' }
   | { type: 'head'; label: string }
+  | { type: 'size' }
   | { type: 'swatches'; current?: Colour; onPick: (c: Colour | undefined) => void }
 
 interface Props {
@@ -19,6 +21,28 @@ interface Props {
   y: number
   entries: MenuEntry[]
   onClose: () => void
+}
+
+/** Smaller and larger letters (phone). The menu stays open, so the change is seen in the mails behind it. */
+function TextSize() {
+  const now = useTextSize()
+  return (
+    <div className="ctx-size" role="group" aria-label="Text size">
+      <span className="ph">
+        <Icon name="zoom" size={20} />
+      </span>
+      <span className="grow">Text size</span>
+      <button type="button" aria-label="Smaller text" disabled={now <= TEXT_STEPS[0]} onClick={() => stepText(-1)}>
+        <Icon name="minus" size={18} />
+      </button>
+      <button type="button" className="now" aria-label={`Text size ${now} percent. Back to normal`} aria-live="polite" onClick={() => stepText(0)}>
+        {now}%
+      </button>
+      <button type="button" aria-label="Larger text" disabled={now >= (TEXT_STEPS.at(-1) as number)} onClick={() => stepText(1)}>
+        <Icon name="plus" size={18} />
+      </button>
+    </div>
+  )
 }
 
 /** Right-click menu: keyboard (arrows, Enter, Esc) and pointer, clamped inside the viewport. */
@@ -91,6 +115,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
             </div>
           )
         }
+        if (en.type === 'size') return <TextSize key={i} />
         if (en.type === 'swatches') {
           return (
             <div key={i} className="swatches" role="group" aria-label="Colour category">

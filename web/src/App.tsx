@@ -3603,6 +3603,7 @@ export default function App() {
         danger: f === 'deleted',
       })),
     )
+    if (!wide && view === 'read') out.push({ type: 'sep' }, { type: 'size' })
     if (!wide && !bulkMode && view === 'read') return out.filter((e) => e.type !== 'item' || !phoneHas.has(e.label))
     if (!wide) return out.filter((e) => e.type !== 'item' || e.label !== 'Open in new window')
     return out

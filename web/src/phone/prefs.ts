@@ -41,6 +41,35 @@ export const useSwipes = (): Swipes =>
     return () => listeners.delete(f)
   }, swipes)
 
+/* ---------- the size of the letters (the "…" menu; Minhaj, 2026-12-23) ---------- */
+export const TEXT_STEPS = [85, 92, 100, 110, 120, 135, 150] as const
+const SIZE = 'pm.phonetext'
+let size = 0
+const sizeListeners = new Set<() => void>()
+/** In percent: the letters in the list and in an open mail. */
+export function textSize(): number {
+  if (!size) {
+    const v = Number(platform.storage.get(SIZE))
+    size = (TEXT_STEPS as readonly number[]).includes(v) ? v : 100
+    show()
+  }
+  return size
+}
+const show = () => document.documentElement.style.setProperty('--tz', String(size / 100))
+/** One step larger (1) or smaller (-1), or back to normal (0). */
+export function stepText(dir: 1 | -1 | 0): void {
+  const i = (TEXT_STEPS as readonly number[]).indexOf(textSize())
+  size = dir === 0 ? 100 : (TEXT_STEPS[Math.max(0, Math.min(TEXT_STEPS.length - 1, i + dir))] as number)
+  platform.storage.set(SIZE, String(size))
+  show()
+  sizeListeners.forEach((f) => f())
+}
+export const useTextSize = (): number =>
+  useSyncExternalStore((f) => {
+    sizeListeners.add(f)
+    return () => sizeListeners.delete(f)
+  }, textSize)
+
 /** A tiny knock in the hand when something is reached or picked (phones that can; an iPhone does not allow it to web apps). */
 export const tick = (ms = 8): void => {
   try {

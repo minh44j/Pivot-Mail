@@ -27,6 +27,22 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'text size: larger and smaller in the menu, list and open mail, kept': async (p) => {
+    const size = (l) => l.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), sub = () => size(row(p).locator('.pr-sub')), tall = async () => Math.round((await row(p).boundingBox()).height)
+    const more = () => tap(p.getByLabel('More', { exact: true }))
+    ok((await tall()) === 86, 'normal height is ' + (await tall()))
+    const s0 = await sub(); await more(); await tap(p.getByLabel('Larger text')); await tap(p.getByLabel('Larger text')); await settled(p)
+    ok(await p.locator('.ctx-size').isVisible(), 'the menu closed'); ok((await sub()) > s0 * 1.15, 'letters did not grow'); ok((await tall()) === 100, 'row is ' + (await tall()))
+    const rows = await p.locator('.pr').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(), m = e.querySelector('.pr-main').getBoundingClientRect(); return [r.top, r.bottom, m.bottom] }).sort((x, y) => x[0] - y[0]))
+    ok(rows.every((r, i) => r[2] <= r[1] + 1 && (!i || r[0] >= rows[i - 1][1] - 1)), 'mails run into each other')
+    for (let i = 0; i < 3; i++) await p.getByLabel('Larger text').click({ force: true, timeout: 800 }).catch(() => {})
+    ok(await p.getByLabel('Larger text').isDisabled(), 'no end'); await tap(p.locator('.ctx-size .now')); await tap(p.getByLabel('Smaller text')); await settled(p); ok((await sub()) < s0, 'not smaller')
+    await tap(p.getByLabel('Larger text')); await tap(p.getByLabel('Larger text')); await tap(p.getByLabel('Larger text')); await back(p)
+    await p.reload(); await p.waitForSelector('.pr'); await settled(p); ok((await tall()) === 100, 'not kept after opening again')
+    await tap(row(p, 1).locator('.pr-main')); await until(async () => (await view(p)) === 'read', 'not open'); await settled(p)
+    const wide = () => p.locator('.ph-reader').evaluate((e) => e.querySelector('.reader-body').scrollWidth - e.querySelector('.reader-body').clientWidth); ok((await wide()) <= 1, 'the mail is wider than the screen')
+    await tap(p.locator('.ph-readtop').getByLabel('More actions')); ok(await p.locator('.ctx-size').isVisible(), 'not in the open mail'); await tap(p.locator('.ctx-size .now')); await back(p); await back(p); ok((await tall()) === 86, 'not back to normal')
+  },
   'swipe right deletes, Undo brings it back': async (p) => { const s = await subject(p); const [x, y] = await mid(row(p)); await finger(p, x - 80, y, 220, 4, { rest: 80 }); await until(async () => !(await has(p, s)), 'still in the list'); await p.locator('.status-card-action', { hasText: 'Undo' }).tap(); await until(async () => (await has(p, s)) === 1, 'Undo did not bring it back') },
   'swipe left flags, again takes it off': async (p) => { const [x, y] = await mid(row(p, 1)); await finger(p, x + 80, y, -200, 3, { rest: 80 }); await until(() => row(p, 1).locator('.pr-flag').count(), 'no flag'); await settled(p); ok(!(await row(p, 1).locator('.pr-face').evaluate((e) => e.style.transform)), 'the row did not come back'); await finger(p, x + 80, y, -200, 3, { rest: 80 }); await until(async () => !(await row(p, 1).locator('.pr-flag').count()), 'flag stayed') },
   'a short swipe does nothing, and does not open the mail': async (p) => { const s = await subject(p); const [x, y] = await mid(row(p)); await finger(p, x, y, 52, 2, { rest: 200, gap: 30 }); await settled(p); ok(await has(p, s), 'deleted'); ok((await view(p)) === 'list', 'opened') },

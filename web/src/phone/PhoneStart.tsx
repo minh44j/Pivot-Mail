@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Icon } from '../components/Icon'
 import { platform } from '../platform'
 import { Arc } from './Arc'
+import { textSize } from './prefs'
 
 /** Kept on the phone: somebody is signed in here ('many' or 'one' mailbox; '0': nobody), so the app may open on the home screen at once. */
 const KEY = 'pm.home'
@@ -39,6 +40,7 @@ export function Skeletons({ steady, leaving }: { steady?: boolean; leaving?: boo
 
 /** Opening the app: the home screen itself, before there is anything to put on it (Minhaj, 2026-12-23), not a logo and a bar. */
 export function PhoneStart({ many }: { many: boolean }) {
+  textSize() // the shapes are as high as the mails will be
   useEffect(() => {
     showing = true
     return () => {

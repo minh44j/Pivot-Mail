@@ -367,6 +367,7 @@ export function PhoneMail(p: PhoneProps) {
             { type: 'item', label: 'Select mails', icon: 'check', disabled: p.rows.length === 0, onSelect: () => p.rows[0] && setPicked([p.rows[0].msg.id]) },
             ...p.headActions.map((a): MenuEntry => ({ type: 'item', label: a.label, icon: a.danger ? 'trash' : 'eye', danger: a.danger, onSelect: a.onClick })),
             { type: 'item', label: bar.threaded ? 'Show single mails' : 'Group by conversation', icon: 'threads', onSelect: () => bar.onThreaded(!bar.threaded) },
+            { type: 'size' },
           ]}
         />
       )}
