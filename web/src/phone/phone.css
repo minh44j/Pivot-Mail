@@ -195,7 +195,14 @@
   background: none;
 }
 /* a shorter top: the arc sits higher, so as much of it shows as over the list */
+/* The strip with the clock is plain blue: the light fades out towards it, so there is no line between them. */
+.ph-arc {
+  --cut: 0px;
+  -webkit-mask-image: linear-gradient(transparent var(--cut), #000 calc(var(--cut) + 44px));
+  mask-image: linear-gradient(transparent var(--cut), #000 calc(var(--cut) + 44px));
+}
 :is(.ph-youpage, .ph-reader .reader, .composer) > .ph-arc {
+  --cut: 46px;
   top: -46px;
 }
 /* while mail is fetched a light runs along the arc; done, it fades where it is */
