@@ -328,6 +328,15 @@
   box-shadow: var(--ph-edge);
   color: #fff;
 }
+/* the app's own icon (Minhaj, 2026-12-23) */
+.ph-logo {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #1a2230 url('/icon-192.png?v=4') center / 128%; /* the envelope a little larger than in the icon, to be seen this small */
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.24), 0 4px 14px rgb(0 0 0 / 0.35);
+}
 .ph-title {
   flex: 1;
   min-width: 0;
@@ -1135,7 +1144,9 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: min(84vw, 340px);
-  background: var(--content);
+  overflow: hidden;
+  border-radius: 0 28px 28px 0;
+  background: var(--ph-night);
   transform: translateX(-102%);
   transition: transform var(--ph-mid) var(--ph-ease);
   touch-action: pan-y;
@@ -1151,29 +1162,157 @@
   inset: 0;
   width: auto;
   margin: 0;
-  padding: calc(var(--safe-t) + 8px) 0 var(--safe-b);
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-.ph-panel .folders-scroll {
+/* the same top as every phone screen (Minhaj, 2026-12-23, design A): blue, the arc, glass; the mailboxes on a round sheet */
+.ph-panel .ph-arc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--safe-t) + 176px);
+  pointer-events: none;
+}
+.ph-mbtop {
+  position: relative;
+  flex: none;
+  padding: calc(var(--safe-t) + 16px) 14px 18px;
+  color: #fff;
+}
+.ph-mbtop h2 {
+  margin: 0;
+  padding: 0 6px;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+}
+.ph-mbtop p {
+  margin: 2px 0 0;
+  padding: 0 6px;
+  color: rgb(255 255 255 / 0.74);
+  font-size: 14px;
+  line-height: 19px;
+}
+.ph-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.ph-tiles button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  height: 80px;
+  padding: 12px 11px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--ph-glass);
+  box-shadow: var(--ph-edge);
+  color: #fff;
+  font: 500 13px/16px var(--font);
+  text-align: start;
+  white-space: nowrap;
+  transition: transform var(--ph-short) var(--ph-ease), background-color 240ms, color 240ms;
+}
+.ph-tiles button:active {
+  transform: scale(0.96);
+}
+.ph-tiles span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ph-tiles b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ph-tiles [aria-current='true'] {
+  background: #fff;
+  box-shadow: none;
+  color: #14152b;
+}
+.ph-tiles [aria-current='true'] svg {
+  color: #4a3fd0;
+}
+:root .ph-panel .folders-scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 8px 12px;
+  padding: 10px 8px calc(var(--safe-b) + 16px);
+  border-radius: 24px 0 0 0;
+  background: var(--content);
 }
-.ph-panel .side-cap {
-  padding: 14px 12px 6px;
-  color: var(--label-3);
-  font-size: 12.5px;
+.ph-panel .mailbox {
+  margin: 0 0 2px;
+  border-radius: 18px;
+  transition: background-color var(--ph-mid) var(--ph-ease);
+}
+.ph-panel .mailbox.unfolded {
+  background: var(--ph-card);
+}
+.ph-panel .mailbox-row {
+  display: flex;
+  align-items: center;
+}
+:root .ph-panel .mailbox-head {
+  flex: 1;
+  min-width: 0;
+  min-height: 62px;
+  padding: 4px 12px;
+  gap: 12px;
+  border-radius: 18px;
+  background: none;
+  font-size: 15px;
+}
+.ph-mbava {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--ac) 15%, var(--content));
+  color: color-mix(in srgb, var(--ac) 82%, var(--label));
+  font-size: 14px;
+  font-style: normal;
   font-weight: 600;
 }
-.ph-panel .folder {
-  min-height: 46px;
+:root .ph-panel .mailbox-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ph-panel .mailbox-head small {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .ph-panel .mailbox-head .count {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--content));
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.ph-panel .folder-list {
+  padding: 0 8px 8px !important;
+}
+:root .ph-panel .folder {
+  min-height: 44px;
   margin: 0;
-  padding: 0 14px 0 12px;
+  padding: 0 14px 0 16px;
   gap: 14px;
   border-radius: 12px;
   font-size: 15px;
@@ -1182,50 +1321,50 @@
   width: 20px;
   height: 20px;
 }
-.ph-panel .folder-list .folder {
-  padding-left: 26px;
-}
-.ph-panel .folder.active {
-  background: color-mix(in srgb, var(--accent) 10%, var(--content));
+:root .ph-panel .folder.active {
+  background: var(--ph-card-on);
   color: var(--accent-text);
   font-weight: 600;
 }
-.ph-panel .folder .count,
-.ph-panel .mailbox-head .count {
+.ph-panel .folder .count {
   font-size: 13px;
-}
-.ph-panel .mailbox-row {
-  display: flex;
-  align-items: center;
-}
-.ph-panel .mailbox-head {
-  flex: 1;
-  min-width: 0;
-  min-height: 52px;
-  padding: 4px 8px 4px 12px;
-  border-radius: 12px;
-  font-size: 15px;
-}
-.ph-panel .mailbox-head small {
-  display: block;
-  font-size: 12.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .ph-panel .folder-more {
   opacity: 1;
   width: 40px;
   height: 44px;
 }
-.ph-panel .add-account {
+/* Add account: under the mailboxes, its plus in the same place as their initials */
+:root .ph-panel .folders-scroll > .add-account {
   flex: none;
-  margin: 0 8px;
-  border-radius: 12px;
+  width: 100%;
+  position: static;
+  box-shadow: none;
+  min-height: 60px;
+  padding: 0 12px;
+  gap: 12px;
+  border: 0;
+  background: none;
+}
+.ph-panel .add-account svg {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 11px;
+  border-radius: 13px;
+  background: var(--ph-card);
 }
 .ph-panel .preview-note {
   margin: 0;
-  padding: 0 20px 10px;
+  padding: 4px 12px;
+}
+.ph-panel {
+  --ph-card: #f4f4f9;
+  --ph-card-on: #fff;
+}
+:root[data-theme='dark'] .ph-panel {
+  --ph-card: rgb(235 235 245 / 0.06);
+  --ph-card-on: rgb(235 235 245 / 0.1);
 }
 
 /* ---------- sheets (every menu) ---------- */

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
 import { accountStyle } from '../accountColour'
+import { Arc } from '../phone/Arc'
+import { initials } from '../util'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 
@@ -130,12 +132,44 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
 
   const isActive = (accountId: string, kind: 'folder' | 'label', id: string): boolean => selection.accountId === accountId && selection.kind === kind && selection.id === id
 
+  const addAccount = (
+    <button type="button" className="folder add add-account" onClick={onAddAccount}>
+      <FolderIcon name="plus" tone="green" />
+      <span className="grow">Add account</span>
+    </button>
+  )
+
   return (
     <nav className="folders" aria-label="Mail folders">
       {head}
+      {folded && (
+        <>
+          <Arc />
+          <header className="ph-mbtop">
+            <h2>Mailboxes</h2>
+            <p>{allUnread > 0 ? `${allUnread} unread` : 'All read'}{accounts.length > 1 ? ` in ${accounts.length} mailboxes` : ''}</p>
+            {accounts.length > 1 && (
+              <div className="ph-tiles">
+                {ALL_VIEWS.map((v) => {
+                  const count = v.id === 'inbox' ? allUnread : v.id === 'drafts' ? accounts.reduce((n, x) => n + drafts(x.id), 0) : 0
+                  return (
+                    <button key={v.id} type="button" aria-current={selection.kind === 'all' && selection.id === v.id} onClick={() => onSelect({ accountId: selection.accountId, kind: 'all', id: v.id })}>
+                      <span>
+                        <Icon name={v.icon} size={21} />
+                        {count > 0 && <b>{count}</b>}
+                      </span>
+                      {v.label}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </header>
+        </>
+      )}
       <div className="folders-scroll">
-      {accounts.length > 1 && <div className="side-cap">All mailboxes</div>}
-      {accounts.length > 1 &&
+      {!folded && accounts.length > 1 && <div className="side-cap">All mailboxes</div>}
+      {!folded && accounts.length > 1 &&
         ALL_VIEWS.map((v) => {
           const on = selection.kind === 'all' && selection.id === v.id
           const count = v.id === 'inbox' ? allUnread : v.id === 'drafts' ? accounts.reduce((n, x) => n + drafts(x.id), 0) : 0
@@ -147,12 +181,12 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
             </button>
           )
         })}
-      {accounts.length > 1 && <div className="side-cap">Mailboxes</div>}
+      {!folded && accounts.length > 1 && <div className="side-cap">Mailboxes</div>}
       {accounts.map((a, i) => {
         const open = !collapsed[a.id]
         const inboxUnread = unread(a.id, 'inbox')
         return (
-          <section key={a.id} className={`mailbox${accDrag === a.id ? ' dragging' : ''}${accSlot === a.id && accDrag !== a.id ? ' acc-slot' : ''}`} style={accountStyle(i)} aria-label={a.name} {...accDrop(a.id)}>
+          <section key={a.id} className={`mailbox${open ? ' unfolded' : ''}${accDrag === a.id ? ' dragging' : ''}${accSlot === a.id && accDrag !== a.id ? ' acc-slot' : ''}`} style={accountStyle(i)} aria-label={a.name} {...accDrop(a.id)}>
             <div
               className="mailbox-row"
               draggable={accounts.length > 1}
@@ -173,7 +207,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
               aria-expanded={open}
               onClick={() => setCollapsed((c) => ({ ...c, [a.id]: open }))}
             >
-              <i className="acc-dot" aria-hidden="true" />
+              {folded ? <i className="ph-mbava" aria-hidden="true">{initials(a.name)}</i> : <i className="acc-dot" aria-hidden="true" />}
               <span className={`chev${open ? ' open' : ''}`}>
                 <Icon name="chevron" size={12} />
               </span>
@@ -286,11 +320,10 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
         )
       })}
       {accDrag && <div className={`acc-slot-end${accSlot === '\u0000end' ? ' acc-slot' : ''}`} {...accDrop(null)} />}
+      {folded && addAccount}
+      {folded && sample && <p className="preview-note">Preview build · mock data</p>}
       </div>
-      <button type="button" className="folder add add-account" onClick={onAddAccount}>
-        <FolderIcon name="plus" tone="green" />
-        <span className="grow">Add account</span>
-      </button>
+      {!folded && addAccount}
       {accMenu && (
         <ContextMenu
           x={accMenu.x}
@@ -320,7 +353,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
           ]}
         />
       )}
-      {sample && <p className="preview-note">Preview build · mock data</p>}
+      {!folded && sample && <p className="preview-note">Preview build · mock data</p>}
     </nav>
   )
 }

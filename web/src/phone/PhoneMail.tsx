@@ -195,9 +195,7 @@ export function PhoneMail(p: PhoneProps) {
           ) : (
             <header className="ph-top">
               <button type="button" className="ph-box" aria-label="Mailboxes and folders" onClick={() => setView('folders')}>
-                <span className="ph-ava" style={p.mailbox ? { ['--ac' as string]: p.mailbox.colour } : undefined} data-all={!p.mailbox || undefined}>
-                  {p.mailbox ? p.mailbox.name.trim().charAt(0).toUpperCase() : <Icon name="layers" size={16} />}
-                </span>
+                <i className="ph-logo" aria-hidden="true" />
                 <span className="ph-title">
                   <h1>
                     <span>{p.title}</span>
