@@ -96,7 +96,7 @@ export function PhoneMail(p: PhoneProps) {
   useBack(searching, closeSearch)
   useBack(drawer, () => setView('list'))
   useBack(picking, () => setPicked([]))
-  useBack(reading, () => setView('list'))
+  useBack(reading, () => setView('list'), () => document.querySelector<HTMLElement>('.ph-reader'))
 
   const openSearch = () => {
     // The keyboard only comes up on an iPhone when the box gets the focus inside the tap itself.

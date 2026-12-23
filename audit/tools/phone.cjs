@@ -27,6 +27,18 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'on the Home Screen of an iPhone: no steps left behind, the left edge goes back': async (p) => {
+    await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true })); await p.reload(); await row(p).waitFor(); await p.waitForTimeout(500)
+    const n = await p.evaluate(() => history.length), same = async (m) => ok((await p.evaluate(() => history.length)) === n, 'a step left in the history: ' + m)
+    await tap(p.locator('.ph-box')); await settled(p); const b = await p.locator('.ph-panel').boundingBox(); await finger(p, b.width - 60, 400, -260, 3); await settled(p); ok((await view(p)) === 'list', 'folders still open'); await same('folders')
+    await tap(row(p, 1).locator('.pr-main')); await until(async () => (await view(p)) === 'read', 'not open'); await settled(p); await same('mail')
+    const x = () => p.locator('.ph-reader').evaluate((e) => Math.round(e.getBoundingClientRect().x))
+    await finger(p, 6, 90, 60, 2, { gap: 40, rest: 300 }); await settled(p); ok((await view(p)) === 'read' && (await x()) === 0, 'a small push closed it')
+    const up = await finger(p, 6, 90, 200, 3, { stay: true }); const at = await x(); ok(at > 150, 'does not follow the finger ' + at); await up(); await p.waitForTimeout(60); ok((await x()) >= at - 2, 'jumped back'); await settled(p)
+    ok((await view(p)) === 'list' && (await p.locator('.ph-home').evaluate((e) => !e.style.transform && e.getBoundingClientRect().x === 0)), 'not back in the list'); await same('back')
+    await tap(p.locator('.ph-tabs button').last()); await settled(p); await finger(p, 6, 300, 160, 2); await settled(p); ok(await p.locator('.ph-youpage').isHidden(), 'You did not close')
+    await tap(p.getByLabel('More', { exact: true })); await settled(p); await p.touchscreen.tap(190, 120); await settled(p); ok(!(await p.locator('.sheet').count()), 'menu stays'); await same('menu')
+  },
   'a notice is pushed away with a finger': async (p) => { const [x, y] = await mid(row(p)); await finger(p, x - 80, y, 220, 4, { rest: 80 }); const c = p.locator('.notices .status-card'); await c.waitFor(); await p.waitForTimeout(700); const b = await c.boundingBox(); ok(Math.abs(b.x + b.width / 2 - 195) < 3 && b.width < 360, 'not a pill in the middle'); await finger(p, b.x + 50, b.y + 20, 0, 60, { gap: 10 }); await until(async () => !(await c.count()), 'still there', 1500); ok(!(await p.locator('.phone-app[data-view="read"]').count()), 'opened a mail') },
   'text size: larger and smaller in the menu, list and open mail, kept': async (p) => {
     const size = (l) => l.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), sub = () => size(row(p).locator('.pr-sub')), tall = async () => Math.round((await row(p).boundingBox()).height)
