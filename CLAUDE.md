@@ -30,7 +30,7 @@ Under 900px wide Pivot Mail draws its own phone screens, all in `web/src/phone/`
 swipes, `back.ts` the Back button, `phone.css`). The computer's screens and list are never drawn there and must not change with it.
 Measures follow Outlook on the iPhone (Minhaj, 2026-12-23, "our app in mobile is too big"): 86 px a mail with two lines of its text, no lines between, a
 floating Mail / You bar beside a round New mail button. The top (same day, from his reference, "a premium look like that"): deep blue `--ph-night` in
-light and dark, a still arc of light, glass buttons, the views in one strip, the list as a sheet with round corners; `theme-color` in index.html matches. The open mail, writing and You have the same top
+light and dark, a still arc of light, glass buttons, the views (Unread, Flagged, Files …) inside a filter button, never a row of them (his word, 2026-12-23), the list as a sheet with round corners; `theme-color` in index.html matches. The open mail, writing and You have the same top
 (`Arc.tsx`) and round sheet. The folders at the side too (his choice "A", 2026-12-23): three glass buttons for all mailboxes, a coloured tile with initials per mailbox, the open one as a card. Top left is always the Pivot Mail icon (`.ph-logo`). Movements are slow and soft everywhere (his "smooth and creamy", 2026-12-23: `--ph-ease`, 580-680 ms on the phone; `--ease`, 260-380 ms on the computer; never snappier); check them with `audit/tools/phone-smooth.cjs`. Swipe right = delete, left = flag (each person can change it under You). Menus come up from the bottom; every window closes with Back
 (`usePhoneBack`). After any change run `audit/tools/phone.cjs` (real finger movements) as well as the computer checks.
 

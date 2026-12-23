@@ -217,6 +217,10 @@
   top: -46px;
 }
 /* while mail is fetched a light runs along the arc; done, it fades where it is */
+.ph-mail:not(:has(> .ph-chips)) > .ph-arc {
+  --cut: 28px;
+  top: -28px;
+}
 .ph-arc-run {
   fill: none;
   stroke: #e4efff;
@@ -2128,4 +2132,23 @@
 }
 .ph-set:disabled .mini-switch {
   opacity: 0.45;
+}
+
+/* The smallest phones: room for the name of the folder beside three buttons */
+@media (max-width: 359px) {
+  .phone-app .ph-box h1 {
+    font-size: 17px;
+  }
+  .ph-box {
+    gap: 8px;
+    padding: 0 2px 0 6px;
+  }
+  .ph-logo {
+    width: 38px;
+    height: 38px;
+  }
+  .ph-tools {
+    gap: 5px;
+    margin-right: 4px;
+  }
 }
