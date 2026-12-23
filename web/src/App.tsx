@@ -1,5 +1,5 @@
 /* oxlint-disable react/preserve-manual-memoization -- the React Compiler is not part of this build; the rule only notes that it would skip this large component */
-import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
 import type { OsSignaturePerson } from './auth'
 import type { CSSProperties } from 'react'
 import type { Account, Attachment, Colour, ComposeInit, Density, FolderId, MobileView, Message, PaneLayout, Person, Row, Signature } from './types'
@@ -162,6 +162,7 @@ async function forgetPersonalData(): Promise<void> {
   for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away']) platform.storage.remove(k)
 }
 
+const bareId = (s: string): string => s.replace(/[<>\s]/g, '')
 const keptAway = (): AwaySend[] => {
   try {
     const v: unknown = JSON.parse(platform.storage.get('pm.away') ?? '[]')
@@ -534,7 +535,8 @@ export default function App() {
   }, [])
   const awayOf = (m: Message): AwaySend | undefined => awayRef.current.find((x) => m.id === `${x.accountId}:${x.gmailId}`)
   // In Gmail such a mail is a draft; here it stands under Scheduled, with its time. Off the list: a draft again.
-  useEffect(() => {
+  // Before anything is drawn: a sync that brings it as a draft must not show it in Drafts even for a blink.
+  useLayoutEffect(() => {
     if (!realMode) return
     const by = new Map(away.filter((x) => x.status === 'waiting' || x.status === 'sending').map((x) => [`${x.accountId}:${x.gmailId}`, x]))
     setMessages((prev) => {
@@ -634,6 +636,9 @@ export default function App() {
   /** Drafts of messages that are being sent: not shown any more, also when a sync that began earlier still lists them. */
   const sentDrafts = useRef(new Map<string, string>())
   const mergeIn = useCallback((all: Message[]) => {
+    // A sync can meet the copy made for our server before Gmail has told us its id: it is known by its Message-ID.
+    const copies = new Set(outboxRef.current.filter((j) => j.scheduledFor && j.messageId && !awayRef.current.some((x) => x.messageId === j.messageId)).map((j) => bareId(j.messageId)))
+    if (copies.size > 0) for (const m of all) if (m.folder === 'drafts' && m.rfcId && copies.has(bareId(m.rfcId))) sentDrafts.current.set(m.id, '')
     const msgs = sentDrafts.current.size > 0 ? all.filter((m) => !sentDrafts.current.has(m.id)) : all
     setMessages((prev) => {
       // What Gmail sends back a moment after a change made here may still be the old picture: keep what the person just did.
