@@ -11,7 +11,7 @@ import { formatListTime, groupLabel } from '../util'
 import { fmtWhen } from '../when'
 import { tick, useSwipes } from './prefs'
 import type { SwipeAction } from './prefs'
-import { PULL_AT, armAt, commits, direction, pulled, stiff } from './swipe'
+import { PULL_AT, armAt, commits, speedOf, direction, pulled, stiff } from './swipe'
 
 /** Outlook's own measure on an iPhone: 87 points a mail, with two lines of its text. */
 const ROW = 86
@@ -175,7 +175,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
         g.el.setPointerCapture?.(e.pointerId)
       }
       g.t.push({ x: e.clientX, at: e.timeStamp })
-      if (g.t.length > 6) g.t.shift()
+      if (g.t.length > 16) g.t.splice(1, 1)
       const raw = e.clientX - g.x
       const act = raw > 0 ? latest.current.swipes.right : latest.current.swipes.left
       g.dx = act === 'none' ? stiff(raw) : raw
@@ -196,8 +196,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       now.el.classList.remove('press')
       if (now.mode !== 'x') return
       deaf = performance.now() + 350
-      const a = now.t[0] as { x: number; at: number }
-      const speed = (e.clientX - a.x) / Math.max(1, e.timeStamp - a.at)
+      const speed = speedOf(now.t, e.timeStamp)
       const act = now.dx > 0 ? latest.current.swipes.right : latest.current.swipes.left
       now.under.dataset.armed = ''
       if (act === 'none' || !commits(now.dx, now.el.clientWidth, speed)) return home(now.face, now.dx, now.under)

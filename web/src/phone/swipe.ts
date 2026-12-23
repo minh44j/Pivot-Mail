@@ -16,7 +16,16 @@ export function commits(dx: number, width: number, speed: number): boolean {
   const far = Math.abs(dx) >= armAt(width)
   const same = Math.sign(speed) === Math.sign(dx) || speed === 0
   if (far) return same || Math.abs(speed) < 0.35
-  return same && Math.abs(speed) > 0.55 && Math.abs(dx) > 36
+  return same && Math.abs(speed) > 0.45 && Math.abs(dx) > 36
+}
+
+/** How fast the finger went at the end (px per ms). The rest before it moved does not count, or a flick from a thumb that lay
+    still for a moment, or on a slow phone, was not seen. A finger that stopped before letting go has no speed. */
+export function speedOf(t: { x: number; at: number }[], up: number): number {
+  const last = t.at(-1)
+  if (!last || up - last.at > 60) return 0
+  const a = t.find((s, i) => i > 0 && last.at - s.at <= 120) ?? t[0]
+  return a === last ? 0 : (last.x - a.x) / Math.max(1, last.at - a.at)
 }
 
 /** A side with nothing on it gives only a little, like a door that is shut. */

@@ -1,6 +1,6 @@
 /** The sums behind the finger movements on a phone (src/phone/swipe.ts). */
 import assert from 'node:assert/strict'
-import { armAt, commits, direction, pulled, stiff, PULL_AT } from '../src/phone/swipe.ts'
+import { armAt, commits, direction, pulled, speedOf, stiff, PULL_AT } from '../src/phone/swipe.ts'
 
 assert.equal(direction(4, 5), null) // too small to tell
 assert.equal(direction(30, 6), 'x')
@@ -19,4 +19,9 @@ for (const s of [1, -1]) {
 assert.ok(Math.abs(stiff(500)) < 27 && stiff(-50) < 0)
 assert.equal(pulled(-20), 0)
 assert.ok(pulled(50) < PULL_AT && pulled(140) > PULL_AT && pulled(9999) <= 150)
+// a thumb lies still for 300 ms, then flicks: only the flick counts (2026-12-23: it was not seen on a slow phone)
+assert.ok(speedOf([{ x: 0, at: 0 }, { x: 17, at: 300 }, { x: 35, at: 330 }, { x: 52, at: 360 }, { x: 70, at: 390 }], 420) > 0.45)
+assert.equal(speedOf([{ x: 0, at: 0 }, { x: 35, at: 50 }, { x: 70, at: 100 }], 300), 0, 'stopped before letting go')
+assert.ok(speedOf([{ x: 0, at: 0 }, { x: 90, at: 80 }, { x: 60, at: 120 }], 130) < -0.45, 'flicked back')
+assert.equal(speedOf([{ x: 5, at: 0 }], 10), 0)
 console.log('phoneswipe: all pass')
