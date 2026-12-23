@@ -5,7 +5,7 @@ import { GET as list, POST as away } from '../api/away.js'
 import { POST as tick, alertsFor, decodeWords, fromOf } from '../api/background.js'
 import { signToken } from '../api/_lib/crypto.js'
 import { forgetTokens } from '../api/_lib/gmail.js'
-import { pushHost, skipHash } from '../api/_lib/push.js'
+import { payload, pushHost, skipHash } from '../api/_lib/push.js'
 import { seal } from '../api/_lib/vault.js'
 
 const ece = createRequire(createRequire(import.meta.url).resolve('web-push'))('http_ece') as { decrypt: (b: Buffer, o: object) => Buffer }
@@ -267,6 +267,7 @@ const b = phone('fcm.googleapis.com')
 ok('signed up', (await call(ANN, { do: 'alerts-on', sub: a })).status === 200 && (await call('bob@pivotscl.com', { do: 'alerts-on', sub: b, muted: [] })).status === 200)
 ok('only real push services', (await call(ANN, { do: 'alerts-on', sub: { ...a, endpoint: 'https://127.0.0.1/x' } })).status === 400 && !pushHost('http://fcm.googleapis.com/x') && !pushHost('https://fcm.googleapis.com.evil.example/') && !pushHost('https://web.push.apple.com:8080/x') && !pushHost('https://fcm.googleapis.com@evil.example/'))
 ok('test alert', (await call(ANN, { do: 'alerts-test', endpoint: a.endpoint })).body.ok === true && a.got.length === 1)
+ok('the phone remembers which address it lives on', db.push_subscriptions!.every((x) => /^https:\/\/mail\./.test(String(x.site))) && String((a.got[0] as { notification?: { navigate?: string } }).notification?.navigate).startsWith('https://mail.'), a.got)
 ok("not to somebody else's phone", (await call('bob@pivotscl.com', { do: 'alerts-test', endpoint: a.endpoint })).status === 404)
 a.got = []
 mail('old', 'Old <old@x.example>', 'Old')
@@ -322,6 +323,12 @@ await run()
 ok('person switched off: no more alerts', a.got.length === 0)
 db.app_users![0]!.status = 'active'
 await call('bob@pivotscl.com', { do: 'alerts-on', sub: a })
+ok('an alert an iPhone can show by itself, with the full address, and the plain one beside it', (() => {
+  const x = { title: 'Ann', body: 'Rates', tag: 'mail-1', url: '/?open=b:1' }
+  const d = JSON.parse(payload(x, 'https://mail.pivottmc.com'))
+  return d.web_push === 8030 && d.notification.navigate === 'https://mail.pivottmc.com/?open=b:1' && d.notification.title === 'Ann' && d.notification.body === 'Rates' && d.title === 'Ann' && d.url === x.url && !('mutable' in d)
+})())
+ok('address not known yet: the plain one only', !('web_push' in JSON.parse(payload({ title: 'A', body: '', tag: 't', url: '/' }, ''))))
 ok('another person on the same phone takes it over', db.push_subscriptions!.length === 1 && db.push_subscriptions![0]!.user_id === bob)
 await call('bob@pivotscl.com', { do: 'alerts-off', endpoint: a.endpoint })
 const before = g.calls.length

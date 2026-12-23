@@ -13,6 +13,8 @@ export interface Subscription {
   muted: string[]
   skip: string[]
   session_at: string
+  /** The address its Pivot Mail was opened on; empty until it is opened again after 2026-12-23 */
+  site?: string
 }
 
 export interface Alert {
@@ -57,11 +59,24 @@ export function pushHost(endpoint: string): boolean {
   }
 }
 
+/**
+ * The words of an alert, twice in one message. "web_push: 8030" is the form an iPhone (iOS 18.4 and later) shows by itself: before, it
+ * had to wake our service worker first, and with the app closed it sometimes only did so when the app was opened. Every other phone
+ * ignores that part and gives the plain fields to sw.js, as before.
+ */
+export function payload(a: Alert, site?: string): string {
+  const title = a.title.slice(0, 120)
+  const body = a.body.slice(0, 300)
+  const plain = { title, body, tag: a.tag, url: a.url }
+  if (!site || !/^https:\/\/[a-z0-9.-]+$/.test(site)) return JSON.stringify(plain)
+  return JSON.stringify({ web_push: 8030, notification: { title, body, tag: a.tag, navigate: site + a.url, silent: false }, ...plain })
+}
+
 /** Sends one alert. A phone that no longer exists (alerts turned off there, app removed) is forgotten. */
 export async function sendAlert(s: Subscription, a: Alert): Promise<boolean> {
   if (!pushHost(s.endpoint)) return false
   const k = await vapid()
-  const body = JSON.stringify({ title: a.title.slice(0, 120), body: a.body.slice(0, 300), tag: a.tag, url: a.url })
+  const body = payload(a, s.site)
   const r = webpush.generateRequestDetails({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, {
     vapidDetails: { subject: 'https://mail.pivotscl.com', publicKey: k.publicKey, privateKey: k.privateKey },
     TTL: 12 * 3600,

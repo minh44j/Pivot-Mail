@@ -104,7 +104,7 @@ export async function POST(req: Request): Promise<Response> {
       // One phone, one person: signing in as somebody else on it moves the alerts to them.
       const [row] = await insert<Subscription>(
         'push_subscriptions',
-        { user_id: me.id, endpoint, p256dh, auth, muted: list(b.muted, UUID, 100), skip: list(b.skip, /^[\w/-]{8,80}$/, 1000), session_at: new Date(session.iat * 1000).toISOString(), last_seen_at: new Date().toISOString() },
+        { user_id: me.id, endpoint, p256dh, auth, muted: list(b.muted, UUID, 100), skip: list(b.skip, /^[\w/-]{8,80}$/, 1000), session_at: new Date(session.iat * 1000).toISOString(), last_seen_at: new Date().toISOString(), site: originOf(host) },
         'endpoint',
       )
       return row ? json({ ok: true }) : err('unavailable', 503)
