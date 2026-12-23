@@ -1,0 +1,5 @@
+<!-- Pivot Mail in the Mac's top bar: a solid envelope, the flap cut out as a clear line. Black and clear only; macOS colours it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">
+  <mask id="m"><rect width="18" height="18" fill="#fff"/><path d="M0.6 4.9 L7.7 10.1 Q9 11.05 10.3 10.1 L17.4 4.9" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></mask>
+  <rect x="1" y="3" width="16" height="12" rx="2.5" mask="url(#m)"/>
+</svg>
