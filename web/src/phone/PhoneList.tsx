@@ -13,8 +13,9 @@ import { tick, useSwipes } from './prefs'
 import type { SwipeAction } from './prefs'
 import { PULL_AT, armAt, commits, direction, pulled, stiff } from './swipe'
 
-const ROW = 78
-const HEAD = 32
+/** Outlook's own measure on an iPhone: 87 points a mail, with two lines of its text. */
+const ROW = 86
+const HEAD = 36
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 interface Props {
@@ -34,8 +35,6 @@ interface Props {
   empty?: ReactNode
   foot?: ReactNode
   loading?: boolean
-  /** The list was moved down (true) or up: the New mail button makes itself small */
-  onScrollDown?: (down: boolean) => void
 }
 
 type Item = { head: string; key: string } | { row: Row; key: string }
@@ -50,7 +49,7 @@ const LOOK: Record<Exclude<SwipeAction, 'none'>, { icon: IconName; label: (m: Ro
 /** The first words of a mail as one clean line. */
 const preview = (m: Message): string => m.body.slice(0, 400).replace(/&(?:zwnj|zwj|nbsp|shy|#8199|#847|#x?[0-9a-f]{2,5});?/gi, ' ').replace(/https?:\/\/\S+|<>|[\u200b-\u200f\u2060\ufeff\u00ad\u034f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
 
-export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, accounts, showFolder, identity, empty, foot, loading, onScrollDown }: Props) {
+export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, accounts, showFolder, identity, empty, foot, loading }: Props) {
   const { colours } = useSettings()
   const swipes = useSwipes()
   const picking = picked.length > 0
@@ -63,7 +62,8 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
     let last = ''
     for (const row of rows) {
       const head = groupLabel(row.msg.date)
-      if (head !== last) out.push({ head, key: `h-${head}` })
+      // Today needs no heading: every time on it says so.
+      if (head !== last && head !== 'Today') out.push({ head, key: `h-${head}` })
       last = head
       out.push({ row, key: row.msg.id })
     }
@@ -80,17 +80,11 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
   }, [items])
 
   // Only the rows near the screen exist. The window moves in steps, so scrolling draws nothing new most of the time.
-  const lastTop = useRef(0)
   const onScroll = () => {
     const el = box.current
     if (!el) return
     const top = Math.max(0, el.scrollTop)
     if (Math.abs(top - win.top) > ROW * 3 || el.clientHeight !== win.height) setWin({ top, height: el.clientHeight })
-    const by = top - lastTop.current
-    if (Math.abs(by) > 12) {
-      onScrollDown?.(by > 0 && top > 40)
-      lastTop.current = top
-    }
   }
   useEffect(() => {
     const el = box.current
@@ -390,8 +384,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                           <span className="pr-from" dir="auto">
                             {out ? `To: ${name}` : name}
                           </span>
-                          {row.count > 1 && <span className="pr-n">{row.count}</span>}
-                          <time>{formatListTime(msg.date)}</time>
+                          <time>{formatListTime(msg.date).replace(/^0/, '')}</time>
                         </span>
                         <span className="pr-l2">
                           <span className="pr-sub" dir="auto">
@@ -401,21 +394,24 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                           {msg.senderHigh && <Icon name="important" size={14} tone="red" />}
                           {(msg.attachments.length > 0 || msg.hasAttachments) && <Icon name="clip" size={14} />}
                           {msg.flagged && <Icon name="flag" size={14} className="pr-flag" />}
+                          {row.count > 1 && <span className="pr-n">{row.count}</span>}
                         </span>
                         <span className="pr-l3">
                           <span className="pr-prev" dir="auto">
                             {preview(msg) || 'No text'}
                           </span>
-                          {msg.sendAt && <span className="pr-tag">Sends {fmtWhen(msg.sendAt)}</span>}
-                          {msg.snoozedUntil && <span className="pr-tag">Until {fmtWhen(msg.snoozedUntil)}</span>}
-                          {msg.dueAt && <span className="pr-tag">Due {fmtWhen(msg.dueAt)}</span>}
-                          {msg.colour && <i className={`dot c-${msg.colour}`} role="img" aria-label={`Category: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />}
-                          {showFolder && FOLDER_TAG[msg.folder] && <span className="pr-tag">{FOLDER_TAG[msg.folder]}</span>}
-                          {acc && (
-                            <span className="pr-tag pr-acc" style={{ ['--ac' as string]: acc.colour }}>
-                              {acc.name}
-                            </span>
-                          )}
+                          <span className="pr-tags">
+                            {msg.sendAt && <span className="pr-tag">Sends {fmtWhen(msg.sendAt)}</span>}
+                            {msg.snoozedUntil && <span className="pr-tag">Until {fmtWhen(msg.snoozedUntil)}</span>}
+                            {msg.dueAt && <span className="pr-tag">Due {fmtWhen(msg.dueAt)}</span>}
+                            {msg.colour && <i className={`dot c-${msg.colour}`} role="img" aria-label={`Category: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />}
+                            {showFolder && FOLDER_TAG[msg.folder] && <span className="pr-tag">{FOLDER_TAG[msg.folder]}</span>}
+                            {acc && (
+                              <span className="pr-tag pr-acc" style={{ ['--ac' as string]: acc.colour }}>
+                                {acc.name}
+                              </span>
+                            )}
+                          </span>
                         </span>
                       </span>
                     </div>

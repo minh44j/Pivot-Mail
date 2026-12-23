@@ -159,7 +159,16 @@ function restartClean(): void {
 async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
-  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats']) platform.storage.remove(k)
+  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away']) platform.storage.remove(k)
+}
+
+const keptAway = (): AwaySend[] => {
+  try {
+    const v: unknown = JSON.parse(platform.storage.get('pm.away') ?? '[]')
+    return Array.isArray(v) ? (v as AwaySend[]).filter((x) => x && typeof x.gmailId === 'string' && typeof x.accountId === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>()
@@ -511,10 +520,16 @@ export default function App() {
   }, [messages, meta, realMode])
 
   /* ---------- Send later, kept by our server (away.ts): the same on every device ---------- */
-  const [away, setAway] = useState<AwaySend[]>([])
-  const awayRef = useRef<AwaySend[]>([])
+  // The last list is remembered (ids and times only): a scheduled mail must not stand in Drafts until the server has answered.
+  const [away, setAway] = useState<AwaySend[]>(keptAway)
+  const awayRef = useRef<AwaySend[]>(away)
+  /** Counts the changes made here, so that a list asked for before one of them does not undo it. */
+  const awayTurn = useRef(0)
   const keepAway = useCallback((next: AwaySend[]) => {
+    awayTurn.current++
     awayRef.current = next
+    for (const x of next) sentDrafts.current.delete(`${x.accountId}:${x.gmailId}`)
+    platform.storage.set('pm.away', JSON.stringify(next))
     setAway((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
   }, [])
   const awayOf = (m: Message): AwaySend | undefined => awayRef.current.find((x) => m.id === `${x.accountId}:${x.gmailId}`)
@@ -2122,6 +2137,8 @@ export default function App() {
     const jobs = await allJobs()
     outboxRef.current = jobs
     for (const j of jobs) if (j.d.draftId) sentDrafts.current.set(j.d.draftId, j.d.key ?? '')
+    // The copy made for our server, while it is not known to have it yet.
+    for (const j of jobs) if (j.away && !awayRef.current.some((x) => x.messageId === j.messageId)) sentDrafts.current.set(`${j.accountId}:${j.away.gmailId}`, j.d.key ?? '')
     setOutbox(jobs)
   }, [])
 
@@ -2265,8 +2282,10 @@ export default function App() {
   }
 
   const loadAway = async (): Promise<void> => {
+    const turn = awayTurn.current
     const list = await fetchAway()
     if (!list) return
+    if (turn !== awayTurn.current) return loadAway() // something was scheduled or taken off meanwhile: this answer is old
     for (const x of list.filter((s) => s.status === 'failed' || s.status === 'gone')) {
       seenSend(x.id)
       if (x.status === 'failed') showToast(`A scheduled mail was not sent${x.reason === 'reconnect' ? ' (reconnect the mailbox)' : ''}. It is in Drafts.`, { kind: 'error', sticky: true })
@@ -2323,6 +2342,10 @@ export default function App() {
       }
       const copy = job.away
       if (!copy) return false
+      // Until the server has it, it is shown as waiting here; its copy in Gmail is not a draft of the person's.
+      const mid = `${acc.id}:${copy.gmailId}`
+      sentDrafts.current.set(mid, job.d.key ?? '')
+      setMessages((prev) => (prev.some((m) => m.id === mid) ? prev.filter((m) => m.id !== mid) : prev))
       job = { ...job, offered: true }
       await putJob(job) // before asking: if the answer is lost, the server may have it
       const r = await offerSend({ accountId: acc.id, draftId: copy.draftId, gmailId: copy.gmailId, messageId: job.messageId, dueAt: job.scheduledFor ?? '' })
@@ -2333,7 +2356,6 @@ export default function App() {
         await putJob({ ...job, offered: undefined, away: undefined })
         return false
       }
-      const mid = `${acc.id}:${copy.gmailId}`
       keepAway([...awayRef.current.filter((x) => x.id !== r.id), r])
       if (r.status === 'waiting' || r.status === 'sending') mergeIn([fromCompose(job.d, mid, 'drafts', { threadId: copy.threadId, loaded: true, gmailDraftId: copy.draftId, sendAt: r.dueAt })])
       // What is left here: the draft it was written in goes, as after any send.
@@ -2445,14 +2467,14 @@ export default function App() {
   // Real mailboxes: mail waiting to Send later shows in a Scheduled folder (kept only on this device, never in the cache).
   useEffect(() => {
     if (!realMode) return
-    const held = outbox.filter((j) => j.scheduledFor && j.stage === 'send' && j.attempts === 0)
+    const held = outbox.filter((j) => j.scheduledFor && j.stage === 'send' && j.attempts === 0 && !away.some((x) => x.messageId === j.messageId))
     setMessages((prev) => {
       const others = prev.filter((m) => !m.id.startsWith('outq:'))
       if (held.length === 0 && others.length === prev.length) return prev
       return [...others, ...held.map((j) => fromCompose(j.d, `outq:${j.id}`, 'scheduled', { sendAt: j.scheduledFor }))]
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outbox, realMode])
+  }, [outbox, away, realMode])
 
   // Follow-up reminders on sent mail: when the day comes and nobody has replied in that conversation, say so.
   useEffect(() => {

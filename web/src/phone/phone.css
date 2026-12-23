@@ -8,6 +8,9 @@
 .ph-top {
   --ph-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ph-tabs: 54px;
+  /* the floating bar at the bottom: how far from the edge, and how much room the pages leave for it */
+  --ph-off: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+  --ph-room: calc(var(--ph-off) + var(--ph-tabs) + 16px);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -105,7 +108,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: calc(52px + var(--safe-t));
+  min-height: calc(54px + var(--safe-t));
   padding: calc(var(--safe-t) + 4px) 6px 4px;
   background: var(--content);
   color: var(--label);
@@ -163,7 +166,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 46px;
+  height: 44px;
   padding: 0 8px 0 10px;
   border: 0;
   border-radius: 14px;
@@ -176,12 +179,12 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: var(--ac, var(--accent-fill));
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 .ph-ava[data-all] {
@@ -192,6 +195,15 @@
   flex: 1;
   min-width: 0;
   display: block;
+}
+/* On its own the name is Outlook's size; with a line under it, both fit the same height. */
+.phone-app .ph-box h1:only-child {
+  font-size: 21px;
+  line-height: 26px;
+}
+.phone-app .ph-box h1:not(:only-child) {
+  font-size: 17px;
+  line-height: 20px;
 }
 .ph-title strong {
   display: block;
@@ -207,16 +219,51 @@
   white-space: nowrap;
 }
 .ph-title small > span {
-  flex: none;
-}
-.ph-title small .ph-where {
   flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ph-where::before {
-  content: '·';
-  margin-right: 5px;
+/* search, filter and more, together */
+.ph-tools {
+  flex: none;
+  display: flex;
+  height: 38px;
+  margin-right: 8px;
+  border-radius: 19px;
+  background: var(--fill);
+}
+.ph-tools button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 19px;
+  background: none;
+  color: var(--label);
+}
+.ph-tools button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.ph-tools button:active {
+  background: var(--fill);
+}
+.ph-tools [data-on] {
+  color: var(--accent-text);
+}
+.ph-tools [data-on]::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .phone-app .sync-dot {
   flex: none;
@@ -286,7 +333,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 16px 24px;
+  padding: 4px 16px var(--ph-room);
 }
 .ph-start h2,
 .ph-you h2 {
@@ -373,8 +420,11 @@
 }
 .phone-app .ph-chip {
   flex: none;
-  height: 32px;
-  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
   border: 0;
   border-radius: 999px;
   background: var(--fill);
@@ -429,7 +479,7 @@
   animation: ph-fade 200ms ease-out;
 }
 .ph-end {
-  height: 88px;
+  height: calc(var(--ph-room) + 8px);
 }
 .ph-empty {
   display: grid;
@@ -439,7 +489,7 @@
   text-align: center;
 }
 .ph-skel {
-  height: 78px;
+  height: 86px;
 }
 .ph-spin {
   position: absolute;
@@ -488,10 +538,11 @@
 .pr-day {
   display: flex;
   align-items: flex-end;
-  padding: 0 16px 5px;
+  padding: 0 16px 6px;
+  border-top: 1px solid var(--separator);
   color: var(--label-3);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 }
 .pr {
   overflow: hidden;
@@ -501,31 +552,22 @@
   -webkit-touch-callout: none;
 }
 .pr-face {
+  --row: var(--content);
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px 0 20px;
-  background: var(--content);
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 16px 0;
+  background: var(--row);
   outline-offset: -3px;
-  transition: background-color 140ms;
   will-change: transform;
 }
-/* the hairline between two mails starts at the text */
-.pr-face::after {
-  content: '';
-  position: absolute;
-  left: 72px;
-  right: 0;
-  bottom: 0;
-  border-bottom: 1px solid var(--separator);
-}
 .pr.press .pr-face {
-  background: var(--fill);
+  --row: color-mix(in srgb, var(--label) 7%, var(--content));
 }
 .pr.picked .pr-face {
-  background: color-mix(in srgb, var(--accent) 9%, var(--content));
+  --row: color-mix(in srgb, var(--accent) 9%, var(--content));
 }
 .pr-av {
   position: relative;
@@ -554,11 +596,10 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: 1px;
 }
 .pr-l1,
-.pr-l2,
-.pr-l3 {
+.pr-l2 {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -574,28 +615,61 @@
   white-space: nowrap;
   text-align: left;
 }
+.pr-l3 {
+  position: relative;
+  height: 34px;
+}
+/* Mailbox and marks sit at the end of the second line; the text fades out before them. */
+.pr-tags {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 80%;
+  height: 17px;
+  padding-left: 30px;
+  background: linear-gradient(to right, transparent, var(--row) 24px);
+}
+.pr-tags:empty {
+  display: none;
+}
+/* Arabic starts at the right, so they go to the left. */
+.pr-prev:dir(rtl) + .pr-tags {
+  right: auto;
+  left: 0;
+  padding: 0 30px 0 0;
+  background: linear-gradient(to left, transparent, var(--row) 24px);
+}
 .pr-from {
   flex: 0 1 auto;
   font-size: 15px;
+  font-weight: 500;
   line-height: 20px;
 }
 .pr-n {
   flex: none;
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--fill);
-  color: var(--label-2);
-  font-size: 11px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--separator);
+  color: var(--label-3);
+  font-size: 11.5px;
   line-height: 17px;
   text-align: center;
+}
+.pr.unread .pr-n {
+  background: color-mix(in srgb, var(--accent) 13%, var(--content));
+  box-shadow: none;
+  color: var(--accent-text);
 }
 .pr time {
   flex: none;
   margin-left: auto;
   padding-left: 6px;
   color: var(--label-3);
-  font-size: 12px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .pr-sub {
@@ -614,45 +688,43 @@
   color: var(--c-red);
 }
 .pr-prev {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
   color: var(--label-3);
   font-size: 13px;
-  line-height: 18px;
+  line-height: 17px;
 }
 .pr-tag {
   flex: none;
-  max-width: 104px;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 0 7px;
-  border-radius: 8px;
-  background: var(--fill);
   color: var(--label-2);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 17px;
 }
 .pr-acc {
-  background: color-mix(in srgb, var(--ac) 11%, var(--content));
   color: color-mix(in srgb, var(--ac) 82%, var(--label));
 }
 .pr.unread .pr-from {
-  font-weight: 650;
+  font-weight: 600;
 }
 .pr.unread .pr-sub {
-  font-weight: 600;
-}
-.pr.unread time {
-  color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 500;
 }
 .pr.unread .pr-face::before {
   content: '';
   position: absolute;
-  left: 7px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  margin-top: -4px;
+  left: 5px;
+  top: 24px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--accent);
 }
@@ -717,34 +789,18 @@
   position: absolute;
   z-index: 3;
   right: 16px;
-  bottom: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 52px;
-  padding: 0 20px 0 16px;
+  bottom: var(--ph-off);
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
   border: 0;
-  border-radius: 26px;
+  border-radius: 50%;
   background: var(--accent-fill);
   color: var(--on-fill);
-  font: 600 15px/1 var(--font);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
-  overflow: hidden;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
   transition: transform 160ms var(--ph-ease);
-}
-.ph-new span {
-  max-width: 90px;
-  white-space: nowrap;
-  overflow: hidden;
-  transition: max-width 240ms var(--ph-ease), opacity 160ms;
-}
-.ph-new.small {
-  gap: 0;
-  padding: 0 15px;
-}
-.ph-new.small span {
-  max-width: 0;
-  opacity: 0;
 }
 .ph-new:active {
   transform: scale(0.95);
@@ -752,12 +808,25 @@
 
 /* ---------- bottom bar ---------- */
 .ph-tabs {
-  flex: none;
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: var(--ph-off);
   display: flex;
-  height: calc(var(--ph-tabs) + var(--safe-b));
-  padding-bottom: var(--safe-b);
-  background: var(--content);
-  border-top: 1px solid var(--separator);
+  width: 176px;
+  height: var(--ph-tabs);
+  margin-left: -88px;
+  padding: 4px;
+  border-radius: 27px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--separator), 0 4px 16px rgb(0 0 0 / 0.12);
+}
+/* The smallest phones: beside New mail, not under it. */
+@media (max-width: 359px) {
+  .ph-tabs:not(.ph-acts) {
+    left: 16px;
+    margin: 0;
+  }
 }
 .ph-tabs button {
   flex: 1;
@@ -769,14 +838,16 @@
   min-width: 0;
   padding: 0;
   border: 0;
+  border-radius: 23px;
   background: none;
-  color: var(--label-3);
+  color: var(--label-2);
   font: 500 11px/1 var(--font);
 }
 .ph-tabs button:active .ph-tabic {
   transform: scale(0.9);
 }
 .ph-tabs [aria-current] {
+  background: var(--fill);
   color: var(--accent-text);
 }
 .ph-tabs [data-red] {
@@ -803,8 +874,8 @@
 .ph-tabic b {
   position: absolute;
   left: 13px;
-  top: -6px;
-  box-shadow: 0 0 0 2px var(--content);
+  top: -4px;
+  box-shadow: 0 0 0 2px var(--surface);
 }
 .ph-tabic i {
   position: absolute;
@@ -814,9 +885,13 @@
   height: 8px;
   border-radius: 50%;
   background: #c92a2a;
-  box-shadow: 0 0 0 2px var(--content);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 .ph-acts {
+  left: 12px;
+  right: 12px;
+  width: auto;
+  margin: 0;
   animation: ph-up 220ms var(--ph-ease);
 }
 .ph-acts button {
@@ -1062,15 +1137,15 @@
 .ph-tip {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px;
+  gap: 12px;
+  padding: 13px 16px;
 }
 .ph-me img,
 .ph-me .ph-ava {
-  width: 54px;
-  height: 54px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  font-size: 19px;
+  font-size: 17px;
 }
 .ph-me span:last-child,
 .ph-tip span {
@@ -1078,8 +1153,8 @@
 }
 .ph-me strong {
   display: block;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 600;
 }
 .ph-tip strong {
   font-size: 15px;
@@ -1099,7 +1174,7 @@
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 52px;
+  min-height: 46px;
   padding: 0 16px;
   border: 0;
   background: none;
@@ -1199,11 +1274,11 @@
 }
 .phone-app .ph-subject {
   margin: 0;
-  padding: 16px 16px 10px;
+  padding: 14px 16px 8px;
   color: var(--label);
-  font-size: 19px;
-  font-weight: 650;
-  line-height: 25px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
   letter-spacing: -0.01em;
   text-align: start;
   overflow-wrap: anywhere;
@@ -1465,8 +1540,8 @@
     bottom: calc(env(safe-area-inset-bottom, 0px) + 66px);
     width: auto;
   }
-  .app:has(.phone-app:not([data-view='read'])[data-tab='mail'] .ph-new) .notices {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 134px);
+  .app:has(.phone-app:not([data-view='read'])[data-tab]) .notices {
+    bottom: calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) + 64px);
   }
   :root .status-card {
     border-radius: 14px;

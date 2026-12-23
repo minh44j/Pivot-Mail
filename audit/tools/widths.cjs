@@ -5,7 +5,7 @@
 const { chromium } = require('playwright'); const { STATES } = require('./crawl.cjs')
 const [url, out] = process.argv.slice(2); require('fs').mkdirSync(out, { recursive: true })
 const W = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [390, 844]], N = ['list', 'read', 'compose', 'settings-general', 'performance', 'signin']
-const you = async (p) => { await p.locator('.ph-tabs button').nth(2).click(); await p.waitForTimeout(300) }
+const you = async (p) => { await p.locator('.ph-tabs button').last().click(); await p.waitForTimeout(300) }
 const PHONE = {
   read: (p) => p.locator('.pr-main').nth(1).click(), compose: (p) => p.locator('.ph-new').click(),
   'settings-general': async (p) => { await you(p); await p.getByText('Settings', { exact: true }).click() },

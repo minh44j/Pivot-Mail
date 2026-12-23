@@ -63,11 +63,13 @@ export interface PhoneProps {
 
 type Tab = 'mail' | 'you'
 
+const FILTER_ICON: Record<SmartKey, IconName> = { unread: 'inbox', important: 'important', followup: 'flag', attachments: 'clip', today: 'clock' }
+
 export function PhoneMail(p: PhoneProps) {
   const { bar, view, setView, picked, setPicked } = p
   const [tab, setTab] = useState<Tab>('mail')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [small, setSmall] = useState(false)
+  const [filters, setFilters] = useState(false)
   const [more, setMore] = useState(false)
   const searchBox = useRef<HTMLInputElement>(null)
   const searching = searchOpen || bar.query.trim() !== ''
@@ -103,7 +105,9 @@ export function PhoneMail(p: PhoneProps) {
     if (searching) closeSearch()
   }
 
-  const status = p.sync.state === 'offline' ? 'Offline' : p.sync.state === 'syncing' ? 'Updating…' : `Updated ${p.sync.last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  // Like Outlook, the top is one line. Under it only what matters: which mailbox, or that there is no connection.
+  const offline = p.sync.state === 'offline'
+  const under = offline ? 'Offline' : p.mailbox ? p.subtitle : ''
   const blank = searching && bar.query.trim() === ''
 
   return (
@@ -171,20 +175,31 @@ export function PhoneMail(p: PhoneProps) {
             <header className="ph-top">
               <button type="button" className="ph-box" aria-label="Mailboxes and folders" onClick={() => setView('folders')}>
                 <span className="ph-ava" style={p.mailbox ? { ['--ac' as string]: p.mailbox.colour } : undefined} data-all={!p.mailbox || undefined}>
-                  {p.mailbox ? p.mailbox.name.trim().charAt(0).toUpperCase() : <Icon name="layers" size={18} />}
+                  {p.mailbox ? p.mailbox.name.trim().charAt(0).toUpperCase() : <Icon name="layers" size={16} />}
                 </span>
                 <span className="ph-title">
                   <h1>{p.title}</h1>
-                  <small>
-                    <i className={`sync-dot ${p.sync.state}`} aria-hidden="true" />
-                    <span>{status}</span>
-                    {p.subtitle && <span className="ph-where">{p.subtitle}</span>}
-                  </small>
+                  {under && (
+                    <small>
+                      {offline && <i className="sync-dot offline" aria-hidden="true" />}
+                      <span>{under}</span>
+                    </small>
+                  )}
                 </span>
               </button>
-              <button type="button" className="ph-ic" aria-label="More" aria-haspopup="menu" onClick={() => setMore(true)}>
-                <Icon name="more" size={24} />
-              </button>
+              <div className="ph-tools">
+                <button type="button" aria-label="Search mail" onClick={openSearch}>
+                  <Icon name="search" size={20} />
+                </button>
+                {p.showSmart && (
+                  <button type="button" aria-label="Filter" aria-haspopup="menu" data-on={p.smart.length > 0 || undefined} onClick={() => setFilters(true)}>
+                    <Icon name="filter" size={20} />
+                  </button>
+                )}
+                <button type="button" aria-label="More" aria-haspopup="menu" onClick={() => setMore(true)}>
+                  <Icon name="more" size={20} />
+                </button>
+              </div>
             </header>
           )}
 
@@ -197,11 +212,12 @@ export function PhoneMail(p: PhoneProps) {
               ))}
             </div>
           )}
-          {!searching && p.showSmart && !picking && (
-            <div className="ph-chips" role="group" aria-label="Filters">
-              {SMART.map((d) => (
-                <button key={d.id} type="button" className="ph-chip" aria-pressed={p.smart.includes(d.id)} onClick={() => p.onSmart(d.id)}>
+          {!searching && !picking && p.showSmart && p.smart.length > 0 && (
+            <div className="ph-chips" role="group" aria-label="Filters that are on">
+              {SMART.filter((d) => p.smart.includes(d.id)).map((d) => (
+                <button key={d.id} type="button" className="ph-chip" aria-label={`Remove filter ${d.label}`} onClick={() => p.onSmart(d.id)}>
                   {d.label}
+                  <Icon name="close" size={14} />
                 </button>
               ))}
             </div>
@@ -225,7 +241,6 @@ export function PhoneMail(p: PhoneProps) {
               showFolder={p.showFolder}
               identity={p.identity}
               loading={p.loading}
-              onScrollDown={setSmall}
               empty={
                 p.error ? (
                   <div className="empty list-error" role="alert">
@@ -256,9 +271,8 @@ export function PhoneMail(p: PhoneProps) {
             />
           )}
           {!searching && !picking && (
-            <button type="button" className={`ph-new${small ? ' small' : ''}`} onClick={bar.onNew} aria-label="New mail">
+            <button type="button" className="ph-new" onClick={bar.onNew} aria-label="New mail">
               <Icon name="compose" size={22} />
-              <span>New mail</span>
             </button>
           )}
         </section>
@@ -284,18 +298,12 @@ export function PhoneMail(p: PhoneProps) {
           </nav>
         ) : (
           <nav className="ph-tabs" aria-label="Pivot Mail">
-            <button type="button" aria-current={tab === 'mail' && !searching ? 'page' : undefined} onClick={goMail} aria-label={`Mail${p.unread > 0 ? `, ${p.unread} unread` : ''}`}>
+            <button type="button" aria-current={tab === 'mail' ? 'page' : undefined} onClick={goMail} aria-label={`Mail${p.unread > 0 ? `, ${p.unread} unread` : ''}`}>
               <span className="ph-tabic">
                 <Icon name="inbox" size={22} />
                 {p.unread > 0 && <b aria-hidden="true">{p.unread > 99 ? '99+' : p.unread}</b>}
               </span>
               <span>Mail</span>
-            </button>
-            <button type="button" aria-current={tab === 'mail' && searching ? 'page' : undefined} onClick={openSearch}>
-              <span className="ph-tabic">
-                <Icon name="search" size={22} />
-              </span>
-              <span>Search</span>
             </button>
             <button
               type="button"
@@ -323,6 +331,14 @@ export function PhoneMail(p: PhoneProps) {
         {p.reader}
       </div>
 
+      {filters && (
+        <ContextMenu
+          x={0}
+          y={0}
+          onClose={() => setFilters(false)}
+          entries={[{ type: 'head', label: 'Show only' }, ...SMART.map((d): MenuEntry => ({ type: 'item', label: d.label, icon: p.smart.includes(d.id) ? 'check' : FILTER_ICON[d.id], onSelect: () => p.onSmart(d.id) }))]}
+        />
+      )}
       {more && (
         <ContextMenu
           x={0}

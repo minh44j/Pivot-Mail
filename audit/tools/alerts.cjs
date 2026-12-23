@@ -17,7 +17,7 @@ const pretend = () => {
   PushManager.prototype.getSubscription = async () => obj(sub)
   PushManager.prototype.subscribe = async (o) => { if (!o.userVisibleOnly) throw new Error('x'); sub = { endpoint: 'https://web.push.apple.com/fake', key: [...new Uint8Array(o.applicationServerKey)] }; localStorage.setItem('fake.sub', JSON.stringify(sub)); return obj(sub) }
 }
-const you = async (p) => { await p.locator('.ph-tabs button').nth(2).tap(); await p.waitForTimeout(300) }
+const you = async (p) => { await p.locator('.ph-tabs button').last().tap(); await p.waitForTimeout(300) }
 const sw = (p, t) => p.locator('.ph-youpage button[role=switch]', { hasText: t }).first()
 const on = async (p, s) => { await you(p); await sw(p, 'New mail').tap(); await until(async () => (await sw(p, 'New mail').getAttribute('aria-checked')) === 'true', 'did not turn on'); ok(s.asked.at(-1).do === 'alerts-on', 'server not told') }
 const helper = async (p) => { await until(() => p.context().serviceWorkers().length > 0, 'no helper', 9000); return p.context().serviceWorkers()[0] }
