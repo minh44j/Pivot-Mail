@@ -742,9 +742,10 @@
   border-radius: 5px;
   background: rgb(255 255 255 / 0.18);
 }
-/* the moment before the app itself runs: the blue of its top, not a white page */
+/* until the mails are there: the blue of the top, not a white page (an iPhone gives the strip with the clock the colour of the page) */
 @media (max-width: 899px) {
-  html[data-home] body:has(#root:empty) {
+  html[data-home] body:has(#root:empty),
+  body:has(.ph-opening) {
     background: #0b0c24;
   }
 }

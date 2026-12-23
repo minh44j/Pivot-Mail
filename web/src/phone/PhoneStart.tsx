@@ -49,51 +49,54 @@ export function PhoneStart({ many }: { many: boolean }) {
     }
   }, [])
   return (
-    <div className="phone-app" role="status" aria-label="Loading your mail">
-      <div className="ph-home" inert>
-        <section className="ph-page ph-mail">
-          <Arc live />
-          <header className="ph-top">
-            <span className="ph-box">
-              <i className="ph-logo" />
-              <span className="ph-title">
-                <h1>
-                  <span>{many ? 'All inboxes' : 'Inbox'}</span>
-                  <Icon name="chevron" size={16} />
-                </h1>
-                <i className="ph-wait" />
+    // In the same fixed frame as the app itself: an iPhone colours the strip with the clock from what it stands on (white, otherwise).
+    <div className="app ph-opening">
+      <div className="phone-app" role="status" aria-label="Loading your mail">
+        <div className="ph-home" inert>
+          <section className="ph-page ph-mail">
+            <Arc live />
+            <header className="ph-top">
+              <span className="ph-box">
+                <i className="ph-logo" />
+                <span className="ph-title">
+                  <h1>
+                    <span>{many ? 'All inboxes' : 'Inbox'}</span>
+                    <Icon name="chevron" size={16} />
+                  </h1>
+                  <i className="ph-wait" />
+                </span>
               </span>
-            </span>
-            <span className="ph-tools">
-              {(['search', 'filter', 'more'] as const).map((n) => (
-                <button key={n} type="button" tabIndex={-1}>
-                  <Icon name={n} size={20} />
-                </button>
-              ))}
-            </span>
-          </header>
-          <div className="ph-listbox">
-            <div className="ph-scroll">
-              <div className="ph-track">
-                <Skeletons />
+              <span className="ph-tools">
+                {(['search', 'filter', 'more'] as const).map((n) => (
+                  <button key={n} type="button" tabIndex={-1}>
+                    <Icon name={n} size={20} />
+                  </button>
+                ))}
+              </span>
+            </header>
+            <div className="ph-listbox">
+              <div className="ph-scroll">
+                <div className="ph-track">
+                  <Skeletons />
+                </div>
               </div>
             </div>
-          </div>
-        </section>
-        <span className="ph-tabs">
-          <button type="button" aria-current="page" tabIndex={-1}>
-            <span className="ph-tabic">
-              <Icon name="inbox" size={22} />
-            </span>
-            <span>Mail</span>
-          </button>
-          <button type="button" tabIndex={-1}>
-            <span className="ph-tabic">
-              <Icon name="user" size={22} />
-            </span>
-            <span>You</span>
-          </button>
-        </span>
+          </section>
+          <span className="ph-tabs">
+            <button type="button" aria-current="page" tabIndex={-1}>
+              <span className="ph-tabic">
+                <Icon name="inbox" size={22} />
+              </span>
+              <span>Mail</span>
+            </button>
+            <button type="button" tabIndex={-1}>
+              <span className="ph-tabic">
+                <Icon name="user" size={22} />
+              </span>
+              <span>You</span>
+            </button>
+          </span>
+        </div>
       </div>
     </div>
   )

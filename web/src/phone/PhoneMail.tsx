@@ -117,7 +117,7 @@ export function PhoneMail(p: PhoneProps) {
 
   const offline = p.sync.state === 'offline'
   const only = VIEWS.find((d) => p.smart.includes(d.id))
-  const under = offline ? 'Offline' : only ? `${only.label} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : p.rows.length > 0 ? 'Nothing unread' : '', p.subtitle].filter(Boolean).join(' · ')
+  const under = offline ? 'Offline' : only ? `${only.label} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : p.rows.length > 0 && !p.rows.some((r) => r.unread) ? 'Nothing unread' : '', p.subtitle].filter(Boolean).join(' · ')
   /** One view at a time: All, or one of the others. */
   const showOnly = (k: SmartKey | null) => {
     for (const on of p.smart) if (on !== k) p.onSmart(on)

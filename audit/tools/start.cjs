@@ -15,7 +15,7 @@ const watch = () => {
   const look = () => {
     const q = (s) => document.querySelector(s), top = q('.ph-mail .ph-logo')?.getBoundingClientRect(), list = q('.ph-listbox')?.getBoundingClientRect()
     const bg = document.body ? getComputedStyle(document.body).backgroundColor : ''
-    const now = [q('.splash') ? 'logo page' : q('.pr') ? 'mails' : q('.ph-empty') ? 'NOTHING HERE' : q('.ph-skel') ? 'shapes' : q('.signin, .sign-in, [class*=signin]') ? 'sign in' : q('#root') && !q('#root').children.length ? (bg === 'rgb(11, 12, 36)' ? 'blue' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
+    const now = [q('.splash') ? 'logo page' : q('.pr') ? 'mails' : q('.ph-empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(11, 12, 36)' ? 'ON-WHITE' : q('.ph-skel') ? 'shapes' : q('.signin, .sign-in, [class*=signin]') ? 'sign in' : q('#root') && !q('#root').children.length ? (bg === 'rgb(11, 12, 36)' ? 'blue' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
     if (q('#root') && now !== was) seen.push([Math.round(performance.now()), (was = now)]); requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
