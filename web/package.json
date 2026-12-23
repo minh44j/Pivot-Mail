@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:api": "tsx tests/auth.test.mts && tsx tests/accounts.test.mts && tsx tests/gmail.test.mts && tsx tests/compose.test.mts && tsx tests/cases.test.mts && tsx tests/activity.test.mts && tsx tests/title.test.mts && tsx tests/pivotos.test.mts && tsx tests/users.test.mts && tsx tests/hardening.test.mts && tsx tests/desktop.test.mts && tsx tests/contacts.test.mts && tsx tests/mojibake.test.mts && tsx tests/logo.test.mts && tsx tests/search.test.mts && tsx tests/readerzoom.test.mts && tsx tests/zoomkeys.test.mts && tsx tests/earlier.test.mts && tsx tests/arabicfont.test.mts && tsx tests/translate.test.mts && tsx tests/ctxgroup.test.mts && tsx tests/arabicfix.test.mts && tsx tests/siteicon.test.mts && tsx tests/selreconcile.test.mts && tsx tests/threadsof.test.mts && tsx tests/ics.test.mts && tsx tests/sendchecks.test.mts && tsx tests/draftkeep.test.mts && tsx tests/phoneswipe.test.mts",
+    "test:api": "tsx tests/auth.test.mts && tsx tests/accounts.test.mts && tsx tests/gmail.test.mts && tsx tests/compose.test.mts && tsx tests/cases.test.mts && tsx tests/activity.test.mts && tsx tests/title.test.mts && tsx tests/pivotos.test.mts && tsx tests/users.test.mts && tsx tests/hardening.test.mts && tsx tests/desktop.test.mts && tsx tests/contacts.test.mts && tsx tests/mojibake.test.mts && tsx tests/logo.test.mts && tsx tests/search.test.mts && tsx tests/readerzoom.test.mts && tsx tests/zoomkeys.test.mts && tsx tests/earlier.test.mts && tsx tests/arabicfont.test.mts && tsx tests/translate.test.mts && tsx tests/ctxgroup.test.mts && tsx tests/arabicfix.test.mts && tsx tests/siteicon.test.mts && tsx tests/selreconcile.test.mts && tsx tests/threadsof.test.mts && tsx tests/ics.test.mts && tsx tests/sendchecks.test.mts && tsx tests/draftkeep.test.mts && tsx tests/phoneswipe.test.mts && tsx tests/away.test.mts",
     "check:api": "tsc -p api/tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -25,12 +25,14 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "utif2": "4.1.0",
+    "web-push": "3.6.7",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "3.6.4",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.90.0",
     "tsx": "^4.20.0",

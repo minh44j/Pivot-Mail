@@ -39,7 +39,9 @@ Requirements, scope and open questions live in `REQUIREMENTS.md`.
 
 ## Phase 1 hosting and security (confirmed: Vercel)
 - Static SPA on Vercel; serverless functions only for OAuth code exchange, token refresh, and Pub/Sub push relay.
-- No message bodies pass through or persist on the server. No body logging.
+- No message bodies pass through or persist on the server. No body logging. Exception (2026-12-23), only for phones with alerts on: the
+  sender, subject and Gmail's one-line preview of a new mail are read, encrypted for that phone and sent on; never stored or logged.
+  Scheduled mail waits as a draft in Gmail; the server holds its id and time only.
 - Refresh tokens encrypted at rest, per user.
 - Shared mailboxes: see `REQUIREMENTS.md` Risks (⚠️ shared password is not recommended).
 

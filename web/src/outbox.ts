@@ -37,8 +37,12 @@ export interface OutJob {
   nextAt: number
   createdAt: number
   lastError?: string
-  /** Send later: the time it is to go (it waits in the outbox until then; Pivot Mail must be open, or it goes when next opened) */
+  /** Send later: the time it is to go. It waits here only until our server has taken it over (away.ts); without that, Pivot Mail must be open */
   scheduledFor?: string
+  /** Send later: the finished message saved as a Gmail draft, for our server to send at its time */
+  away?: { draftId: string; gmailId: string; threadId: string }
+  /** It was offered to the server, which may have it: it never goes from here until the server has given it back */
+  offered?: boolean
   /** Undo send: held until then, so Undo can still take it back */
   holdUntil?: number
 }
@@ -128,8 +132,8 @@ export const clearOutbox = async (): Promise<void> => {
 export const retryDelay = (attempts: number): number => [5_000, 15_000, 30_000][attempts - 1] ?? 60_000
 
 /** One copy of the app at a time works through the outbox (two browser tabs must not send the same message). */
-export async function exclusively<T>(fn: () => Promise<T>): Promise<T | null> {
+export async function exclusively<T>(fn: () => Promise<T>, name = 'pivot-mail-outbox'): Promise<T | null> {
   const locks = (navigator as Navigator & { locks?: { request: (name: string, opts: { ifAvailable: boolean }, cb: (lock: unknown) => Promise<T | null>) => Promise<T | null> } }).locks
   if (!locks) return fn()
-  return locks.request('pivot-mail-outbox', { ifAvailable: true }, (lock) => (lock ? fn() : Promise.resolve(null)))
+  return locks.request(name, { ifAvailable: true }, (lock) => (lock ? fn() : Promise.resolve(null)))
 }

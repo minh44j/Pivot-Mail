@@ -19,13 +19,15 @@ import type { DayStat, StaffMember } from './data/performance'
 import { CASE_ERRORS, fetchCasesInfo, fetchOsFacts, fetchPicks, openCase, updateCase } from './cases'
 import type { OsFacts } from './cases'
 import type { CaseRecord, NewCase } from './cases'
-import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findSentByMessageId, getAttachmentBytes, getLabel, listMessageIds, getMetadataMany, getProfile, getThreadFull, listLabels } from './gmail/client'
+import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findDraftByMessageId, findSentByMessageId, getAttachmentBytes, getLabel, listMessageIds, getMetadataMany, getProfile, getThreadFull, listLabels } from './gmail/client'
 import type { GLabel } from './gmail/client'
 import { toMessage } from './gmail/map'
 import { mergeMessages, queryFor, syncQuery } from './gmail/sync'
 import { fetchChanges } from './gmail/history'
 import type { Changes } from './gmail/history'
 import { applyLabelIds } from './gmail/map'
+import { alertsOn, fetchAway, offerSend, refreshAlerts, seenSend, turnAlertsOff, withdrawSend } from './away'
+import type { AwaySend } from './away'
 import { allJobs, exclusively, putJob, removeJob, retryDelay, clearOutbox, isHeld } from './outbox'
 import { followUps, setFollowUps, undoSeconds } from './sendPrefs'
 import { addBlocked, isBlockedSender, isOwnDomain, removeBlocked, setKnownFrom } from './trust'
@@ -508,6 +510,35 @@ export default function App() {
     })
   }, [messages, meta, realMode])
 
+  /* ---------- Send later, kept by our server (away.ts): the same on every device ---------- */
+  const [away, setAway] = useState<AwaySend[]>([])
+  const awayRef = useRef<AwaySend[]>([])
+  const keepAway = useCallback((next: AwaySend[]) => {
+    awayRef.current = next
+    setAway((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
+  }, [])
+  const awayOf = (m: Message): AwaySend | undefined => awayRef.current.find((x) => m.id === `${x.accountId}:${x.gmailId}`)
+  // In Gmail such a mail is a draft; here it stands under Scheduled, with its time. Off the list: a draft again.
+  useEffect(() => {
+    if (!realMode) return
+    const by = new Map(away.filter((x) => x.status === 'waiting' || x.status === 'sending').map((x) => [`${x.accountId}:${x.gmailId}`, x]))
+    setMessages((prev) => {
+      let changed = false
+      const out = prev.map((m): Message => {
+        const s = by.get(m.id)
+        if (s) {
+          if ((m.folder === 'scheduled' && m.sendAt === s.dueAt) || m.folder === 'deleted') return m
+          changed = true
+          return { ...m, folder: 'scheduled', sendAt: s.dueAt, gmailDraftId: s.draftId }
+        }
+        if (m.folder !== 'scheduled' || m.id.startsWith('outq:')) return m
+        changed = true
+        return { ...m, folder: 'drafts', sendAt: undefined }
+      })
+      return changed ? out : prev
+    })
+  }, [messages, away, realMode])
+
   const [realAccounts, setRealAccounts] = useState<AuthAccount[] | null>(null)
   const [gmailInfo, setGmailInfo] = useState<Record<string, { total: number } | 'error'>>({})
   const [connectDlg, setConnectDlg] = useState<{ company: CompanyId; kind: 'personal' | 'shared' } | 'new' | null>(null)
@@ -864,6 +895,7 @@ export default function App() {
         // Someone else on this device? Their mail copy and unsent draft must not stay behind.
         const last = platform.storage.get('pm.lastuser')
         if (last && last !== u.email.toLowerCase()) {
+          await Promise.race([turnAlertsOff(), new Promise((r) => window.setTimeout(r, 4000))])
           await forgetPersonalData()
           platform.storage.set('pm.lastuser', u.email.toLowerCase())
           window.location.reload() // start clean: nothing of the previous person is left in memory either
@@ -947,6 +979,26 @@ export default function App() {
       showToast(`Pivot Mail ${v} is ready. It installs when Pivot Mail restarts.`, { kind: 'info', sticky: true, action: { label: 'Restart now', onClick: () => desktop()?.restartToUpdate?.() } }),
     )
     desktop()?.onMailAction?.((a) => handle(a))
+    // A tapped alert on a phone: "<mailbox>:<mail>", or only the mailbox. In the address when the tap started Pivot Mail.
+    const tapped = (v: string) => {
+      const [acc, mail] = v.split(':')
+      if (!acc || !/^[0-9a-f-]{36}$/i.test(acc)) return
+      setView('list')
+      handle(mail ? { action: 'open', accountId: acc, messageId: v } : { action: 'inbox', accountId: acc, messageId: '' })
+    }
+    const q = new URLSearchParams(location.search)
+    const start = q.get('open')
+    if (start) {
+      q.delete('open')
+      history.replaceState(history.state, '', `${location.pathname}${q.size > 0 ? `?${q.toString()}` : ''}${location.hash}`)
+      tapped(start)
+    }
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { pivot?: string; open?: string } | null
+      if (d?.pivot === 'open' && typeof d.open === 'string') tapped(d.open)
+    }
+    navigator.serviceWorker?.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
   }, [showToast])
 
   /**
@@ -966,6 +1018,7 @@ export default function App() {
           : await app.notifyMail({ kind: 'many', accountId, count: fresh.length, mailbox, silent: chime, lines: fresh.slice(0, 3).map((m) => ({ sender: m.from.name || m.from.email, subject: m.subject })) }, { name: mailbox, email: mailbox })
       if (shown) return
     }
+    if (alertsOn()) return // this phone gets it from the server, also while the page is closed
     if (fresh.length === 1) platform.notify(one.from.name || one.from.email || 'New mail', one.subject || '(no subject)', () => alertOpen.current(one), chime)
     else platform.notify(`${fresh.length} new messages`, fresh.map((m) => m.from.name || m.from.email).slice(0, 3).join(', '), () => alertOpen.current({ ...one, id: '' }), chime)
   }, [])
@@ -2092,7 +2145,7 @@ export default function App() {
   }
 
   /** Did this message ever have a copy in Gmail's Drafts? */
-  const mayHaveDraft = (j: OutJob): boolean => Boolean(j.gmailDraftId || j.d.draftTried || keptDraft(j.d.key) || saving(j.d.key))
+  const mayHaveDraft = (j: OutJob): boolean => Boolean(j.away || j.gmailDraftId || j.d.draftTried || keptDraft(j.d.key) || saving(j.d.key))
 
   /** A message is on its way: its draft leaves the list at once, and stays away while Gmail is still removing it. */
   const hideDraft = (d: ComposeInit) => {
@@ -2122,6 +2175,8 @@ export default function App() {
     if (job.gmailDraftId) all.set(job.gmailDraftId, job.draftAccountId ?? job.accountId)
     if (k) all.set(k.id, k.accountId)
     if (d.key && all.size === 0) for (const a of new Set([job.accountId, job.draftAccountId ?? job.accountId])) for (const x of await findDrafts(a, d.key)) all.set(x.id, a)
+    if (job.away && job.stage === 'draft' && !job.offered) all.set(job.away.draftId, job.accountId) // sent from here after all: the copy made for the server goes
+    if (job.offered && job.away) all.delete(job.away.draftId) // the scheduled mail itself stays
     for (const [id, a] of all) await deleteDraft(a, id).catch((e: unknown) => {
       if (!(e instanceof GmailError && e.status === 404)) throw e
     })
@@ -2129,7 +2184,8 @@ export default function App() {
   }
 
   /** One job, one step: send it (or confirm Gmail already has it), then remove the draft it came from. */
-  const outboxStep = async (job: OutJob): Promise<void> => {
+  const outboxStep = async (first: OutJob): Promise<void> => {
+    let job = first
     const acc = realAccountsRef.current.find((x) => x.id === job.accountId)
     if (!acc) {
       if (realAccountsRef.current.length === 0) {
@@ -2155,6 +2211,21 @@ export default function App() {
       }
       await removeJob(job.id)
       return
+    }
+    // Our server may have this one: it goes from here only when the server says it will not send it.
+    if (job.offered) {
+      const s = await withdrawSend({ messageId: job.messageId })
+      if (s === null || s === 'sending') {
+        await putJob({ ...job, nextAt: Date.now() + 60_000 })
+        return
+      }
+      if (s === 'sent' || s === 'gone' || s === 'failed') {
+        // Sent there; or it stayed in Gmail's Drafts, and the person is told by the list from the server.
+        await removeJob(job.id)
+        void loadAway()
+        return
+      }
+      job = { ...job, offered: undefined, attempts: 1 } // given back: Gmail is asked first, then it is sent from here
     }
     // Counted BEFORE the request: if the page closes while it is on its way, the next try asks Gmail first (never twice).
     const tried = job.attempts > 0
@@ -2191,6 +2262,128 @@ export default function App() {
       await putJob({ ...job, attempts, nextAt: Date.now() + retryDelay(attempts), lastError: sendError(e) })
       if (e instanceof GmailError && e.status === SESSION_ENDED) setSim('expired')
     }
+  }
+
+  const loadAway = async (): Promise<void> => {
+    const list = await fetchAway()
+    if (!list) return
+    for (const x of list.filter((s) => s.status === 'failed' || s.status === 'gone')) {
+      seenSend(x.id)
+      if (x.status === 'failed') showToast(`A scheduled mail was not sent${x.reason === 'reconnect' ? ' (reconnect the mailbox)' : ''}. It is in Drafts.`, { kind: 'error', sticky: true })
+      else showToast('A scheduled mail was not sent: its draft was deleted.', { kind: 'info', sticky: true })
+    }
+    const live = list.filter((s) => s.status === 'waiting' || s.status === 'sending')
+    keepAway(live)
+    // Scheduled on another device: the draft may not be on this one yet.
+    const missing = live.filter((x) => realAccountsRef.current.some((a) => a.id === x.accountId) && !messagesRef.current.some((m) => m.id === `${x.accountId}:${x.gmailId}`))
+    for (const acc of new Set(missing.map((x) => x.accountId))) {
+      const names = Object.fromEntries((labelsRef.current[acc] ?? []).map((l) => [l.id, l.name]))
+      const got = await getMetadataMany(acc, missing.filter((x) => x.accountId === acc).map((x) => x.gmailId)).catch(() => [])
+      mergeIn(got.map((g) => toMessage(acc, g, names)).filter((x): x is Message => x !== null))
+    }
+  }
+  const loadAwayRef = useRef(loadAway)
+  useEffect(() => {
+    loadAwayRef.current = loadAway
+  })
+  useEffect(() => {
+    if (!realMode || !realAccounts) return
+    const run = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void loadAwayRef.current()
+    }
+    run()
+    void refreshAlerts()
+    const t = window.setInterval(run, 60_000)
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', run)
+    }
+  }, [realMode, realAccounts])
+
+  /**
+   * Send later: the finished message is saved as a Gmail draft and our server is told when to send it, so it goes with Pivot
+   * Mail closed. True: the server has it. Otherwise it stays in the outbox here (and is offered again later).
+   */
+  const handOver = async (id: string): Promise<boolean> =>
+    (await exclusively(async () => {
+      let job = (await allJobs()).find((j) => j.id === id)
+      const acc = realAccountsRef.current.find((x) => x.id === job?.accountId)
+      if (!job || !acc || !job.scheduledFor || job.stage !== 'send' || job.attempts > 0 || !job.raw) return false
+      // Too close to its time: it goes from here.
+      if (!job.offered && Date.parse(job.scheduledFor) - Date.now() < 90_000) return false
+      if (!job.away) {
+        const made = await createDraft(acc.id, job.raw, job.threadId).catch(async (e: unknown) => {
+          if (e instanceof GmailError && e.status > 0 && e.status < 500) throw e
+          return await findDraftByMessageId(acc.id, job?.messageId ?? '') // the answer was lost, perhaps not the draft
+        })
+        if (!made) return false
+        job = { ...job, away: { draftId: made.id, gmailId: made.message.id, threadId: made.message.threadId } }
+        await putJob(job)
+      }
+      const copy = job.away
+      if (!copy) return false
+      job = { ...job, offered: true }
+      await putJob(job) // before asking: if the answer is lost, the server may have it
+      const r = await offerSend({ accountId: acc.id, draftId: copy.draftId, gmailId: copy.gmailId, messageId: job.messageId, dueAt: job.scheduledFor ?? '' })
+      if (r === null) return false
+      if (r === 'refused' || r.status === 'cancelled') {
+        // Not taken: the copy goes away again, and the message waits here as before.
+        await deleteDraft(acc.id, copy.draftId).catch(() => undefined)
+        await putJob({ ...job, offered: undefined, away: undefined })
+        return false
+      }
+      const mid = `${acc.id}:${copy.gmailId}`
+      keepAway([...awayRef.current.filter((x) => x.id !== r.id), r])
+      if (r.status === 'waiting' || r.status === 'sending') mergeIn([fromCompose(job.d, mid, 'drafts', { threadId: copy.threadId, loaded: true, gmailDraftId: copy.draftId, sendAt: r.dueAt })])
+      // What is left here: the draft it was written in goes, as after any send.
+      if (job.gmailDraftId || job.d.draftTried || keptDraft(job.d.key) || saving(job.d.key)) await putJob({ ...job, stage: 'draft', raw: '', attempts: 0, nextAt: 0 })
+      else await removeJob(job.id)
+      return true
+    }, `pivot-mail-later-${id}`).catch((e: unknown) => {
+      console.warn('[later] not handed over yet', e)
+      return null
+    })) === true
+  const handOverRef = useRef(handOver)
+  useEffect(() => {
+    handOverRef.current = handOver
+  })
+  // Scheduled while offline, or before this was possible: offered again every minute while Pivot Mail is open.
+  useEffect(() => {
+    if (!realMode || !realAccounts) return
+    const run = async () => {
+      if (navigator.onLine === false || preparing.current > 0) return
+      let any = false
+      for (const j of await allJobs()) if (j.scheduledFor && j.stage === 'send' && j.attempts === 0) any = (await handOverRef.current(j.id)) || any
+      if (any) {
+        await refreshOutbox()
+        void drainRef.current()
+      }
+    }
+    const first = window.setTimeout(() => void run(), 4000)
+    const t = window.setInterval(() => void run(), 60_000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(t)
+    }
+  }, [realMode, realAccounts, refreshOutbox])
+
+  /** Cancel or edit a mail our server holds. True: it is an ordinary draft again. */
+  const takeOffSchedule = async (m: Message): Promise<boolean> => {
+    const s = awayOf(m)
+    if (!s) return true
+    const st = await withdrawSend({ id: s.id })
+    if (st === null) {
+      showToast('No connection. It is still scheduled.', { kind: 'error' })
+      return false
+    }
+    if (st === 'sent' || st === 'sending') {
+      showToast('Already sent.')
+      void loadAwayRef.current()
+      return false
+    }
+    keepAway(awayRef.current.filter((x) => x.id !== s.id))
+    return true
   }
 
   // The worker always runs the newest step (a step from an older render still saw the mailboxes before they loaded).
@@ -2235,7 +2428,9 @@ export default function App() {
     }, 5_000)
     const kick = () => void drainRef.current()
     const ping = (e: StorageEvent) => {
-      if (e.key === 'pm.outbox.ping') void refreshOutbox().then(() => drainRef.current())
+      if (e.key !== 'pm.outbox.ping') return
+      void refreshOutbox().then(() => drainRef.current())
+      void loadAwayRef.current()
     }
     window.addEventListener('storage', ping)
     window.addEventListener('online', kick)
@@ -2416,13 +2611,15 @@ export default function App() {
         // The copy kept while writing is no longer needed: the outbox holds the message now.
         clearSlot(d.key)
         await refreshOutbox()
+        const taken = sendAt ? await handOver(mid) : false
+        if (taken) await refreshOutbox()
         // Another Pivot Mail window (the main one, when this mail was written in its own window) picks it up too.
         try {
           localStorage.setItem('pm.outbox.ping', String(Date.now()))
         } catch {
           /* storage blocked */
         }
-        if (sendAt) showToast(`Scheduled for ${fmtWhen(sendAt)}. Sends while Pivot Mail is open, or when you next open it.`)
+        if (sendAt) showToast(taken ? `Scheduled for ${fmtWhen(sendAt)}` : `Scheduled for ${fmtWhen(sendAt)}. Keep Pivot Mail open: it could not be handed to the server yet.`)
         else if (hold > 0)
           showToast('Sending…', {
             kind: 'info',
@@ -2451,6 +2648,16 @@ export default function App() {
       showToast('Already sent.')
       return
     }
+    if (job.offered) {
+      const s = await withdrawSend({ messageId: job.messageId })
+      if (s === null) return showToast('No connection. It is still scheduled.', { kind: 'error' })
+      if (s === 'sent' || s === 'sending') {
+        await removeJob(id)
+        await refreshOutbox()
+        return showToast('Already sent.')
+      }
+    }
+    if (job.away) await deleteDraft(job.accountId, job.away.draftId).catch(() => undefined)
     await removeJob(id)
     await refreshOutbox()
     setMessages((prev) => prev.filter((m) => m.id !== `outq:${id}`))
@@ -2629,7 +2836,20 @@ export default function App() {
     const m = messages.find((x) => x.id === id)
     if (!m) return
     if (m.folder === 'drafts') openDraft(m)
+    else if (m.folder === 'scheduled') editScheduled(m)
     else popOut(m)
+  }
+
+  /** A scheduled mail opened to change it: off the schedule first, so it cannot go while it is being changed. */
+  const editScheduled = (m: Message) => {
+    const job = m.id.startsWith('outq:') ? outboxRef.current.find((j) => `outq:${j.id}` === m.id) : undefined
+    if (job) return void takeBack(job.id, job.d)
+    if (!realMode) return openDraft(m)
+    void takeOffSchedule(m).then((ok) => {
+      if (!ok) return
+      showToast('Off the schedule while you edit. Send it, or pick a time again.')
+      openDraft(m)
+    })
   }
 
   const sm = selectedRow?.msg
@@ -2639,10 +2859,15 @@ export default function App() {
       ? {
           text: `Scheduled to send ${fmtWhen(sm.sendAt)}`,
           actions: [
-            { label: 'Edit', onClick: () => openDraft(sm) },
-            sm.id.startsWith('outq:')
-              ? { label: 'Cancel send', onClick: () => { const job = outboxRef.current.find((j) => `outq:${j.id}` === sm.id); if (job) void takeBack(job.id, job.d) } }
-              : { label: 'Cancel send', onClick: () => patch([sm.id], { folder: 'drafts', sendAt: undefined }) },
+            { label: 'Edit', onClick: () => editScheduled(sm) },
+            {
+              label: 'Cancel send',
+              onClick: () => {
+                if (sm.id.startsWith('outq:')) editScheduled(sm)
+                else if (realMode) void takeOffSchedule(sm).then((ok) => ok && showToast('Not scheduled any more. It is in Drafts.'))
+                else patch([sm.id], { folder: 'drafts', sendAt: undefined })
+              },
+            },
           ],
         }
       : sm.folder === 'snoozed' && sm.snoozedUntil
@@ -2961,6 +3186,13 @@ export default function App() {
     const mids = rowsToMids(rowIds)
     const group = messages.filter((m) => mids.includes(m.id))
     if (group.length === 0) return
+    if (op.kind === 'delete' || op.kind === 'archive' || op.kind === 'move' || op.kind === 'ignore') {
+      // A scheduled mail that is thrown away must not go out later.
+      for (const m of group.filter((x) => x.folder === 'scheduled')) {
+        if (m.id.startsWith('outq:')) return showToast('This mail is scheduled. Open it and press Cancel send first.')
+        if (!(await takeOffSchedule(m))) return
+      }
+    }
     touch(mids)
     const many = rowIds.length > 1 ? ` (${rowIds.length} conversations)` : ''
     const threads = threadsOf(group)
@@ -3726,7 +3958,7 @@ export default function App() {
             showToast('A message is still sending. Try again in a moment.')
             return
           }
-          if (authUser) void forgetPersonalData().then(() => signOut()).then(() => { setAuthUser(null); setAuthError(null); setMessages([]); setRealAccounts(null); restartClean() })
+          if (authUser) void Promise.race([turnAlertsOff(), new Promise((r) => window.setTimeout(r, 4000))]).then(forgetPersonalData).then(() => signOut()).then(() => { setAuthUser(null); setAuthError(null); setMessages([]); setRealAccounts(null); restartClean() })
           setEntered(false)
         },
     role,
@@ -3869,6 +4101,8 @@ export default function App() {
       {!wide && !noMailbox ? (
         <PhoneMail
           bar={bar}
+          alertBoxes={realMode ? accountList.map((x) => ({ id: x.id, name: x.name || x.email, email: x.email })) : undefined}
+          onToast={(t) => showToast(t)}
           view={view}
           setView={setView}
           title={title}

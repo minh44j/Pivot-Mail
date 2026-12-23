@@ -578,6 +578,12 @@ export async function findDrafts(accountId: string, key: string): Promise<GDraft
   )
   return newest.filter((_, i) => got[i]?.payload?.headers?.some((h) => h.name.toLowerCase() === 'x-pivot-draft' && h.value === key))
 }
+/** The draft holding the message with this Message-ID. For when Gmail kept a draft but its answer never came. */
+export async function findDraftByMessageId(accountId: string, messageId: string): Promise<GDraft | null> {
+  const r = await listMessageIds(accountId, { q: `rfc822msgid:${messageId}`, labelIds: ['DRAFT'], max: 1, now: true })
+  const id = r.ids[0]?.id
+  return id ? ((await listDrafts(accountId)).find((d) => d.message.id === id) ?? null) : null
+}
 export const createDraft = (accountId: string, raw: string, threadId?: string) => greq<GDraft>(accountId, '/drafts', { method: 'POST', body: { message: { raw, ...(threadId ? { threadId } : {}) } }, idempotent: false })
 export const updateDraft = (accountId: string, draftId: string, raw: string, threadId?: string) =>
   greq<GDraft>(accountId, `/drafts/${enc(draftId)}`, { method: 'PUT', body: { message: { raw, ...(threadId ? { threadId } : {}) } }, idempotent: true })

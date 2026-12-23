@@ -15,6 +15,7 @@ import type { SmartKey } from '../smart'
 import { SEARCH_SCOPES } from '../searchScope'
 import type { MobileView, Row } from '../types'
 import { initials } from '../util'
+import { muteAlerts, testAlert, turnAlertsOff, turnAlertsOn, useAlerts } from '../away'
 import { useBack } from './back'
 import { useDragAway } from './drag'
 import { PhoneList } from './PhoneList'
@@ -55,6 +56,9 @@ export interface PhoneProps {
   folders: ReactNode
   reader: ReactNode
   unread: number
+  /** The person's mailboxes, for alerts on this phone (none in the preview) */
+  alertBoxes?: { id: string; name: string; email: string }[]
+  onToast: (text: string) => void
 }
 
 type Tab = 'mail' | 'you'
@@ -260,7 +264,7 @@ export function PhoneMail(p: PhoneProps) {
         </section>
 
         <section className="ph-page ph-youpage" aria-label="You" hidden={tab !== 'you'}>
-          <You bar={bar} />
+          <You bar={bar} boxes={p.alertBoxes} onToast={p.onToast} />
         </section>
 
         {picking ? (
@@ -418,7 +422,7 @@ function SearchStart({ bar, focus }: { bar: BarProps; focus: () => void }) {
 const clock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
 /** The person's own page: settings, notices, the look, sign out. */
-function You({ bar }: { bar: BarProps }) {
+function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertBoxes']; onToast: (t: string) => void }) {
   const swipes = useSwipes()
   const [pick, setPick] = useState<null | 'right' | 'left'>(null)
   const [notes, setNotes] = useState(false)
@@ -458,9 +462,9 @@ function You({ bar }: { bar: BarProps }) {
           bar.onSeen()
         })}
         {notes && <Notes list={bar.history} onClear={bar.onClearHistory} />}
-        {bar.notifications === 'default' && row('bell', 'Turn on alerts for new mail', null, bar.onEnableNotifications)}
         {row('settings', 'Settings', null, bar.onSettings)}
       </div>
+      {boxes && boxes.length > 0 && <Alerts boxes={boxes} onToast={onToast} />}
       <h2>Swipe a mail</h2>
       <div className="ph-card">
         {row('forward', 'To the right', <em>{label(swipes.right)}</em>, () => setPick('right'))}
@@ -485,6 +489,86 @@ function You({ bar }: { bar: BarProps }) {
         />
       )}
     </div>
+  )
+}
+
+/** Alerts for new mail on this phone, also with Pivot Mail closed. Off until the person turns them on. */
+function Alerts({ boxes, onToast }: { boxes: { id: string; name: string; email: string }[]; onToast: (t: string) => void }) {
+  const { state, muted } = useAlerts()
+  const [testing, setTesting] = useState(false)
+  if (state === 'unsupported') return null
+  const sw = (on: boolean) => (
+    <span className={`mini-switch${on ? ' on' : ''}`} aria-hidden="true">
+      <span />
+    </span>
+  )
+  const say: Partial<Record<typeof state, string>> = {
+    install: 'Add Pivot Mail to your Home Screen first, then open it from there.',
+    blocked: 'Blocked. Allow notifications for Pivot Mail in your phone’s settings.',
+    busy: 'One moment…',
+  }
+  const on = state === 'on'
+  return (
+    <>
+      <h2>Alerts on this phone</h2>
+      <div className="ph-card">
+        <button
+          type="button"
+          className="ph-set"
+          role="switch"
+          aria-checked={on}
+          disabled={state === 'install' || state === 'blocked' || state === 'busy'}
+          onClick={() => {
+            if (on) void turnAlertsOff()
+            else void turnAlertsOn().then((r) => r.message && onToast(r.message))
+          }}
+        >
+          <Icon name="bell" size={20} />
+          <span>
+            New mail
+            {say[state] && <small>{say[state]}</small>}
+          </span>
+          {sw(on)}
+        </button>
+        {on &&
+          boxes.length > 1 &&
+          boxes.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              className="ph-set"
+              role="switch"
+              aria-checked={!muted.includes(b.id)}
+              onClick={() => void muteAlerts(b.id, !muted.includes(b.id)).then((ok) => !ok && onToast('Not saved. Try again.'))}
+            >
+              <Icon name="inbox" size={20} />
+              <span>
+                {b.name}
+                <small>{b.email}</small>
+              </span>
+              {sw(!muted.includes(b.id))}
+            </button>
+          ))}
+        {on && (
+          <button
+            type="button"
+            className="ph-set"
+            disabled={testing}
+            onClick={() => {
+              setTesting(true)
+              void testAlert().then((ok) => {
+                setTesting(false)
+                onToast(ok ? 'Sent. It arrives in a few seconds.' : 'Could not send a test. Turn alerts off and on again.')
+              })
+            }}
+          >
+            <Icon name="send" size={20} />
+            <span>Send a test alert</span>
+            <Icon name="chevron" size={16} className="ph-go" />
+          </button>
+        )}
+      </div>
+    </>
   )
 }
 

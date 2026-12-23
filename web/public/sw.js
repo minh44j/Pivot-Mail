@@ -62,6 +62,42 @@ async function page(event, req) {
   return stored
 }
 
+/*
+ * Alerts for new mail (Minhaj 2026-12-23), sent by our server while Pivot Mail is closed (api/background.ts). iPhones insist that
+ * every alert that arrives is shown, so each one is.
+ */
+self.addEventListener('push', (event) => {
+  let a = {}
+  try {
+    a = event.data ? event.data.json() : {}
+  } catch {
+    /* unreadable: the plain words below */
+  }
+  event.waitUntil(
+    self.registration.showNotification(a.title || 'New mail', {
+      body: a.body || '',
+      tag: a.tag || 'mail',
+      icon: '/icon-192.png?v=4',
+      badge: '/badge-96.png',
+      data: { url: a.url || '/' },
+    }),
+  )
+})
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin)
+  if (url.origin !== self.location.origin) return
+  event.waitUntil(
+    (async () => {
+      const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => new URL(c.url).pathname === '/')
+      const c = open.find((x) => x.visibilityState === 'visible') || open[0]
+      if (!c) return self.clients.openWindow(url.href)
+      c.postMessage({ pivot: 'open', open: url.searchParams.get('open') || '' })
+      return c.focus()
+    })(),
+  )
+})
+
 /** Keeps the page and, beside it, the files it names, so the stored page always has what it needs. */
 async function store(cache, res) {
   const html = await res.clone().text()

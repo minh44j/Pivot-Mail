@@ -1630,3 +1630,22 @@
     font-size: 0;
   }
 }
+
+/* ---------- alerts on this phone ---------- */
+.ph-set small {
+  display: block;
+  margin-top: 2px;
+  color: var(--label-3);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.ph-set:has(small) {
+  padding-block: 9px;
+}
+.ph-set:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.ph-set:disabled .mini-switch {
+  opacity: 0.45;
+}

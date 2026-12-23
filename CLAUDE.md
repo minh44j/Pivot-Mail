@@ -31,6 +31,19 @@ swipes, `back.ts` the Back button, `phone.css`). The computer's screens and list
 Swipe right = delete, left = flag (each person can change it under You). Menus come up from the bottom; every window closes with Back
 (`usePhoneBack`). After any change run `audit/tools/phone.cjs` (real finger movements) as well as the computer checks.
 
+## Work done while Pivot Mail is closed (Minhaj, 2026-12-23: "do phone alerts, send later with the app closed")
+
+- Send later: the finished mail is saved as a DRAFT in the person's own Gmail; our database (`scheduled_sends`) holds only the draft's id
+  and the time. `web/src/away.ts` hands it over, `handOver` in `App.tsx`; once handed over ONLY the server sends it (a mail that was
+  offered never goes from the device until the server has given it back). Not handed over (offline, server down) = it waits on the
+  device as before and says so.
+- Phone alerts: every minute the server looks at Gmail's change list of mailboxes whose person has alerts on, and sends the sender,
+  subject and first line encrypted to that phone. Nothing of a mail is stored or logged on the server. Keep it that way.
+- The timer is in the database (`background_tick`, pg_cron, `web/db/migrations/0007_away.sql`), calls `web/api/background.ts` with a
+  random password from the vault, and only when there is something to do.
+- Vercel's free plan allows 12 server functions; `web/api` now has exactly 12. A new endpoint goes into an existing file.
+- Checks: `web/tests/away.test.mts`, `audit/tools/sending.cjs` ("send later" stories), `audit/tools/alerts.cjs`.
+
 ## Reference Generator on/off switch
 
 **Currently HIDDEN** (Minhaj, 2026-11-25: "please hide the ref gen button"). History: hidden 2026-11-23 while Pivot OS
