@@ -185,6 +185,12 @@
 .ph-mail {
   background: var(--ph-night);
 }
+.ph-mail > .ph-top {
+  padding-bottom: 14px;
+}
+.ph-mail > .ph-top:has(+ .ph-chips) {
+  padding-bottom: 4px;
+}
 :is(.ph-mail, .ph-youpage, .ph-reader .reader, .composer) > :where(*) {
   position: relative;
 }
@@ -404,6 +410,12 @@
   position: absolute;
   inset: -4px;
 }
+/* only some of the mails are shown: the button says so */
+.ph-tools button[data-on] {
+  background: #fff;
+  box-shadow: none;
+  color: #14152e;
+}
 .ph-tools button:active {
   transform: scale(0.93);
   background: rgb(255 255 255 / 0.2);
@@ -597,10 +609,6 @@
   border-radius: 13px 0 0 13px;
   background: rgb(38 40 78 / 0.72); /* not a live blur: an iPhone would work it out again for every picture while the screen moves */
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 1px 0 0 rgb(255 255 255 / 0.13), inset 0 -1px 0 rgb(255 255 255 / 0.13);
-}
-/* Selecting mails: the strip waits, so the list does not jump under the finger. */
-.ph-chips[inert] {
-  opacity: 0.45;
 }
 /* The finger may land a little beside it. */
 .ph-chip {

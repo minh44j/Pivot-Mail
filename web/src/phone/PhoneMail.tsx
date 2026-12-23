@@ -64,7 +64,7 @@ export interface PhoneProps {
 
 type Tab = 'mail' | 'you'
 
-/** The views under the title, in the order they are used most. */
+/** The views in the filter button, in the order they are used most (a button, not a row of them: Minhaj, 2026-12-23). */
 const VIEWS: { id: SmartKey; label: string; icon: IconName }[] = [
   { id: 'unread', label: 'Unread', icon: 'mail' },
   { id: 'followup', label: 'Flagged', icon: 'flag' },
@@ -78,6 +78,7 @@ export function PhoneMail(p: PhoneProps) {
   const [tab, setTab] = useState<Tab>('mail')
   const [searchOpen, setSearchOpen] = useState(false)
   const [more, setMore] = useState(false)
+  const [filters, setFilters] = useState(false)
   const searchBox = useRef<HTMLInputElement>(null)
   const searching = searchOpen || bar.query.trim() !== ''
   const picking = picked.length > 0
@@ -113,7 +114,8 @@ export function PhoneMail(p: PhoneProps) {
   }
 
   const offline = p.sync.state === 'offline'
-  const under = offline ? 'Offline' : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : 'Nothing unread', p.subtitle].filter(Boolean).join(' · ')
+  const only = VIEWS.find((d) => p.smart.includes(d.id))
+  const under = offline ? 'Offline' : only ? `${only.label} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : 'Nothing unread', p.subtitle].filter(Boolean).join(' · ')
   /** One view at a time: All, or one of the others. */
   const showOnly = (k: SmartKey | null) => {
     for (const on of p.smart) if (on !== k) p.onSmart(on)
@@ -213,6 +215,11 @@ export function PhoneMail(p: PhoneProps) {
                 <button type="button" aria-label="Search mail" onClick={openSearch}>
                   <Icon name="search" size={20} />
                 </button>
+                {p.showSmart && (
+                  <button type="button" aria-label={only ? `Filter: ${only.label}` : 'Filter'} aria-haspopup="menu" data-on={!!only || undefined} onClick={() => setFilters(true)}>
+                    <Icon name="filter" size={20} />
+                  </button>
+                )}
                 <button type="button" aria-label="More" aria-haspopup="menu" onClick={() => setMore(true)}>
                   <Icon name="more" size={20} />
                 </button>
@@ -222,14 +229,6 @@ export function PhoneMail(p: PhoneProps) {
 
           {searching && !picking && (
             <Strip key="in" label="Search in" items={[...(bar.hereLabel ? [{ id: 'here' as const, label: bar.hereLabel }] : []), ...[...SEARCH_SCOPES].reverse()].map((o) => ({ id: o.id, label: o.label, on: bar.searchIn === o.id, pick: () => bar.onSearchIn(o.id) }))} />
-          )}
-          {!searching && p.showSmart && (
-            <Strip
-              key="show"
-              label="Show"
-              off={picking}
-              items={[{ id: 'all', label: 'All', on: p.smart.length === 0, pick: () => showOnly(null) }, ...VIEWS.map((d) => ({ ...d, on: p.smart.includes(d.id), pick: () => showOnly(p.smart.includes(d.id) ? null : d.id) }))]}
-            />
           )}
           {p.banner}
 
@@ -345,6 +344,18 @@ export function PhoneMail(p: PhoneProps) {
         {p.reader}
       </div>
 
+      {filters && (
+        <ContextMenu
+          x={0}
+          y={0}
+          onClose={() => setFilters(false)}
+          entries={[
+            { type: 'head', label: 'Show' },
+            { type: 'item', label: 'All mails', icon: only ? 'inbox' : 'check', onSelect: () => showOnly(null) },
+            ...VIEWS.map((d): MenuEntry => ({ type: 'item', label: d.label, icon: p.smart.includes(d.id) ? 'check' : d.icon, onSelect: () => showOnly(d.id) })),
+          ]}
+        />
+      )}
       {more && (
         <ContextMenu
           x={0}

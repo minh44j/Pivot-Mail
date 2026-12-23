@@ -11,7 +11,7 @@ const T = {
   'open the writing screen': [null, (p) => p.locator('.ph-new').tap()], 'close the writing screen': [write, (p) => p.locator('.ph-writetop .ph-ic').first().tap(), '.going .composer'],
   'send': [async (p) => { await read(p); await p.locator('.ph-reply button').first().tap(); await wait(p) }, (p) => p.locator('.ph-send').tap(), '.going .composer'],
   'open a file': [read, (p) => p.locator('.att').first().tap()], 'close a file': [async (p) => { await read(p); await p.locator('.att').first().tap(); await wait(p) }, (p) => p.goBack(), '.going .modal'],
-  'folders': [null, (p) => p.locator('.ph-box').tap()], 'menu': [null, (p) => p.getByLabel('More', { exact: true }).tap()], 'another view': [null, (p) => p.locator('.ph-chip', { hasText: 'Files' }).tap(), '.ph-mark'],
+  'folders': [null, (p) => p.locator('.ph-box').tap()], 'menu': [null, (p) => p.getByLabel('More', { exact: true }).tap()], 'another place to search': [(p) => p.getByLabel('Search mail').tap().then(() => p.waitForTimeout(700)), (p) => p.locator('.ph-chip[aria-pressed="false"]').last().tap(), '.ph-mark'],
   'You': [null, (p) => p.locator('.ph-tabs button').last().tap()], 'settings': [async (p) => { await p.locator('.ph-tabs button').last().tap(); await wait(p) }, (p) => p.getByText('Settings', { exact: true }).tap()],
 }
 ;(async () => {
@@ -30,7 +30,7 @@ const T = {
     await c.close()
   }
   // Where is it in every picture? Followed: what moves, its place, and at least this many ms from 5 % to 95 % of the way.
-  const PATH = { 'open a mail': ['.ph-reader', 'x', 300], 'back to the list': ['.ph-reader', 'x', 300], 'open the writing screen': ['.composer', 'y', 300], 'close the writing screen': ['.going .composer', 'y', 300], 'send': ['.going .composer', 'y', 200], 'open a file': ['.modal.preview', 'y', 250], 'close a file': ['.going .modal', 'y', 250], 'folders': ['.ph-panel', 'x', 300], 'menu': ['.sheet', 'y', 250], 'another view': ['.ph-mark', 'm', 250], 'settings': ['.settings-modal', 'y', 300] }
+  const PATH = { 'open a mail': ['.ph-reader', 'x', 300], 'back to the list': ['.ph-reader', 'x', 300], 'open the writing screen': ['.composer', 'y', 300], 'close the writing screen': ['.going .composer', 'y', 300], 'send': ['.going .composer', 'y', 200], 'open a file': ['.modal.preview', 'y', 250], 'close a file': ['.going .modal', 'y', 250], 'folders': ['.ph-panel', 'x', 300], 'menu': ['.sheet', 'y', 250], 'another place to search': ['.ph-mark', 'm', 250], 'settings': ['.settings-modal', 'y', 300] }
   for (const [n, [sel, axis, least]] of Object.entries(PATH)) {
     const [before, act] = T[n], c = await b.newContext({ ...d, deviceScaleFactor: 1 }); await c.route(/open-meteo/, (r) => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(5000)
     try {

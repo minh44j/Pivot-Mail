@@ -11,7 +11,7 @@ export interface StripItem {
 }
 
 /** A line of choices on glass. The white marker slides to the one that is picked, and that one comes into sight. */
-export function Strip({ label, items, off }: { label: string; items: StripItem[]; off?: boolean }) {
+export function Strip({ label, items }: { label: string; items: StripItem[] }) {
   const box = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
   const current = items.find((x) => x.on)?.id ?? ''
@@ -37,7 +37,7 @@ export function Strip({ label, items, off }: { label: string; items: StripItem[]
     return () => ro.disconnect()
   }, [current])
   return (
-    <div ref={box} className="ph-chips" role="group" aria-label={label} inert={off || undefined}>
+    <div ref={box} className="ph-chips" role="group" aria-label={label}>
       <span ref={mark} className="ph-mark" aria-hidden="true" />
       {items.map((x) => (
         <button key={x.id} type="button" className="ph-chip" aria-pressed={x.on} onClick={x.pick}>
