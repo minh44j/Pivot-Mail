@@ -11,6 +11,7 @@ import { formatListTime, groupLabel } from '../util'
 import { fmtWhen } from '../when'
 import { tick, useSwipes } from './prefs'
 import type { SwipeAction } from './prefs'
+import { Skeletons, fromStart } from './PhoneStart'
 import { PULL_AT, armAt, commits, speedOf, direction, pulled, stiff } from './swipe'
 
 /** Outlook's own measure on an iPhone: 87 points a mail, with two lines of its text. */
@@ -96,6 +97,40 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
   useEffect(() => {
     if (box.current) box.current.scrollTop = 0
   }, [identity])
+  // The first mails take the place of the grey shapes: those fade away while the mails rise in, one shortly after the other.
+  const [begun] = useState(fromStart)
+  const waited = useRef(begun)
+  const [fading, setFading] = useState(false)
+  // Between the mailboxes being known and the first look at them there is a moment that is neither loading nor empty.
+  const [soon, setSoon] = useState(begun)
+  useEffect(() => {
+    if (!soon) return
+    const t = window.setTimeout(() => setSoon(false), loading ? 0 : 1200)
+    return () => window.clearTimeout(t)
+  }, [soon, loading])
+  const coming = loading || soon
+  useLayoutEffect(() => {
+    if (rows.length === 0) {
+      waited.current = Boolean(coming)
+      return
+    }
+    if (!waited.current) return
+    waited.current = false
+    if (reduced()) return
+    setFading(true)
+    const list = box.current?.querySelector<HTMLElement>('.ph-rows')
+    for (const a of list?.getAnimations() ?? []) a.cancel()
+    list?.querySelectorAll<HTMLElement>('.pr, .pr-day').forEach((r, i) => {
+      if (i > 11) return
+      const face = r.querySelector('.pr-face') ?? r
+      face.animate(face === r ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 160 + i * 60, easing: EASE, fill: 'backwards' })
+    })
+  }, [rows, coming])
+  useEffect(() => {
+    if (!fading) return
+    const t = window.setTimeout(() => setFading(false), 320)
+    return () => window.clearTimeout(t)
+  }, [fading])
   // Mail that arrives (or comes back with Undo) settles in from above while the others make room.
   const known = useRef<{ identity: string; ids: Set<string> }>({ identity: '', ids: new Set() })
   useLayoutEffect(() => {
@@ -350,21 +385,13 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
           <path d="M20.5 3.2v4.3h-4.3" />
         </svg>
       </div>
+      {fading && <Skeletons leaving />}
       <div className="ph-scroll" id="message-list" ref={box} onScroll={onScroll} role={rows.length > 0 ? 'list' : 'region'} aria-label="Messages" tabIndex={-1}>
         <div ref={track} className="ph-track" data-picking={picking || undefined}>
           {rows.length === 0 ? (
-            loading ? (
+            coming ? (
               <div aria-busy="true" aria-label="Loading your mail">
-                {Array.from({ length: 10 }, (_, n) => (
-                  <div key={n} className="skel-row ph-skel" style={{ ['--n' as string]: n }}>
-                    <span className="skel-av" />
-                    <span className="skel-lines">
-                      <span style={{ width: `${46 + ((n * 17) % 30)}%` }} />
-                      <span style={{ width: `${70 + ((n * 11) % 22)}%` }} />
-                      <span style={{ width: `${55 + ((n * 23) % 35)}%` }} />
-                    </span>
-                  </div>
-                ))}
+                <Skeletons steady={begun} />
               </div>
             ) : (
               <div className="ph-empty">{empty}</div>

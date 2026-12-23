@@ -82,6 +82,7 @@ import { Tooltips } from './components/Tooltips'
 import { composerExit } from './motion'
 import { inTurn, keptDraft, newKey, newest, replaced, saving, setKept, settled } from './draftKeep'
 import { useWide } from './wide'
+import { PhoneStart, homeKnown, rememberHome } from './phone/PhoneStart'
 import { FolderPane } from './components/FolderPane'
 import { PhoneMail } from './phone/PhoneMail'
 import { accountColour } from './accountColour'
@@ -573,6 +574,9 @@ export default function App() {
     [realMode, realAccounts, addedAccounts, removedIds, accOrder],
   )
   useEffect(() => setOwnDomains(accountList.map((a) => a.email)), [accountList])
+  useEffect(() => {
+    if (realMode && realAccounts) rememberHome(realAccounts.length)
+  }, [realMode, realAccounts])
 
   const moveAccount = (moving: string, before: string | null) =>
     setAccOrder(moveBefore(accountList.map((a) => a.id), moving, before).join(','))
@@ -925,7 +929,7 @@ export default function App() {
       }
       setAuthUser(u)
       setSessionChecked(true)
-      if (!u) return
+      if (!u) return rememberHome(null)
       setMessages([]) // a real person never sees the sample mail
       void loadCases()
       // After connecting a mailbox the list has just changed: ask again rather than use the early answer.
@@ -3826,7 +3830,9 @@ export default function App() {
   const showReader = pane !== 'off'
 
   // Windows app with nobody signed in: the app's own small sign-in window takes over (see the effect above); show only the splash.
-  if ((!sessionChecked || (authUser && !accountsTried) || desktopSignedOut) && !entered)
+  if ((!sessionChecked || (authUser && !accountsTried) || desktopSignedOut) && !entered) {
+    const home = wide || desktop() ? null : homeKnown()
+    if (home) return <PhoneStart many={home === 'many'} />
     return (
       <div className="splash" role="status" aria-live="polite">
         <BrandLogo size="lg" />
@@ -3834,6 +3840,7 @@ export default function App() {
         <div className="splash-bar" aria-hidden="true"><span /></div>
       </div>
     )
+  }
   if (!entered && !authUser) return <SignIn config={authConfig} error={authError} />
 
   if (sim === 'expired' || sim === 'denied') {

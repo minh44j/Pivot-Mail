@@ -18,6 +18,7 @@ import { muteAlerts, testAlert, turnAlertsOff, turnAlertsOn, useAlerts } from '.
 import { useBack } from './back'
 import { useDragAway } from './drag'
 import { Arc } from './Arc'
+import { fromStart } from './PhoneStart'
 import { PhoneList } from './PhoneList'
 import { Strip } from './Strip'
 import { SWIPE_CHOICES, setSwipes, useSwipes } from './prefs'
@@ -79,6 +80,7 @@ export function PhoneMail(p: PhoneProps) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [more, setMore] = useState(false)
   const [filters, setFilters] = useState(false)
+  const [begun] = useState(fromStart)
   const searchBox = useRef<HTMLInputElement>(null)
   const searching = searchOpen || bar.query.trim() !== ''
   const picking = picked.length > 0
@@ -115,7 +117,7 @@ export function PhoneMail(p: PhoneProps) {
 
   const offline = p.sync.state === 'offline'
   const only = VIEWS.find((d) => p.smart.includes(d.id))
-  const under = offline ? 'Offline' : only ? `${only.label} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : 'Nothing unread', p.subtitle].filter(Boolean).join(' · ')
+  const under = offline ? 'Offline' : only ? `${only.label} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : p.rows.length > 0 ? 'Nothing unread' : '', p.subtitle].filter(Boolean).join(' · ')
   /** One view at a time: All, or one of the others. */
   const showOnly = (k: SmartKey | null) => {
     for (const on of p.smart) if (on !== k) p.onSmart(on)
@@ -133,7 +135,7 @@ export function PhoneMail(p: PhoneProps) {
   const blank = searching && bar.query.trim() === ''
 
   return (
-    <div className="phone-app" data-view={view} data-tab={tab}>
+    <div className="phone-app" data-view={view} data-tab={tab} data-begun={begun || undefined}>
       <div className="ph-home" inert={reading || drawer || undefined}>
         <section className="ph-page ph-mail" aria-label="Mail" inert={tab !== 'mail' || undefined} hidden={tab !== 'mail'}>
           <Arc live={p.sync.state === 'syncing'} />

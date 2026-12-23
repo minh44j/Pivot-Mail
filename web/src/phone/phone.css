@@ -693,8 +693,60 @@
   padding: 24px;
   text-align: center;
 }
+/* each shape exactly where the mail will be */
 .ph-skel {
+  align-items: flex-start;
+  gap: 10px;
   height: 86px;
+  padding: 8px 16px 0;
+}
+.ph-skel .skel-lines {
+  gap: 10px;
+  padding-top: 5px;
+}
+.ph-skel .skel-av {
+  width: 40px;
+  height: 40px;
+}
+/* already there on the screen before this one */
+.ph-skels[data-steady] .skel-row {
+  opacity: 1;
+  animation: none;
+}
+.ph-skels[data-leaving] {
+  position: absolute;
+  z-index: 1;
+  inset: 6px 0 auto;
+  pointer-events: none;
+  animation: ph-skels-out 300ms ease-in-out forwards;
+}
+.ph-skels[data-leaving] .skel-row {
+  opacity: 1;
+  animation: none;
+}
+@keyframes ph-skels-out {
+  to {
+    opacity: 0;
+  }
+}
+/* the sheet has risen on the screen before this one; the next times it rises again */
+.phone-app[data-begun] .ph-listbox {
+  animation: none;
+}
+/* "3 unread" is not known yet */
+.ph-wait {
+  display: block;
+  width: 118px;
+  height: 9px;
+  margin: 5px 0 4px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.18);
+}
+/* the moment before the app itself runs: the blue of its top, not a white page */
+@media (max-width: 899px) {
+  html[data-home] body:has(#root:empty) {
+    background: #0b0c24;
+  }
 }
 .ph-spin {
   position: absolute;
