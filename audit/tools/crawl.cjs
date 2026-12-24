@@ -13,7 +13,7 @@ const open = async (p, t = 'Gulf Cargo Ser') => { await p.locator('.row', { hasT
 const gear = (p) => p.locator('.tp-gear').first().click()
 const settings = (tab) => async (p) => { await gear(p); await p.getByText('All settings').click(); await p.waitForTimeout(300); if (tab) await p.locator('.settings-nav button', { hasText: tab }).click() }
 const compose = async (p) => { await p.getByLabel('New mail', { exact: true }).first().click(); await p.waitForTimeout(500) }
-const reply = async (p) => { await open(p); await p.locator('.reader-actions').getByLabel('Reply', { exact: true }).click(); await p.waitForTimeout(500) }
+const reply = async (p) => { await open(p); await p.locator('.reader-foot').getByLabel('Reply', { exact: true }).click(); await p.waitForTimeout(500) }
 const STATES = {
   'signin': [D, null, { hash: '' }], 'signin-phone': [P, null, { hash: '' }],
   'list': [D], 'list-dark': [D, null, { dark: 1 }], 'list-laptop': [L], 'list-tablet': [T], 'list-phone': [P],

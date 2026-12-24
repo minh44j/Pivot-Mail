@@ -27,7 +27,7 @@ const T = {
   'a notice leaves softly by itself and the others slide': async (p) => { await open(p); await p.locator('.rcpt-name').first().click(); await p.getByRole('menuitem', { name: 'Copy address' }).click(); await p.locator('.status-card').first().waitFor(); await p.waitForFunction(() => document.querySelector('.going .status-card'), null, { timeout: 6000, polling: 'raf' }); await p.waitForTimeout(400); ok(!(await p.locator('.status-card').count()), 'left behind') },
   'every empty place has its own picture': async (p) => {
     const seen = {}
-    ok((await scene(p, 'reader')).includes('Select'), 'reader')
+    ok((await scene(p, 'reader')).startsWith('Good'), 'reader')
     await folder(p, 'Junk Email'); seen.junk = await scene(p, 'junk')
     await p.locator('.tb-search input').fill('zzqq'); seen.search = await scene(p, 'search'); await p.getByLabel('Clear search').click(); await p.keyboard.press('Escape'); await scene(p, 'junk')
     await p.locator('.smart-chip', { hasText: 'Attachments' }).click(); seen.attachments = await scene(p, 'attachments'); await p.locator('.smart-chip', { hasText: 'Unread' }).click(); seen.filter = await scene(p, 'filter')

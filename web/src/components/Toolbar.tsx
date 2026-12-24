@@ -5,6 +5,7 @@ import type { Account, Density, PaneLayout } from '../types'
 import { accountStyle } from '../accountColour'
 import { initials } from '../util'
 import { BrandLogo } from './BrandLogo'
+import { greeting } from '../desk/greeting'
 import { Icon } from './Icon'
 import { SearchBox } from './SearchBox'
 import type { Notice } from './Notices'
@@ -73,8 +74,6 @@ export interface BarProps {
   subtitle: string
 }
 
-const greeting = (d = new Date()): string => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening')
-
 function Menu(props: { label: string; className?: string; trigger: (open: boolean) => ReactNode; onOpen?: () => void; align?: 'left' | 'right' | 'side'; /** Only words inside: a small panel, not a menu */ plain?: boolean; children: (close: () => void) => ReactNode }) {
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -135,7 +134,7 @@ function Menu(props: { label: string; className?: string; trigger: (open: boolea
         {props.trigger(open)}
       </button>
       {pos && (
-        <div ref={pop} className={`popover${props.align === 'side' ? ' from-side' : ''}${leaving ? ' leaving' : ''}`} role={props.plain ? 'dialog' : 'menu'} aria-label={props.label} style={pos}>
+        <div ref={pop} className={`popover look${props.align === 'side' ? ' from-side' : ''}${leaving ? ' leaving' : ''}`} role={props.plain ? 'dialog' : 'menu'} aria-label={props.label} style={pos}>
           {props.children(shut)}
         </div>
       )}
@@ -568,6 +567,7 @@ export function SideHead(p: BarProps) {
   return (
     <div className="side-head">
       <div className="side-title">
+        <i className="side-logo" aria-hidden="true" />
         <h1 className="logo-h1">
           <BrandLogo tile={false} />
           <small>{p.userName}</small>

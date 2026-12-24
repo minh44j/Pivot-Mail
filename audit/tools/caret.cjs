@@ -7,7 +7,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'PASS
   const b = await chromium.launch()
   const open = async (o = {}, dark) => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, ...o }), p = await c.newPage(); await c.route(/open-meteo/, (r) => r.abort()); if (dark) await p.addInitScript(() => localStorage.setItem('pm.theme', 'dark'))
-    await p.goto(url + '#demo'); await p.locator('.row').nth(3).click(); await p.locator('.reader-actions').getByLabel('Reply', { exact: true }).click(); await p.locator('.editor').waitFor(); await p.waitForTimeout(900); return p
+    await p.goto(url + '#demo'); await p.locator('.row').nth(3).click(); await p.locator('.reader-foot').getByLabel('Reply', { exact: true }).click(); await p.locator('.editor').waitFor(); await p.waitForTimeout(900); return p
   }
   const at = (p) => p.evaluate(() => {
     const l = document.querySelector('.smooth-caret'), e = document.querySelector('.editor'), r = getSelection().getRangeAt(0).cloneRange(), q = l.getBoundingClientRect()

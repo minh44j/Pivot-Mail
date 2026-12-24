@@ -82,6 +82,9 @@ import { Tooltips } from './components/Tooltips'
 import { composerExit } from './motion'
 import { inTurn, keptDraft, newKey, newest, replaced, saving, setKept, settled } from './draftKeep'
 import { useWide } from './wide'
+import { DeskArc } from './desk/DeskArc'
+import { DeskHome } from './desk/DeskHome'
+import { DeskStart } from './desk/DeskStart'
 import { PhoneStart, homeKnown, rememberHome } from './phone/PhoneStart'
 import { FolderPane } from './components/FolderPane'
 import { PhoneMail } from './phone/PhoneMail'
@@ -3828,10 +3831,13 @@ export default function App() {
 
   const title = sel.kind === 'folder' ? (FOLDER_TITLES[sel.id] ?? sel.id) : sel.kind === 'case' ? `Case ${sel.id}` : sel.kind === 'all' ? ({ inbox: 'All inboxes', sent: 'All sent', drafts: 'All drafts' } as const)[sel.id] : sel.id
   const showReader = pane !== 'off'
+  const paneStyle = { '--folders-w': panes.folders ? `${panes.folders}px` : undefined, '--list-w': panes.list ? `${panes.list}px` : undefined, '--list-h': panes.height ? `${panes.height}px` : undefined } as CSSProperties
 
   // Windows app with nobody signed in: the app's own small sign-in window takes over (see the effect above); show only the splash.
   if ((!sessionChecked || (authUser && !accountsTried) || desktopSignedOut) && !entered) {
-    const home = wide || desktop() ? null : homeKnown()
+    // Somebody is signed in here: the screen itself at once, with grey shapes for the mails (phone and computer).
+    const home = desktopSignedOut || (desktop() && !wide) ? null : homeKnown()
+    if (home && wide) return <DeskStart many={home === 'many'} folders={foldersOpen} pane={pane} style={paneStyle} />
     if (home) return <PhoneStart many={home === 'many'} />
     return (
       <div className="splash" role="status" aria-live="polite">
@@ -4079,11 +4085,28 @@ export default function App() {
           folded={!wide}
         />
   )
+  const manyBoxes = accountList.length > 1
+  /** From the empty reading area: a view over all mailboxes, with a filter. */
+  const openView = (id: 'inbox' | 'drafts', filter: SmartKey[]) => {
+    pickFolder(manyBoxes ? { accountId: sel.accountId, kind: 'all', id } : { accountId: sel.accountId, kind: 'folder', id })
+    setSmart(filter)
+  }
+  const inBoxes = messages.filter((m) => accountList.some((a) => a.id === m.accountId))
+  const deskHome = (
+    <DeskHome
+      name={bar.userName}
+      counts={[
+        { label: 'Unread', note: manyBoxes ? `in ${accountList.length} mailboxes` : 'in your inbox', n: totalUnread, onOpen: () => openView('inbox', ['unread']) },
+        { label: 'Flagged', note: 'to follow up', n: inBoxes.filter((m) => m.folder === 'inbox' && m.flagged).length, onOpen: () => openView('inbox', ['followup']) },
+        { label: 'Drafts', note: 'not sent yet', n: inBoxes.filter((m) => m.folder === 'drafts').length, onOpen: () => openView('drafts', []) },
+      ]}
+    />
+  )
   const readingPane = (
           <ReadingPane
             messages={thread}
             empty={scene}
-            placeholder={selCase ? <CasePanel key={selCase.ref} c={selCase} onSave={(ch) => saveCase(selCase.ref, ch)} onNewMail={(subject) => openCompose({ subject })} onToast={showToast} /> : undefined}
+            placeholder={selCase ? <CasePanel key={selCase.ref} c={selCase} onSave={(ch) => saveCase(selCase.ref, ch)} onNewMail={(subject) => openCompose({ subject })} onToast={showToast} /> : wide && scene.kind === 'reader' ? deskHome : undefined}
             onReply={() => reply(false)}
             onReplyAll={() => reply(true)}
             onForward={() => forward()}
@@ -4094,14 +4117,13 @@ export default function App() {
             onToast={showToast}
             onForwardWith={(files: Attachment[]) => openCompose({ attachments: files })}
             onDelete={() => leaveWith('delete')}
-            phone={wide ? undefined : { onArchive: () => leaveWith('archive') }}
+            onArchive={() => leaveWith('archive')}
+            where={selectedRow ? [accountList.length > 1 ? accountList.find((a) => a.id === selectedRow.msg.accountId)?.name : '', FOLDER_TITLES[selectedRow.msg.folder] ?? ''].filter(Boolean).join(' · ') : undefined}
+            phone={!wide}
             onFlag={() => selectedRow && rowAction(selectedRow.msg.id, 'flag')}
-            onUnread={() => selectedRow && rowAction(selectedRow.msg.id, 'unread')}
             banner={readerBanner}
             onEditDraft={() => selectedRow && openDraft(selectedRow.msg)}
             onMore={(x, y) => selectedRow && setCtx({ id: selectedRow.msg.id, x, y })}
-            onPrint={() => selectedRow && printThread(selectedRow.msg)}
-            onPopout={() => selectedRow && popOut(selectedRow.msg)}
             onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
             onUnsubscribe={(m) => setUnsub(m)}
             personInfo={personInfo}
@@ -4116,7 +4138,6 @@ export default function App() {
               window.setTimeout(() => searchEl.current?.focus(), 0)
             }}
             flagged={Boolean(selectedRow?.msg.flagged)}
-            unread={Boolean(selectedRow?.unread)}
           />
   )
 
@@ -4132,8 +4153,9 @@ export default function App() {
     <div
       className={`app${sim === 'offline' || !netOnline || sim === 'syncfail' || sim === 'ratelimit' ? ' has-banner' : ''}`}
       data-density={density}
-      style={{ '--folders-w': panes.folders ? `${panes.folders}px` : undefined, '--list-w': panes.list ? `${panes.list}px` : undefined, '--list-h': panes.height ? `${panes.height}px` : undefined } as CSSProperties}
+      style={paneStyle}
     >
+      {wide && <DeskArc />}
       {wide ? (
         <Rail
           {...bar}
@@ -4205,25 +4227,25 @@ export default function App() {
           />
         ) : (
           <>
+        {wide && (
+          <div className="desk-top" role="search">
+            <SearchBox
+            query={query}
+            onQuery={setQuery}
+            recent={recent}
+            saved={saved}
+            searchIn={searchIn}
+            onSearchIn={setSearchIn}
+            hereLabel={bar.hereLabel}
+            onCommit={commitSearch}
+            onSave={bar.onSave}
+            onRemoveSaved={bar.onRemoveSaved}
+            registerSearch={setSearchEl}
+            onWarm={warmSearch}
+          />
+          </div>
+        )}
         <MessageList
-          top={
-            wide ? (
-              <SearchBox
-                query={query}
-                onQuery={setQuery}
-                recent={recent}
-                saved={saved}
-                searchIn={searchIn}
-                onSearchIn={setSearchIn}
-                hereLabel={bar.hereLabel}
-                onCommit={commitSearch}
-                onSave={bar.onSave}
-                onRemoveSaved={bar.onRemoveSaved}
-                registerSearch={setSearchEl}
-                onWarm={warmSearch}
-              />
-            ) : undefined
-          }
           chips={queryChips}
           onRemoveChip={removeChip}
           scopeChip={query.trim() !== '' ? (searchIn === 'all' ? 'All folders' : searchIn === 'here' ? title : `In ${SEARCH_SCOPES.find((o) => o.id === searchIn)?.label ?? ''}`) : null}

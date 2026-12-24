@@ -1,4 +1,5 @@
 import { Arc } from '../phone/Arc'
+import { DeskArc } from '../desk/DeskArc'
 import { combo } from '../shortcuts'
 import type { ZoomEvent } from '../zoomkeys'
 import { useEffect, useRef, useState } from 'react'
@@ -94,6 +95,7 @@ interface Box {
   height: number
 }
 
+const EDGE = 8
 /** The reading pane's box (or the list pane when the reader is hidden). Null on phones, where the composer is already full screen. */
 function readerBox(): Box | null {
   if (!window.matchMedia('(min-width: 900px)').matches) return null
@@ -103,7 +105,8 @@ function readerBox(): Box | null {
   const r = el.getBoundingClientRect()
   // A very narrow reading pane is no place to write in: the message then lies over part of the list.
   const width = Math.max(r.width, Math.min(440, window.innerWidth - 70))
-  return { top: r.top, left: r.right - width, width, height: r.height }
+  // It lies on the sheet with a narrow edge around it (desk.css)
+  return { top: r.top + EDGE, left: r.right - width + EDGE, width: width - 2 * EDGE, height: r.height - 2 * EDGE }
 }
 
 /** Prefilled addresses become chips: every finished address ends with a separator. */
@@ -905,6 +908,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         </header>
       )}
       <div className="composer-head">
+        {!phone && <DeskArc />}
         {small ? (
           <button type="button" className="mini-title grow ellipsis" onClick={() => resizeComposer(() => setSmall(false))} title="Open the message again">
             {d.subject || 'New message'}

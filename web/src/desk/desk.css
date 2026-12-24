@@ -1,0 +1,743 @@
+/*
+  The computer's look (Minhaj, 2026-12-24: "redesign the desktop look to look amazing like our mobile", drawn first and approved):
+  the phone's deep blue with its arc of light behind everything, the strip of round buttons and the folders as a glass card on it,
+  and the mail on one sheet with round corners. Loaded last. THE MESSAGE LIST IS NOT TOUCHED: only the sheet it stands on.
+*/
+:root {
+  --night: #0b0c24;
+  --glass: rgb(255 255 255 / 0.11);
+  --glass-edge: inset 0 0 0 1px rgb(255 255 255 / 0.13);
+  --r-sheet: 22px;
+}
+.desk-arc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 420px;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  /* ---------- the ground ---------- */
+  :root .app {
+    --desk-top: 64px;
+    --gap: 10px;
+    position: relative;
+    overflow: hidden;
+    grid-template-columns: 60px minmax(0, 1fr);
+    background: var(--night);
+  }
+  .app > :is(.rail, .workspace, .status-banner) {
+    position: relative;
+  }
+  :root .status-banner {
+    margin: 10px 12px 0 0;
+  }
+  :root .workspace {
+    --fw: calc(var(--folders-w, 256px) + var(--gap));
+    gap: 0;
+    margin: 0;
+    padding: 0 12px 12px 0;
+    background: none;
+    grid-template: var(--desk-top) minmax(0, 1fr) / var(--fw) var(--list-w, 400px) minmax(0, 1fr);
+  }
+  :root .workspace[data-pane='off'] {
+    grid-template: var(--desk-top) minmax(0, 1fr) / var(--fw) minmax(0, 1fr);
+  }
+  :root .workspace[data-pane='bottom'] {
+    grid-template: var(--desk-top) minmax(120px, var(--list-h, 1fr)) minmax(0, 1fr) / var(--fw) minmax(0, 1fr);
+  }
+  :root .workspace[data-view='welcome'] {
+    grid-template: 12px minmax(0, 1fr) / var(--fw) minmax(0, 1fr);
+  }
+  :root .workspace[data-folders='off'] {
+    --fw: 0px;
+    margin: 0;
+  }
+  .workspace[data-moving] {
+    transition: grid-template-columns var(--t-move) var(--ease);
+  }
+  :root .workspace > .folders {
+    grid-area: 1 / 1 / -1 / 2;
+    margin: 12px var(--gap) 0 0;
+  }
+  :root .workspace[data-folders='off'] > .folders {
+    margin-right: 0;
+  }
+  .workspace > .desk-top {
+    grid-area: 1 / 2 / 2 / -1;
+  }
+  :root .workspace > :is(.list, .reader, .welcome) {
+    grid-row: 2;
+    border-radius: 0;
+  }
+  /* one sheet: the list on its left half, the mail on its right */
+  :root .workspace > .list {
+    grid-column: 2;
+    border-radius: var(--r-sheet) 0 0 var(--r-sheet);
+  }
+  :root .workspace > .reader {
+    grid-column: 3;
+    border-radius: 0 var(--r-sheet) var(--r-sheet) 0;
+    box-shadow: inset 1px 0 0 var(--separator);
+  }
+  :root .workspace > .welcome,
+  :root .workspace[data-pane='off'] > .list {
+    grid-column: 2;
+    border-radius: var(--r-sheet);
+  }
+  :root .workspace[data-pane='bottom'] > .list {
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  }
+  :root .workspace[data-pane='bottom'] > .reader {
+    grid-area: 3 / 2;
+    border-radius: 0 0 var(--r-sheet) var(--r-sheet);
+    box-shadow: inset 0 1px 0 var(--separator);
+  }
+  /* the dividers */
+  :root .workspace > .splitter { top: var(--desk-top); bottom: 12px; }
+  :root .workspace > .splitter[data-kind='folders'] { top: 24px; left: calc(var(--fw) - var(--gap)); }
+  :root .workspace > .splitter[data-kind='list'] { left: calc(var(--fw) + var(--list-w, 400px) - 5px); }
+  :root .workspace > .splitter[data-kind='height'] { top: calc(var(--desk-top) + var(--list-h, 50%) - 5px); bottom: auto; left: var(--fw); right: 12px; }
+  .splitter[data-kind='folders']::before { background: #8fc0ff; }
+  .splitter[data-kind='folders'] .splitter-grip { background: #fff; }
+
+  /* ---------- everything that stands on the blue: light letters, whatever the theme ---------- */
+  .app > .rail,
+  .workspace > .folders {
+    --label: #ffffff;
+    --label-2: #d5d8f3;
+    --label-3: #aeb2d8;
+    --separator: rgb(255 255 255 / 0.14);
+    --fill: rgb(255 255 255 / 0.1);
+    --fill-2: rgb(255 255 255 / 0.15);
+    --hover-bg: rgb(255 255 255 / 0.09);
+    --selection: rgb(255 255 255 / 0.2);
+    --accent: #8fc0ff;
+    --accent-text: #bcd8ff;
+    --accent-fill: #ffffff;
+    --accent-fill-hover: #e6e9ff;
+    --on-fill: #0b0c24;
+    --line-strong: rgb(255 255 255 / 0.45);
+    --ink-orange: #ffb86b;
+    color: var(--label);
+  }
+  :is(.rail, .folders) :focus-visible {
+    outline: 2px solid #8fc0ff;
+    outline-offset: 1px;
+  }
+
+  /* ---------- the strip ---------- */
+  .rail {
+    /* white letters stay readable on each of these */
+    --acc-1: #2b7ca8;
+    --acc-2: #bb5025;
+    --acc-3: #747d17;
+    --acc-4: #9558cc;
+    --acc-5: #1f8562;
+    --acc-6: #c2447a;
+    --acc-7: #5570dc;
+    --acc-8: #a06a10;
+    gap: 8px;
+    padding: 14px 0 12px;
+  }
+  .rail hr {
+    border-color: rgb(255 255 255 / 0.18);
+  }
+  :root .rail :is(.rail-btn, .tp-icon) {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    color: var(--label-2);
+  }
+  :root .rail :is(.rail-btn, .tp-icon):is(:hover, [aria-expanded='true']) {
+    color: #fff;
+  }
+  :root .rail .rail-btn.rail-new {
+    background: #fff;
+    color: var(--night);
+  }
+  :root .rail-acc {
+    width: 56px;
+    height: 50px;
+  }
+  :root:root .rail-acc:not(.rail-all) > span {
+    color: #fff;
+  }
+  :root .rail-acc > span {
+    width: 36px;
+    height: 36px;
+    color: #fff;
+    font-size: var(--fs-title);
+  }
+  :root .rail-acc.rail-all > span {
+    background: var(--glass);
+    box-shadow: var(--glass-edge);
+    color: #fff;
+  }
+  :root .rail-acc.rail-all[aria-current='true'] > span {
+    background: #fff;
+    color: var(--night);
+  }
+  :root .rail-acc:not([aria-current='true']):hover > span {
+    box-shadow: 0 0 0 2px var(--night), 0 0 0 3.5px rgb(255 255 255 / 0.35);
+  }
+  :root .rail-acc[aria-current='true'] > span {
+    box-shadow: 0 0 0 2.5px var(--night), 0 0 0 5px #8fc0ff;
+  }
+  :root .rail-acc > i {
+    top: 6px;
+    right: 9px;
+    width: 9px;
+    height: 9px;
+    border-color: #0f1030;
+    background: #8fc0ff;
+  }
+  :root .rail .tp-count {
+    top: 3px;
+    right: 2px;
+    background: #d93a40;
+    color: #fff;
+    box-shadow: 0 0 0 2px var(--night);
+  }
+  :root .rail .tp-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+  :root .rail :is(.tp-avatar-icon, .tp-photo) {
+    width: 36px;
+    height: 36px;
+  }
+  :root:root:root .rail .tp-avatar-icon {
+    background: #fff;
+    color: var(--night);
+    font-size: var(--fs-body);
+  }
+
+  /* ---------- the folders, a glass card ---------- */
+  :root .workspace > .folders {
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sheet);
+    background: linear-gradient(rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.065) 220px);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.11);
+  }
+  /* one bright colour per mailbox, to be seen on the blue */
+  .folders {
+    --acc-1: #6bbbe6;
+    --acc-2: #f0906a;
+    --acc-3: #c5d14e;
+    --acc-4: #c99bf0;
+    --acc-5: #5fd6ae;
+    --acc-6: #ff8fb4;
+    --acc-7: #9db1ff;
+    --acc-8: #f3bd4e;
+  }
+  .acc-dot {
+    box-shadow: 0 0 10px var(--ac);
+  }
+  :root .side-head {
+    padding: 14px 10px 10px;
+  }
+  :root .side-title {
+    align-items: center;
+    gap: 11px;
+    padding: 0 4px 12px;
+  }
+  :root .side-title h1 {
+    flex: 1;
+  }
+  .side-logo,
+  .dh-logo {
+    flex: none;
+    display: block;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: #1a2230 url('/icon-192.png?v=4') center / 128%;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 4px 14px rgb(0 0 0 / 0.35);
+  }
+  :root .side-title .brand-word {
+    font-size: 16px;
+  }
+  :root .side-title .brand-word span {
+    font-weight: var(--fw-strong);
+  }
+  :root .side-head .newsplit {
+    height: 42px;
+    border-radius: 13px;
+  }
+  :root .side-head .nm-btn {
+    font-size: var(--fs-read);
+    font-weight: var(--fw-strong);
+  }
+  :root .folders-scroll {
+    padding: 0 10px 20px;
+    scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+  }
+  :root .folders .folder,
+  :root .folders .mailbox-head {
+    min-height: 31px;
+    border-radius: 10px;
+    font-weight: var(--fw-label);
+  }
+  :root .folder.all-inboxes {
+    min-height: 36px;
+  }
+  :root .folder.active {
+    font-weight: var(--fw-strong);
+  }
+  :root .folder .count,
+  :root .mailbox-head .count {
+    color: #fff;
+    font-weight: var(--fw-strong);
+  }
+  :root .mailbox-head strong {
+    font-weight: var(--fw-strong);
+  }
+  :root .side-cap {
+    color: var(--label-3);
+  }
+  :root nav.folders > .add-account {
+    width: auto;
+    min-height: 46px;
+    margin: 0 10px;
+    padding: 0 12px;
+    border-radius: 0;
+    background: none;
+    border-top: 1px solid var(--separator);
+  }
+
+  /* ---------- search, on the blue above the sheet ---------- */
+  .desk-top {
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+  }
+  :root .desk-top .tb-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 1 640px;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    height: 42px;
+    padding: 0 8px 0 14px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--glass);
+    box-shadow: var(--glass-edge);
+    color: #d5d8f3;
+    transition: background-color var(--t-open) var(--ease), color var(--t-open) var(--ease), box-shadow var(--t-open) var(--ease);
+  }
+  :root .desk-top .tb-search:hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .desk-top .tb-search > :is(svg, .ic) {
+    color: inherit;
+  }
+  :root .desk-top .tb-search input {
+    flex: 1;
+    min-width: 0;
+    color: #fff;
+    font-size: var(--fs-read);
+    text-overflow: ellipsis;
+  }
+  .desk-top .tb-search input::placeholder {
+    color: #d5d8f3;
+    opacity: 1;
+  }
+  .desk-top .tb-search .tb-kbd {
+    display: inline-block;
+    padding: 4px 9px;
+    border: 0;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.12);
+    box-shadow: none;
+    color: #d5d8f3;
+    font: 500 var(--fs-small) var(--font);
+  }
+  :root .desk-top .tb-search .tb-clear {
+    color: inherit;
+  }
+  :root .desk-top .tb-search:focus-within {
+    background: var(--content);
+    box-shadow: 0 0 0 3px rgb(143 192 255 / 0.5);
+    color: var(--label-2);
+  }
+  :root .desk-top .tb-search:focus-within input {
+    color: var(--label);
+  }
+  .desk-top .tb-search:focus-within input::placeholder {
+    color: var(--label-3);
+  }
+  .desk-top .tb-search:focus-within .tb-kbd {
+    display: none;
+  }
+  .desk-top .suggest {
+    border-radius: 16px;
+  }
+
+  /* ---------- the open mail ---------- */
+  :root .reader-head {
+    row-gap: 12px;
+    padding: 14px 20px 8px 28px;
+  }
+  :root .reader-head h2 {
+    padding-right: 8px;
+    font-size: 25px;
+    line-height: 31px;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+  :root .reader-actions {
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+  }
+  .ra-where {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--label-3);
+    font-size: var(--fs-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* a narrow reading pane: what to do with the mail stays, the tools go to the menu, the keys and the wheel */
+  @container (max-width: 520px) {
+    .ra-where { visibility: hidden; }
+  }
+  @container (max-width: 380px) {
+    :root .reader-actions > .ra-icon { display: none; }
+    .msg-line .msg-date { white-space: nowrap; }
+  }
+  .ra-main {
+    display: flex;
+    gap: 8px;
+    margin-left: 6px;
+  }
+  :root .ra-main .ra-icon {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--label);
+  }
+  :root .ra-main .ra-icon:hover {
+    background: var(--fill-2);
+  }
+  :root .ra-main .ra-icon.on-flag {
+    background: color-mix(in srgb, var(--ink-orange) 16%, var(--content));
+    color: var(--ink-orange);
+  }
+  :root .ra-main .on-flag svg {
+    fill: currentColor;
+  }
+  :root .reader-scroll {
+    padding: 4px calc(28px - min(28px, var(--scrollbar, 0px))) 28px 28px;
+  }
+  :root .reader .sav {
+    border-radius: 32%;
+  }
+  .reader-foot {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    padding: 12px 20px 16px 28px;
+    container-type: inline-size;
+  }
+  :root .reader-foot button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 42px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 21px;
+    background: var(--fill);
+    color: var(--label);
+    font: var(--fw-strong) var(--fs-read) var(--font);
+    cursor: pointer;
+    transition: background-color var(--t-hover) ease, transform 90ms ease;
+  }
+  :root .reader-foot button:hover {
+    background: var(--fill-2);
+  }
+  :root .reader-foot button.primary {
+    background: var(--desk-main);
+    color: var(--on-fill);
+  }
+  :root .reader-foot button.primary:hover {
+    background: var(--accent-fill-hover);
+  }
+  :root .reader-foot button:active {
+    transform: scale(0.985);
+  }
+  .workspace[data-pane='bottom'] .reader-foot {
+    padding-block: 8px 10px;
+  }
+  @container (max-width: 370px) {
+    :root .reader-foot button:not(.primary) .ra-label { display: none; }
+  }
+
+  @media (max-width: 1180px) {
+    :root .workspace:not([data-folders='off']) { --fw: calc(var(--folders-w, 216px) + var(--gap)); }
+    :root .reader-head { padding-inline: 20px 14px; }
+    :root .reader-scroll { padding-inline: 20px calc(20px - min(20px, var(--scrollbar, 0px))); }
+    .reader-foot { padding-inline: 20px 14px; }
+  }
+
+  /* ---------- nothing open ---------- */
+  .desk-home {
+    container-type: size;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    padding: 14px;
+    align-self: stretch;
+    align-items: stretch;
+  }
+  .dh-main {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    text-align: center;
+  }
+  .dh-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .dh-main > :not(.dh-lines) {
+    position: relative;
+  }
+  .dh-logo {
+    width: 124px;
+    height: 124px;
+    margin-bottom: 24px;
+    border-radius: 32px;
+    background-size: 100%;
+    box-shadow: 0 18px 44px rgb(11 12 36 / 0.24);
+  }
+  :root .desk-home h2 {
+    font-size: 27px;
+    line-height: 33px;
+    letter-spacing: -0.02em;
+  }
+  .dh-counts {
+    display: flex;
+    gap: 10px;
+  }
+  .dh-counts button {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 14px 16px 13px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--fill);
+    color: var(--label);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .dh-counts button:hover {
+    background: var(--fill-2);
+  }
+  .dh-counts :is(b, strong, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dh-counts b {
+    font-size: var(--fs-figure);
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+  .dh-counts strong {
+    margin-top: 2px;
+    font-size: var(--fs-body);
+  }
+  .dh-counts small {
+    color: var(--label-2);
+  }
+  @container (max-height: 460px) {
+    .desk-home .dh-logo { width: 72px; height: 72px; margin-bottom: 14px; border-radius: 19px; }
+    .dh-counts button { padding-block: 9px; }
+  }
+  @container (max-height: 300px) {
+    .desk-home .dh-logo, .dh-counts { display: none; }
+  }
+
+  /* ---------- writing ---------- */
+  :root .composer:not(.mini) {
+    border-radius: 18px;
+    box-shadow: 0 0 0 1px var(--separator), 0 18px 50px rgb(11 12 36 / 0.16);
+  }
+  :root .composer.expanded {
+    box-shadow: 0 0 0 1px var(--separator), 0 14px 40px rgb(11 12 36 / 0.13);
+  }
+  :root .composer > .composer-head {
+    position: relative;
+    flex: none;
+    gap: 8px;
+    height: 78px;
+    padding: 0 12px 18px 24px;
+    overflow: hidden;
+    background: var(--night);
+    color: #fff;
+  }
+  .composer-head > :not(.desk-arc) {
+    position: relative;
+  }
+  .composer-head .desk-arc {
+    height: 260px;
+    top: -14px;
+  }
+  .composer-head > strong {
+    font-size: 17px;
+    letter-spacing: -0.01em;
+  }
+  :root .composer-head .muted {
+    color: #c3c6e8;
+  }
+  :root .composer-head .save-warn {
+    color: #ffb4ab;
+  }
+  :root .composer-head :is(.icon-btn, .cz-zoom) {
+    border: 0;
+    background: var(--glass);
+    box-shadow: var(--glass-edge);
+    color: #fff;
+  }
+  :root .composer-head .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+  :root .composer-head .icon-btn:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  :root .composer-head .cz-zoom {
+    height: 36px;
+    border-radius: 11px;
+  }
+  :root .composer-head .cz-zoom :is(.icon-btn, .cz-pct) {
+    height: 36px;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+  }
+  :root .composer > .composer-body {
+    z-index: 1;
+    margin-top: -18px;
+    padding: 8px 26px 0;
+    border-radius: 18px 18px 0 0;
+    background: var(--content);
+  }
+  :root .composer > .composer-bar {
+    order: 9;
+    padding: 10px 14px 14px 26px;
+    border: 0;
+  }
+  :root .composer-bar .primary {
+    min-height: 42px;
+    margin-right: 6px;
+    padding: 0 22px;
+    border-radius: 21px;
+    background: var(--desk-main);
+    font-size: var(--fs-read);
+  }
+  /* the pill for Send needs the room: no dividers, and the bin has its name in the tooltip */
+  :root .composer-bar .cbar-div,
+  .cbar-trash .cbar-word {
+    display: none;
+  }
+  :root .composer.mini > .composer-head {
+    height: 48px;
+    padding: 0 8px 0 16px;
+  }
+  :root .composer.mini {
+    border-radius: 14px 14px 0 0;
+  }
+  :root body.compose-only .composer {
+    border-radius: 0;
+  }
+
+  /* ---------- opening the app ---------- */
+  .ds-shape {
+    display: block;
+    border-radius: 6px;
+    background: rgb(255 255 255 / 0.13) !important;
+    animation: ds-breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes ds-breathe { from { opacity: 0.55; } }
+  :root:root .rail .ds-shape {
+    border-radius: 50%;
+  }
+  .ds-name {
+    width: 96px;
+    height: 9px;
+    margin-top: 6px;
+  }
+  .ds-folder {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 36px;
+    padding-left: 12px;
+  }
+  .ds-folder .ds-shape {
+    height: 10px;
+  }
+  .ds-folder .ds-shape:first-child {
+    width: 18px;
+    height: 18px;
+  }
+  .ds-chips {
+    display: flex;
+    gap: 6px;
+    height: 60px;
+    padding: 4px 12px 0;
+  }
+  .ds-chips i {
+    width: 66px;
+    height: 26px;
+    border-radius: 13px;
+    background: var(--fill);
+  }
+  .desk-start .tb-search span {
+    flex: 1;
+    overflow: hidden;
+    font-size: var(--fs-read);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+:root { --desk-main: var(--night); }
+:root[data-theme='dark'] { --desk-main: var(--accent-fill); }
+@media (prefers-reduced-motion: reduce) {
+  .ds-shape { animation: none; }
+}

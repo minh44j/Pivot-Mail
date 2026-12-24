@@ -38,8 +38,10 @@ const isMac = process.platform === 'darwin'
 /** Where a Mac downloads a newer version (a Mac app without Apple's paid certificate cannot replace itself). */
 const MAC_DOWNLOAD_PAGE = 'https://github.com/minh44j/Pivot-Mail/releases/latest'
 
-/** The colour behind every window before its page is drawn: the same as the page (--ground in web/src/look.css and static/*.css), so nothing flashes. */
+/** The colour behind every window before its page is drawn: the same as the page (--ground in static/*.css), so nothing flashes. */
 const ground = (dark?: boolean): string => (dark ? '#0f0f12' : '#e9eaee')
+/** The mail window: the deep blue of web/src/desk/desk.css (--night), the same in light and dark. */
+const NIGHT = '#0b0c24'
 
 interface Settings {
   company?: Company
@@ -557,7 +559,7 @@ function createWindow(hidden = false, load = true): void {
     show: false,
     title: 'Pivot Mail',
     icon: nativeImage.createFromPath(asset('build', 'icon.png')),
-    backgroundColor: ground(settings.dark),
+    backgroundColor: NIGHT,
     autoHideMenuBar: true,
     webPreferences: {
       preload: asset('dist', 'preload.js'),
@@ -923,7 +925,6 @@ function bridge(): void {
   ipcMain.on('pm:theme', (e, theme: unknown) => {
     if (!win || !fromApp(e) || (theme !== 'light' && theme !== 'dark')) return
     const dark = theme === 'dark'
-    win.setBackgroundColor(ground(dark))
     if (!!settings.dark !== dark) {
       settings.dark = dark
       saveSettings()

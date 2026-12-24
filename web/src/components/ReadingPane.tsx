@@ -35,9 +35,7 @@ interface Props {
   onForwardWith: (files: Attachment[]) => void
   onDelete: () => void
   onFlag: () => void
-  onUnread: () => void
   flagged: boolean
-  unread: boolean
   onEditDraft: () => void
   onMore: (x: number, y: number) => void
   onReplyTo: (all: boolean, m: Message) => void
@@ -48,8 +46,6 @@ interface Props {
   placeholder?: React.ReactNode
   /** Nothing is open: which picture and words stand in the middle (loading, an empty folder, no connection…) */
   empty?: { kind: SceneKind; note?: string; onRetry?: () => void }
-  onPrint?: () => void
-  onPopout?: () => void
   /** Junk Email: move the conversation back to the Inbox */
   onNotJunk?: (m: Message) => void
   onUnsubscribe?: (m: Message) => void
@@ -64,13 +60,16 @@ interface Props {
   translations?: Record<string, Translation>
   /** 'close' hides the translation; a language code translates again into it */
   onTranslation?: (m: Message, act: string) => void
+  onArchive?: () => void
+  /** The mailbox and folder of the open mail, above its subject (computer) */
+  where?: string
   /** On a phone: actions along the top, the subject with the mail, Reply along the bottom */
-  phone?: { onArchive: () => void }
+  phone?: boolean
   /** Meeting invitations: read the invitation, send the answer, save it as a calendar file */
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onUnread, flagged, unread, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, empty, onPrint, onPopout, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], phone }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onArchive, flagged, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, empty, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], where, phone }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
@@ -256,7 +255,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           </button>
           <span className="grow" />
           {!isDraft && (
-            <button type="button" className="ph-ic" onClick={phone.onArchive} aria-label="Archive">
+            <button type="button" className="ph-ic" onClick={onArchive} aria-label="Archive">
               <Icon name="archive" size={20} />
             </button>
           )}
@@ -279,26 +278,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
         </button>
         <h2>{subject}</h2>
         <div className="reader-actions">
-          {/* Reply, Reply all and Forward on the subject row, where the eye already is (Minhaj 2026-11-22; they were at the very
-              bottom of the conversation). The words hide when the pane is narrow; the names stay for screen readers. */}
-          {!isDraft && (
-            <>
-              <button type="button" className="ra-reply" onClick={onReply} aria-label="Reply" title="Reply">
-                <Icon name="reply" size={16} /> <span className="ra-label">Reply</span>
-              </button>
-              <button type="button" className="ra-reply" onClick={onReplyAll} aria-label="Reply all" title="Reply all">
-                <Icon name="replyAll" size={16} /> <span className="ra-label">Reply all</span>
-              </button>
-              <button type="button" className="ra-reply" onClick={onForward} aria-label="Forward" title="Forward">
-                <Icon name="forward" size={16} /> <span className="ra-label">Forward</span>
-              </button>
-            </>
-          )}
-          {isDraft && (
-            <button type="button" className="primary" onClick={onEditDraft}>
-              <Icon name="draft" size={16} /> Continue editing
-            </button>
-          )}
+          {where && <span className="ra-where">{where}</span>}
           <span className="ra-zoom" role="group" aria-label="Zoom the message">
             <button type="button" onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= 70} aria-label="Zoom out" title={`Zoom out (${combo('-')})`}>
               −
@@ -316,16 +296,20 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           <button type="button" className="ra-icon" onClick={() => setDarkMail(!darkMail)} aria-label={darkMail ? 'Light background for mail' : 'Dark background for mail'} aria-pressed={darkMail} title={darkMail ? 'Light background for mail' : 'Dark background for mail'}>
             <Icon name={darkMail ? 'sun' : 'moon'} size={18} />
           </button>
-          {onPopout && (
-            <button type="button" className="ra-icon ra-wide" onClick={onPopout} aria-label="Open in a new window">
-              <Icon name="popout" size={18} />
+          <span className="ra-main">
+            {!isDraft && onArchive && (
+              <button type="button" className="ra-icon" onClick={onArchive} aria-label="Archive" title="Archive (E)">
+                <Icon name="archive" size={18} />
+              </button>
+            )}
+            {!isDraft && (
+              <button type="button" className={`ra-icon${flagged ? ' on-flag' : ''}`} onClick={onFlag} aria-label={flagged ? 'Remove flag' : 'Flag'} aria-pressed={flagged} title={`${flagged ? 'Remove flag' : 'Flag'} (Insert)`}>
+                <Icon name="flag" size={18} />
+              </button>
+            )}
+            <button type="button" className="ra-icon" onClick={onDelete} aria-label="Delete" title="Delete (Del)">
+              <Icon name="trash" size={18} />
             </button>
-          )}
-          {onPrint && (
-            <button type="button" className="ra-icon ra-wide" onClick={onPrint} aria-label="Print">
-              <Icon name="print" size={18} />
-            </button>
-          )}
           {!isDraft && (
             <button
               type="button"
@@ -340,16 +324,6 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               <Icon name="more" size={18} />
             </button>
           )}
-          <span className="reader-touch">
-            <button type="button" onClick={onDelete} aria-label="Delete">
-              <Icon name="trash" size={18} tone="red" />
-            </button>
-            <button type="button" onClick={onFlag} aria-label={flagged ? 'Remove flag' : 'Flag'} aria-pressed={flagged}>
-              <Icon name="flag" size={18} tone="orange" />
-            </button>
-            <button type="button" onClick={onUnread} aria-label={unread ? 'Mark as read' : 'Mark as unread'}>
-              <Icon name="eye" size={18} tone="blue" />
-            </button>
           </span>
         </div>
       </header>
@@ -564,6 +538,27 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       </div>
       </div>
       </div>
+      {!phone && (
+        <footer className="reader-foot" role="toolbar" aria-label="Answer">
+          {isDraft ? (
+            <button type="button" className="primary" onClick={onEditDraft}>
+              <Icon name="draft" size={16} /> Continue editing
+            </button>
+          ) : (
+            <>
+              <button type="button" className="ra-reply primary" onClick={onReply} aria-label="Reply" title="Reply (R)">
+                <Icon name="reply" size={16} /> <span className="ra-label">Reply</span>
+              </button>
+              <button type="button" className="ra-reply" onClick={onReplyAll} aria-label="Reply all" title="Reply all">
+                <Icon name="replyAll" size={16} /> <span className="ra-label">Reply all</span>
+              </button>
+              <button type="button" className="ra-reply" onClick={onForward} aria-label="Forward" title="Forward">
+                <Icon name="forward" size={16} /> <span className="ra-label">Forward</span>
+              </button>
+            </>
+          )}
+        </footer>
+      )}
       {phone && (
         <nav className="ph-reply" aria-label="Answer">
           {isDraft ? (

@@ -423,35 +423,6 @@
   }
 }
 
-/* ---------- search, above the list ---------- */
-.list-top {
-  position: relative;
-  z-index: 6;
-  flex: none;
-  padding: 10px 12px 4px;
-}
-:root .list-top .tb-search {
-  display: flex;
-  width: 100%;
-  max-width: none;
-  height: var(--h-control);
-  padding: 0 4px 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--fill);
-  box-shadow: none;
-}
-:root .list-top .tb-search:focus-within {
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.list-top .tb-search input {
-  min-width: 0;
-  color: var(--label);
-  font-size: 13px;
-  text-overflow: ellipsis;
-}
-
 /* ---------- reading pane ---------- */
 :root .reader-head {
   flex-wrap: wrap;
