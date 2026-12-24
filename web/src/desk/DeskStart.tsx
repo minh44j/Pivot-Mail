@@ -14,7 +14,7 @@ export function DeskStart({ many, folders, pane, style }: { many: boolean; folde
   useStartShown()
   return (
     <div className="app desk-start" style={style} role="status" aria-label="Loading your mail">
-      <DeskArc live />
+      <DeskArc side live />
       <aside className="rail" aria-hidden="true">
         <span className="rail-btn"><Icon name="sidebar" size={18} /></span>
         {!folders && <span className="rail-btn rail-new"><Icon name="compose" size={17} /></span>}
@@ -45,8 +45,8 @@ export function DeskStart({ many, folders, pane, style }: { many: boolean; folde
             ))}
           </div>
         </nav>
-        <div className="desk-top"><span className="tb-search"><Icon name="search" size={16} /><span>Search mail, people, subjects, reference numbers</span></span></div>
         <section className="list">
+          <div className="list-top look"><span className="tb-search"><Icon name="search" size={16} /><span>Search mail, people, subjects, reference numbers</span></span></div>
           <header className="list-head"><span className="grow"><h2>{many ? 'All inboxes' : 'Inbox'}</h2></span></header>
           <div className="ds-chips">{shapes(5).map((n) => <i key={n} />)}</div>
           <div className="skel-list grow">

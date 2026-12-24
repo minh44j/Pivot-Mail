@@ -4173,7 +4173,7 @@ export default function App() {
       data-density={density}
       style={paneStyle}
     >
-      {wide && <DeskArc live={online && syncing} />}
+      {wide && <DeskArc side live={online && syncing} />}
       {wide ? (
         <Rail
           {...bar}
@@ -4245,8 +4245,8 @@ export default function App() {
           />
         ) : (
           <>
-        {wide && (
-          <div className="desk-top" role="search">
+        <MessageList
+          top={wide && (
             <SearchBox
             query={query}
             onQuery={setQuery}
@@ -4261,9 +4261,7 @@ export default function App() {
             registerSearch={setSearchEl}
             onWarm={warmSearch}
           />
-          </div>
-        )}
-        <MessageList
+          )}
           chips={queryChips}
           onRemoveChip={removeChip}
           scopeChip={query.trim() !== '' ? (searchIn === 'all' ? 'All folders' : searchIn === 'here' ? title : `In ${SEARCH_SCOPES.find((o) => o.id === searchIn)?.label ?? ''}`) : null}

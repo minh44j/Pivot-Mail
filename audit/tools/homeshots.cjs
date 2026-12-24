@@ -26,7 +26,7 @@ const dress = (p) => p.evaluate((names) => {
   }
   const find = async () => {
     const p = await open({ viewport: { width: 1280, height: 800 } })
-    await p.locator('.desk-top input').click(); await p.keyboard.type('horizon'); await p.waitForTimeout(500); await p.locator('.row').first().click(); await shot(p, 'search')
+    await p.locator('.list-top input').click(); await p.keyboard.type('horizon'); await p.waitForTimeout(500); await p.locator('.row').first().click(); await shot(p, 'search')
     const s = await p.locator('.workspace > .list').boundingBox(); await shot(p, 'part-find', { clip: { x: s.x, y: 0, width: 700, height: 450 } })
   }
   const dark = async () => {
