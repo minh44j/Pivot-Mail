@@ -4173,7 +4173,7 @@ export default function App() {
       data-density={density}
       style={paneStyle}
     >
-      {wide && <DeskArc />}
+      {wide && <DeskArc live={online && syncing} />}
       {wide ? (
         <Rail
           {...bar}

@@ -17,6 +17,25 @@
   height: 420px;
   pointer-events: none;
 }
+/* While mail is fetched a light runs along the arc, as on the phone; done, it fades where it is. It starts where the line comes out from behind the folders. */
+.desk-arc-run {
+  fill: none;
+  stroke: #e4efff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 9 91;
+  opacity: 0;
+  animation: desk-arc-run 2200ms linear infinite paused;
+  transition: opacity 700ms var(--ease);
+}
+.desk-arc[data-live] .desk-arc-run {
+  opacity: 0.95;
+  animation-play-state: running;
+}
+@keyframes desk-arc-run {
+  from { stroke-dashoffset: 80; }
+  to { stroke-dashoffset: -10; }
+}
 
 @media (min-width: 900px) {
   /* ---------- the ground ---------- */
@@ -764,6 +783,7 @@
 :root { --desk-main: var(--night); }
 :root[data-theme='dark'] { --desk-main: var(--accent-fill); }
 @media (prefers-reduced-motion: reduce) {
+  .desk-arc-run { display: none; }
   .ds-shape, .folders[data-steady] .folders-scroll { animation: none; }
 }
 

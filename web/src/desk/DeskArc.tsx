@@ -1,9 +1,11 @@
 import { useId } from 'react'
 
-/** The arc of light on the deep blue behind the computer's screens: the same as on the phone (phone/Arc.tsx), drawn wide. Still. */
-export function DeskArc() {
+/** The arc of light on the deep blue behind the computer's screens: the same as on the phone (phone/Arc.tsx), drawn wide. Still; only while mail is
+    being fetched a light runs along it (Minhaj, 2026-12-24: "why not in desktop?"). */
+export function DeskArc({ live }: { live?: boolean }) {
   const id = useId()
   return (
+    <>
     <svg className="desk-arc" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={`${id}line`} x1="0" x2="1">
@@ -27,5 +29,12 @@ export function DeskArc() {
         <path d="M-40 430 C190 190 620 -20 1500 46" strokeWidth="1.8" />
       </g>
     </svg>
+      {live !== undefined && (
+        // On its own: only this thin line is drawn anew while it runs, never the glow under it.
+        <svg className="desk-arc" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false" data-live={live || undefined}>
+          <path className="desk-arc-run" d="M-40 430 C190 190 620 -20 1500 46" pathLength={100} />
+        </svg>
+      )}
+    </>
   )
 }

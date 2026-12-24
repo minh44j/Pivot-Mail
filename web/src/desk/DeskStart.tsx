@@ -14,7 +14,7 @@ export function DeskStart({ many, folders, pane, style }: { many: boolean; folde
   useStartShown()
   return (
     <div className="app desk-start" style={style} role="status" aria-label="Loading your mail">
-      <DeskArc />
+      <DeskArc live />
       <aside className="rail" aria-hidden="true">
         <span className="rail-btn"><Icon name="sidebar" size={18} /></span>
         {!folders && <span className="rail-btn rail-new"><Icon name="compose" size={17} /></span>}

@@ -19,7 +19,7 @@ and the Pivot OS side (its app route AND its pivot-mail route; Pivot OS has a pa
 
 ## The look on a computer: the phone's deep blue (Minhaj, 2026-12-24: "make the desktop look amazing like our mobile", drawn first in Claude Design, approved)
 
-`web/src/desk/desk.css` (loaded last) over `look.css`: `--night` with the arc of light (`DeskArc.tsx`) behind everything in light AND dark; far left the strip
+`web/src/desk/desk.css` (loaded last) over `look.css`: `--night` with the arc of light (`DeskArc.tsx`; a light runs along it while mail is fetched, as on the phone, still otherwise) behind everything in light AND dark; far left the strip
 of round mailbox buttons (bell, settings, account at its foot), beside it the folders as a glass card - two separate parts, in the order he knows ("i need the side bar layout like this");
 search alone on the blue; list and open mail are one sheet with round corners. Closed sidebar = the card goes, the strip stays. Letters on the blue are set by variables on `.rail` / `.folders`: a menu
 opened from there must be portalled or carry `.look`, or its words are white on white. Open mail: Archive, Flag, Delete, ... top right, Reply / Reply all / Forward at the foot. Writing: blue top, Send and tools at the foot.
