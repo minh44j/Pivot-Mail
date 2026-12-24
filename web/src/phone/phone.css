@@ -11,6 +11,8 @@
   --ph-ease: cubic-bezier(0.3, 0.2, 0.2, 1);
   /* a whole screen, a panel or marker, something small */
   --ph-long: 680ms;
+  --ph-open: 440ms; /* a mail opens and closes many times a day: soft, but quicker (Minhaj, 2026-12-24) */
+  --ph-close: 420ms;
   --ph-mid: 580ms;
   --ph-short: 260ms;
   --ph-tabs: 54px;
@@ -74,7 +76,7 @@
   flex-direction: column;
   will-change: transform; /* kept ready, so nothing has to be drawn anew as it starts to move */
   background: var(--ph-night);
-  transition: transform var(--ph-long) var(--ph-ease);
+  transition: transform var(--ph-close) var(--ph-ease);
 }
 /* the list steps back into the shade while a mail lies over it */
 .ph-home::after {
@@ -85,34 +87,36 @@
   background: #000;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--ph-long) var(--ph-ease);
+  transition: opacity var(--ph-close) var(--ph-ease);
 }
 .ph-reader {
   z-index: 10;
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform var(--ph-long) var(--ph-ease), visibility 0s var(--ph-long);
+  transition: transform var(--ph-close) var(--ph-ease), visibility 0s var(--ph-close);
   box-shadow: -12px 0 32px rgb(0 0 0 / 0.16);
 }
 .phone-app[data-view='read'] .ph-reader {
   transform: none;
   visibility: visible;
-  transition: transform var(--ph-long) var(--ph-ease), visibility 0s;
+  transition: transform var(--ph-open) var(--ph-ease), visibility 0s;
 }
 .phone-app[data-view='read'] .ph-home {
   transform: translateX(-28%);
+  transition-duration: var(--ph-open);
 }
 .phone-app[data-view='read'] .ph-home::after {
   opacity: 0.22;
+  transition-duration: var(--ph-open);
 }
 /* what the mail says rises a little as its page arrives */
 .phone-app[data-view='read'] .ph-reader .reader-scroll {
-  animation: ph-rise 700ms 60ms var(--ph-ease) backwards;
+  animation: ph-rise var(--ph-open) var(--ph-ease) backwards;
 }
 @keyframes ph-rise {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(12px);
   }
 }
 @keyframes ph-pop {
@@ -2268,4 +2272,28 @@
 }
 .ctx-size button:disabled {
   opacity: 0.35;
+}
+
+/* The open mail stands on two lines: 16 px (picture, files, words) and the sender's name. What follows the header keeps its distance. */
+:root .phone-app .ph-reader .msg-head {
+  padding-bottom: 8px !important;
+}
+:root .ph-reader .msg-rcpt {
+  margin-left: 0;
+  padding: 0;
+}
+:root .phone-app .ph-reader .msg-head + :is(.attbar, .msg-details) {
+  margin-top: 6px;
+}
+:root .phone-app .ph-reader .msg-details {
+  margin-bottom: 14px;
+}
+:root .phone-app .ph-reader .attbar {
+  margin-bottom: 10px;
+}
+:root .phone-app .ph-reader .attbar .att-btn {
+  padding: 0;
+}
+:root .phone-app .ph-reader .attbar-head {
+  gap: 18px;
 }

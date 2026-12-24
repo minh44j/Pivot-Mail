@@ -30,7 +30,7 @@ const T = {
     await c.close()
   }
   // Where is it in every picture? Followed: what moves, its place, and at least this many ms from 5 % to 95 % of the way.
-  const PATH = { 'open a mail': ['.ph-reader', 'x', 300], 'back to the list': ['.ph-reader', 'x', 300], 'open the writing screen': ['.composer', 'y', 300], 'close the writing screen': ['.going .composer', 'y', 300], 'send': ['.going .composer', 'y', 200], 'open a file': ['.modal.preview', 'y', 250], 'close a file': ['.going .modal', 'y', 250], 'folders': ['.ph-panel', 'x', 300], 'menu': ['.sheet', 'y', 250], 'another place to search': ['.ph-mark', 'm', 250], 'settings': ['.settings-modal', 'y', 300] }
+  const PATH = { 'open a mail': ['.ph-reader', 'x', 250], 'back to the list': ['.ph-reader', 'x', 210], 'open the writing screen': ['.composer', 'y', 300], 'close the writing screen': ['.going .composer', 'y', 300], 'send': ['.going .composer', 'y', 200], 'open a file': ['.modal.preview', 'y', 250], 'close a file': ['.going .modal', 'y', 250], 'folders': ['.ph-panel', 'x', 300], 'menu': ['.sheet', 'y', 250], 'another place to search': ['.ph-mark', 'm', 250], 'settings': ['.settings-modal', 'y', 300] }
   for (const [n, [sel, axis, least]] of Object.entries(PATH)) {
     const [before, act] = T[n], c = await b.newContext({ ...d, deviceScaleFactor: 1 }); await c.route(/open-meteo/, (r) => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(5000)
     try {
