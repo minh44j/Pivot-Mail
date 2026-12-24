@@ -40,6 +40,7 @@ import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '.
 import { sendProblems } from '../compose/sendChecks'
 import type { SendProblem } from '../compose/sendChecks'
 import { autoCorrectAtCaret } from '../autocorrect'
+import { SmoothCaret } from './SmoothCaret'
 
 interface Props {
   init: ComposeInit
@@ -1258,6 +1259,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           }}
           dangerouslySetInnerHTML={{ __html: initialHtml }}
         />
+        <SmoothCaret editor={ed} />
         {mention &&
           mentionList.length > 0 &&
           createPortal(

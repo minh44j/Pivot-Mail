@@ -1,3 +1,4 @@
+import { looksTwiceRead } from '../src/arabicFix'
 import { decodeWords, extractBodies, folderOf, parseAddresses, b64urlToBytes } from '../src/gmail/mime'
 import type { GMessage, GPart } from '../src/gmail/mime'
 import { toMessage, unescapeSnippet, unsubscribeOf } from '../src/gmail/map'
@@ -18,6 +19,13 @@ ok('broken encoded word does not throw', typeof decodeWords('=?UTF-8?B?%%%?=') =
 // ---- Arabic mail labelled windows-1256 whose bytes are really UTF-8 (Minhaj 2026-12-03: the body showed as "ط§ظ„...", the subject was fine)
 const arabicText = 'طلب عرض سعر وتسهيلات ائتمانية لإدارة سفر مجموعة البواردي القابضة، والشركات التابعة لها'
 const partOf = (bytes: Buffer, charset: string): GPart => ({ mimeType: 'text/html', headers: [{ name: 'Content-Type', value: `text/html; charset="${charset}"` }], body: { data: b64(bytes) } })
+// A Chinese agent's mail (Minhaj 2026-12-24): labelled gb2312, handed over by Gmail as UTF-8, showed "1銆乄e have" for "1、We have".
+const agent = '<p>1、We have <b>rates</b>, NVOCCs – this allows 你好，谢谢。</p>'
+ok('gb2312 label, UTF-8 from Gmail: read once', extractBodies(partOf(Buffer.from(agent, 'utf8'), 'GB2312')).html === agent)
+for (const cs of ['gb18030', 'big5', 'shift_jis', 'euc-kr']) ok(`${cs} label, UTF-8 from Gmail: read once`, extractBodies(partOf(Buffer.from(agent, 'utf8'), cs)).html === agent)
+ok('real gb2312 letters are still read by their label', extractBodies(partOf(Buffer.from([0x31, 0xa1, 0xa2, 0x57, 0x65, 0xc4, 0xe3, 0xba, 0xc3]), 'gb2312')).html === '1、We你好')
+const twice = new TextDecoder('gb18030').decode(Buffer.from('1、We have, 2、We are – and 3、As', 'utf8'))
+ok('an old copy read twice is noticed; Chinese and English are not', looksTwiceRead(twice) && !looksTwiceRead('1、We have 你好，谢谢。锛 是金属') && !looksTwiceRead('Dear team, thanks'))
 ok('UTF-8 Arabic labelled windows-1256 is read as Arabic', extractBodies(partOf(Buffer.from(arabicText, 'utf8'), 'windows-1256')).html === arabicText)
 ok('UTF-8 Arabic labelled iso-8859-6 and iso-8859-1 too', extractBodies(partOf(Buffer.from(arabicText, 'utf8'), 'iso-8859-6')).html === arabicText && extractBodies(partOf(Buffer.from(arabicText, 'utf8'), 'iso-8859-1')).html === arabicText)
 {

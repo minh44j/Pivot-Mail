@@ -31,7 +31,7 @@ export function b64urlToBytes(data: string): Uint8Array {
 /**
  * Labels of the old one-byte tables (Western, Arabic windows-1256 / iso-8859-6, Cyrillic, Greek...): some senders put them on text
  * that is really UTF-8. Arabic mail from a few providers is labelled windows-1256 and carries UTF-8 bytes (Minhaj 2026-12-03: the body
- * showed as "ط§ظ„..." while the subject was fine). Not the many-byte tables (gbk, big5, shift_jis, euc-*, iso-2022-*): those are real.
+ * showed as "ط§ظ„..." while the subject was fine). In a subject the many-byte tables (gbk, big5, shift_jis, euc-*) are believed.
  */
 const WESTERN = /^(us-ascii|ascii|latin[1-9]?|l[1-9]|iso[-_]?8859[-_]?\d+|windows-?125\d|cp-?125\d|koi8-[ru]|x-mac-[a-z]+|macintosh|ansi_x3\.4-1968)$/
 
@@ -45,6 +45,15 @@ function decodeBytes(bytes: Uint8Array, charset?: string): string {
   } catch {
     return new TextDecoder('utf-8').decode(bytes)
   }
+}
+
+/**
+ * The text of a part. Gmail hands it over already turned into UTF-8 while the label still names the table the mail was sent in, so a
+ * Chinese mail (gb2312) was turned a second time: "1、We" became "1銆乄e" (Minhaj, 2026-12-24). What is valid UTF-8 is UTF-8, whatever
+ * the label says; only what is not is read by its label.
+ */
+function bodyText(bytes: Uint8Array, charset?: string): string {
+  return looksUtf8(bytes) ? new TextDecoder('utf-8').decode(bytes) : decodeBytes(bytes, charset)
 }
 
 /** RFC 2047 encoded words ("=?UTF-8?B?…?="), as found in Subject and display names. Text without them is returned unchanged. */
@@ -160,7 +169,7 @@ export function extractBodies(payload: GPart | undefined): Bodies {
       return
     }
     if ((mime === 'text/calendar' || mime === 'application/ics') && !out.calendar && (p.body?.data || p.body?.attachmentId)) {
-      out.calendar = p.body.data ? { text: decodeBytes(b64urlToBytes(p.body.data), charsetOf(p)) } : { attachmentId: p.body.attachmentId }
+      out.calendar = p.body.data ? { text: bodyText(b64urlToBytes(p.body.data), charsetOf(p)) } : { attachmentId: p.body.attachmentId }
       if (!p.filename) return // the invitation itself, not a file the sender attached
     }
     if (p.filename && p.body?.attachmentId) {
@@ -173,7 +182,7 @@ export function extractBodies(payload: GPart | undefined): Bodies {
       return
     }
     if (p.body?.data && (mime === 'text/plain' || mime === 'text/html')) {
-      const s = decodeBytes(b64urlToBytes(p.body.data), charsetOf(p))
+      const s = bodyText(b64urlToBytes(p.body.data), charsetOf(p))
       if (mime === 'text/html') out.html += out.html ? `\n${s}` : s
       else out.text += out.text ? `\n${s}` : s
     }

@@ -24,6 +24,11 @@ and the Pivot OS side (its app route AND its pivot-mail route; Pivot OS has a pa
 with one round button per mailbox. The MESSAGE LIST is sealed off: `index.css` gives `.list` its own copy of the earlier colours
 and font, and it uses `SolidIcon`. Never restyle the list as part of a look change. He said it again the same day, after a design brief that asked for list changes: "dont change the inbox mail section" - do not propose it again. Sizes, spaces, heights and timings come from `web/src/tokens.css` (rules in `DESIGN_SYSTEM.md`); the desktop sign-in and offline windows use the same look. Motion: `web/src/motion.ts` and `MOTION_DESIGN_SYSTEM.md`; the pictures in the empty reading area (`EmptyScene.tsx`) are twice the first size, his wish. No Hyperbox code or logo is used (GPL).
 
+## The cursor while writing (Minhaj, 2026-12-16 and again 2026-12-24, STRICT)
+
+"Smooth flow of typing", no hard blink: `SmoothCaret.tsx` glides and fades in the mail text on the computer. It was once taken out in a speed clean-up; never again.
+Check with `audit/tools/caret.cjs` (place, glide, fade) and `audit/tools/typing.cjs` (speed).
+
 ## Notices ("toasts") (Minhaj, 2026-12-23: "premium look, minimal and classy")
 
 `Notices.tsx`: a slim ink-dark pill in light and dark, only as wide as its words, a thin drawn sign in soft green / coral / grey, Undo behind a hairline (same

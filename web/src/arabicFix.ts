@@ -29,6 +29,14 @@ export function looksArabicGarbled(text: string): boolean {
   return (s.match(/[طظ][§©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿„…†‡ˆ‰‹›‚ƒ“”•–—™ٰ]/g)?.length ?? 0) >= 3
 }
 
+/**
+ * A Chinese, Japanese or Korean mail read twice (mime.ts, 2026-12-24): the marks 、。，’– of its text show as 銆, 锛 or 鈥 with another sign.
+ * Letters were lost, so it cannot be repaired here: the copy on this computer is read again from Gmail.
+ */
+export function looksTwiceRead(text: string): boolean {
+  return ((text.length > 20_000 ? text.slice(0, 20_000) : text).match(/[銆锛鈥][^\s\x20-\x7e]/g)?.length ?? 0) >= 2
+}
+
 /** Repairs garbled Arabic in text (not HTML). `fixed` counts the repaired runs. */
 export function fixArabicGarbled(text: string): { text: string; fixed: number } {
   const t = table()

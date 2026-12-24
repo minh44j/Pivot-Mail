@@ -5141,8 +5141,17 @@ a.btn.google.real:hover {
   color: var(--label);
   caret-color: #262626;
 }
-/* The computer's own cursor: solid while typing, blinking when still. It used to fade in and out all the time, also in the middle of
-   a word, which made typing look late. Nothing here may animate or smooth-scroll the writing area. */
+/* The cursor of the mail text is SmoothCaret.tsx: a line of its own over the text, solid while typing, gliding and fading softly
+   (Minhaj asked for it twice: do not remove). Nothing here may animate or smooth-scroll the writing area itself. */
+.smooth-caret { position: absolute; z-index: 1; top: 0; left: 0; width: 2px; border-radius: 1px; pointer-events: none; will-change: transform, opacity; }
+.smooth-caret[hidden] { display: none; }
+:root .composer .editor.own-caret { caret-color: transparent; }
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  @supports (caret-animation: manual) {
+    .composer input:focus { caret-animation: manual; animation: caret-fade 1.2s ease-in-out infinite; }
+  }
+}
+@keyframes caret-fade { 0%, 46% { caret-color: var(--label); } 72%, 78% { caret-color: transparent; } 100% { caret-color: var(--label); } }
 :root[data-theme='dark'] .composer .editor::selection,
 :root[data-theme='dark'] .composer .editor ::selection { background: #b3d7ff; color: inherit; }
 

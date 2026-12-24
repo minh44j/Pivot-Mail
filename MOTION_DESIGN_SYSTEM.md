@@ -20,7 +20,7 @@ Curve: `--ease` (starts softly, lands softly; never more than about 8 % of the w
 
 ## Rules
 1. Move only `transform` and `opacity` (the growing writing window also uses `clip-path`). Never width, height, shadow or blur. The sidebar and folder groups are the older exception; they are short and measured.
-2. Nothing in the writing area moves: no text, cursor, selection or key press.
+2. Nothing in the writing area moves, with one exception he asked for twice: the cursor (`SmoothCaret.tsx`), a line over the text that glides and fades. The text itself is never animated.
 3. The message list keeps its own motion.
 4. An icon moves only when what it says changes.
 5. Endless movement only in the empty pictures and while something is really loading. The pictures rest when the window is in the background.
