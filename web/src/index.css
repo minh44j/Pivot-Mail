@@ -2343,14 +2343,6 @@ code {
 .row-actions button[data-tone='gray']:focus-visible svg {
   color: var(--label);
 }
-.reader-touch {
-  display: inline-flex;
-}
-@media (min-width: 900px) {
-  .reader-touch {
-    display: none;
-  }
-}
 
 /* icon tones */
 .ic-red {

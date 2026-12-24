@@ -7,7 +7,7 @@ Sizes, spaces, timings and layers live in `web/src/tokens.css`, colours in `web/
 | Part | Rule |
 |---|---|
 | Font | Geist (`--font`) |
-| Ground, panels | `--ground` grey, `--surface` / `--content` white (dark: near black) |
+| Ground, panels | Computer and phone: `--night` deep blue with the arc of light, glass (`--glass`, `--glass-edge`) on it, one sheet (`--content`) with `--r-sheet` corners (`desk/desk.css`, `phone/phone.css`) |
 | Text | `--label` main, `--label-2` secondary; at least 4.5:1 |
 | Accent | `--accent` for focus and links; `--accent-fill` (black, white in dark) for the one main button |
 | Red, orange | Only delete and warnings |
@@ -19,9 +19,9 @@ Sizes, spaces, timings and layers live in `web/src/tokens.css`, colours in `web/
 
 | Part | Values |
 |---|---|
-| Letters | 11 badges · 12 metadata · 13 interface · 14 reading and writing · 15 section titles, sender · 18 windows · 20 subject · 28 figures (16 for boxes on a phone) |
+| Letters | 11 badges · 12 metadata · 13 interface · 14 reading and writing · 15 section titles, sender · 18 windows · 25 subject · 28 figures (16 for boxes on a phone) |
 | Weights | 400 text · 500 labels · 600 strong. Nothing heavier |
-| Space | steps of 4 px. The reading and writing panes start 24 px in; the sidebar 20 px in |
+| Space | steps of 4 px. The reading and writing panes start 28 px in; the sidebar 20 px in |
 | Heights | 24 inside a control · 28 folders, small buttons · 32 buttons, menu lines · 36 boxes · 44 on a phone |
 | Icons | 14 · 16 · 18 · 20 · 24, always a 1.35 px line. `Icon` rounds any other size to the nearest one |
 | Motion | 140 ms under the mouse · 180 ms menus · 220 ms windows |

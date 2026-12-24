@@ -60,12 +60,8 @@ function CompanyButton({ id, name, domain, href, autoFocus }: { id: 'scl' | 'tmc
   )
 }
 
-/**
- * Sign-in: one quiet card (logo, "Welcome back", one button per company), the same as the Windows and Mac app's sign-in window;
- * full screen on phones. Only a real Google Workspace sign-in; there is no preview or demo door.
- */
 /** "Download the desktop app": Windows and Mac, like the store buttons on other services. Hidden inside the app itself. */
-function DesktopDownloads() {
+export function DesktopDownloads() {
   if (desktop()) return null
   const mine = thisComputer()
   const items = [
@@ -108,53 +104,61 @@ function DesktopDownloads() {
   )
 }
 
-export function SignIn({ config, error }: Props) {
+/** The card itself: logo, "Welcome back", one button per company. Only a real Google Workspace sign-in; there is no preview or demo door. */
+export function SignInCard({ config, error }: Props) {
   const real = config?.configured === true
   const err = error ? (AUTH_ERRORS[error] ?? { title: 'Sign-in failed', text: 'Please try again.', denied: false }) : null
   const list = real && config.companies.length > 0 ? config.companies : COMPANIES
   // An address that belongs to one company only shows that company.
   const shown = real && config.company ? list.filter((c) => c.id === config.company) : list
   return (
+    <section className="si-card" aria-labelledby="signin-title">
+      <header className="si-head">
+        <img className="si-logo" src="/icon-192.png?v=4" alt="" width={56} height={56} draggable={false} />
+        <span className="si-word">
+          <b>Pivot</b> Mail
+        </span>
+      </header>
+      <div className="si-sheet">
+        <h1 id="signin-title">Welcome back</h1>
+        <p className="si-lead">Sign in with your Pivot work account.</p>
+        {err && (
+          <div className="si-error" role="alert">
+            <Icon name="importance" size={18} />
+            <span>
+              <b>{err.title}</b>
+              {err.text}
+            </span>
+          </div>
+        )}
+        <div role="group" aria-label="Choose your company">
+          {shown.map((c, i) => (
+            <CompanyButton key={c.id} id={c.id} name={c.name} domain={c.domain} href={real ? (config.company ? startUrl() : startUrl(c.id)) : undefined} autoFocus={real && shown.length === 1 && i === 0} />
+          ))}
+        </div>
+        {!real && (
+          <p id="signin-note" className="si-note">
+            Google sign-in is not connected yet.
+          </p>
+        )}
+      </div>
+      <footer className="si-foot">
+        <span>
+          <Icon name="lock" size={13} />
+          Encrypted · Internal use only
+        </span>
+        <a href="mailto:it@pivotscl.com">Need help?</a>
+      </footer>
+    </section>
+  )
+}
+
+/** The card on a page of its own, for the app on a Home Screen: whoever opens that knows what it is. Everyone else gets it over the homepage (home/Home.tsx). */
+export function SignIn(p: Props) {
+  return (
     <main className="si">
       <div className="si-stack">
-        <section className="si-card" aria-labelledby="signin-title">
-          <header className="si-head">
-            <img className="si-logo" src="/icon-192.png?v=4" alt="" width={56} height={56} draggable={false} />
-            <span className="si-word">
-              <b>Pivot</b> Mail
-            </span>
-          </header>
-          <div className="si-sheet">
-            <h1 id="signin-title">Welcome back</h1>
-            <p className="si-lead">Sign in with your Pivot work account.</p>
-            {err && (
-              <div className="si-error" role="alert">
-                <Icon name="importance" size={18} />
-                <span>
-                  <b>{err.title}</b>
-                  {err.text}
-                </span>
-              </div>
-            )}
-            <div role="group" aria-label="Choose your company">
-              {shown.map((c, i) => (
-                <CompanyButton key={c.id} id={c.id} name={c.name} domain={c.domain} href={real ? (config.company ? startUrl() : startUrl(c.id)) : undefined} autoFocus={real && shown.length === 1 && i === 0} />
-              ))}
-            </div>
-            {!real && (
-              <p id="signin-note" className="si-note">
-                Google sign-in is not connected yet.
-              </p>
-            )}
-          </div>
-          <footer className="si-foot">
-            <span>
-              <Icon name="lock" size={13} />
-              Encrypted · Internal use only
-            </span>
-            <a href="mailto:it@pivotscl.com">Need help?</a>
-          </footer>
-        </section>
+        <SignInCard {...p} />
         <DesktopDownloads />
       </div>
     </main>

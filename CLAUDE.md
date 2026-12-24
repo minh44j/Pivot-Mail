@@ -17,12 +17,19 @@ Numbers and pick-lists come from Pivot OS through `web/api/cases/index.ts` → `
 the form here, `web/src/cases.ts`, `web/api/cases/index.ts`, a case in `web/tests/pivotos.test.mts`,
 and the Pivot OS side (its app route AND its pivot-mail route; Pivot OS has a parity test for those).
 
-## The look: Hyperbox style, but the mail list stays ours (Minhaj, 2026-12-22, STRICT)
+## The look on a computer: the phone's deep blue (Minhaj, 2026-12-24: "make the desktop look amazing like our mobile", drawn first in Claude Design, approved)
 
-"Keep the email list as it is in our design. Don't change. Rest everything do it like Hyperbox." The look lives in
-`web/src/look.css` (loaded after `index.css`): white panels on grey, Geist, thin Lucide line icons, black buttons, a left rail
-with one round button per mailbox. The MESSAGE LIST is sealed off: `index.css` gives `.list` its own copy of the earlier colours
-and font, and it uses `SolidIcon`. Never restyle the list as part of a look change. He said it again the same day, after a design brief that asked for list changes: "dont change the inbox mail section" - do not propose it again. Sizes, spaces, heights and timings come from `web/src/tokens.css` (rules in `DESIGN_SYSTEM.md`); the desktop sign-in and offline windows use the same look. Motion: `web/src/motion.ts` and `MOTION_DESIGN_SYSTEM.md`; the pictures in the empty reading area (`EmptyScene.tsx`) are twice the first size, his wish. No Hyperbox code or logo is used (GPL).
+`web/src/desk/desk.css` (loaded last) over `look.css`: `--night` with the arc of light (`DeskArc.tsx`) behind everything in light AND dark; far left the strip
+of round mailbox buttons (bell, settings, account at its foot), beside it the folders as a glass card - two separate parts, in the order he knows ("i need the side bar layout like this");
+search alone on the blue; list and open mail are one sheet with round corners. Closed sidebar = the card goes, the strip stays. Letters on the blue are set by variables on `.rail` / `.folders`: a menu
+opened from there must be portalled or carry `.look`, or its words are white on white. Open mail: Archive, Flag, Delete, ... top right, Reply / Reply all / Forward at the foot. Writing: blue top, Send and tools at the foot.
+Nothing open: `DeskHome.tsx` (icon, greeting, unread / flagged / drafts) on WHITE ("make it as white as the theme"), dark in dark. The design: https://claude.ai/artifact/BCJrC1orbtTRp5teDpDeXo
+**The MESSAGE LIST is sealed off and stays ours** ("Keep the email list as it is in our design. Don't change.", 2026-12-22, twice): `index.css` gives `.list` its own earlier colours and font, and it uses `SolidIcon`. Never restyle or propose it.
+Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/src/motion.ts`, `MOTION_DESIGN_SYSTEM.md`; other empty places keep their pictures (`EmptyScene.tsx`). No Hyperbox code or logo is used (GPL).
+
+- **Opening on a computer** shows the screen itself with grey shapes, then the mails (`DeskStart.tsx`, his wish 2026-12-24, as on the phone); never "nothing here" in between (`looked` in App.tsx). Check: `audit/tools/start.cjs`.
+- **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). The app on a Home Screen
+  goes straight to the card; the desktop app has its own window. Pictures: `audit/tools/homeshots.cjs` makes them again from the sample mails when the look changes; never a real mail there.
 
 ## The cursor while writing (Minhaj, 2026-12-16 and again 2026-12-24, STRICT)
 

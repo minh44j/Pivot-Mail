@@ -539,7 +539,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       </div>
       </div>
       {!phone && (
-        <footer className="reader-foot" role="toolbar" aria-label="Answer">
+        <div className="reader-foot" role="toolbar" aria-label="Answer">
           {isDraft ? (
             <button type="button" className="primary" onClick={onEditDraft}>
               <Icon name="draft" size={16} /> Continue editing
@@ -557,7 +557,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               </button>
             </>
           )}
-        </footer>
+        </div>
       )}
       {phone && (
         <nav className="ph-reply" aria-label="Answer">

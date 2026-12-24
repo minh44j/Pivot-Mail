@@ -700,12 +700,6 @@
     display: none;
   }
 }
-@media (max-width: 899px) {
-  /* In the menu behind the dots. */
-  .ra-wide {
-    display: none !important;
-  }
-}
 @container (max-width: 460px) {
   .msg-line {
     align-items: flex-start;
@@ -1081,10 +1075,6 @@
 :root .user-id .pill { font-size: var(--fs-micro); }
 /* Nothing jumps under the mouse. */
 :root .att:hover { transform: none; }
-/* A very narrow reading pane (small laptop, everything open): the rarer buttons are in the menu behind the dots. */
-@container (max-width: 340px) {
-  :root .reader-actions .ra-wide { display: none; }
-}
 @media (max-width: 599px) {
   :root .perf-head .head-divider { display: none; }
 }

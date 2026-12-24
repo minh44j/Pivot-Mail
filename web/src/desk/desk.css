@@ -285,6 +285,14 @@
     border-radius: 10px;
     font-weight: var(--fw-label);
   }
+  .folders .folder-more {
+    min-width: 24px;
+    min-height: 24px;
+    align-items: center;
+    justify-content: center;
+    background: #3a3c63;
+    color: #fff;
+  }
   :root .folder.all-inboxes {
     min-height: 36px;
   }
@@ -741,3 +749,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ds-shape { animation: none; }
 }
+
+/* the logo page: only for somebody this device does not know yet; the homepage or the app follows on the same blue */
+:root .splash { background: var(--night); color: #fff; }
+:root .splash p { color: #c9ccea; }
+.splash .brand-word { color: #fff; }
+.splash .splash-bar { background: rgb(255 255 255 / 0.18); }
+.splash .splash-bar span { background: #8fc0ff; }
+body:has(#root:empty) { background: var(--night); }

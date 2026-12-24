@@ -17,7 +17,7 @@ concurrency: desktop-release
 jobs:
   # The Mac app (one .dmg for Apple Silicon and Intel), built and tested on a Mac, then attached to the same release.
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # the Apple silicon ones were never free (four cancelled tries on 2026-12-24); the app is built for both kinds anyway
     timeout-minutes: 40
     defaults:
       run:

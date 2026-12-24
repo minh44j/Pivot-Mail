@@ -1,5 +1,5 @@
 /**
- * Opening the app on a phone with a slow connection: the home screen with grey shapes at once, then the mails; never a white page,
+ * Opening the app on a phone and on a computer with a slow connection: the home screen with grey shapes at once, then the mails; never a white page,
  * the logo page or "nothing here" in between, and nothing at the top jumps.
  *   NODE_PATH=$(npm root -g) node audit/tools/start.cjs <url> [folder for pictures]
  */
@@ -13,9 +13,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const watch = () => {
   const seen = (window.__seen = []); let was = ''
   const look = () => {
-    const q = (s) => document.querySelector(s), top = q('.ph-mail .ph-logo')?.getBoundingClientRect(), list = q('.ph-listbox')?.getBoundingClientRect()
+    const q = (s) => document.querySelector(s), top = q('.ph-mail .ph-logo, .side-logo')?.getBoundingClientRect(), list = q('.ph-listbox, .workspace > .list')?.getBoundingClientRect()
     const bg = document.body ? getComputedStyle(document.body).backgroundColor : ''
-    const now = [q('.splash') ? 'logo page' : q('.pr') ? 'mails' : q('.ph-empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(11, 12, 36)' ? 'ON-WHITE' : q('.ph-skel') ? 'shapes' : q('.signin, .sign-in, [class*=signin]') ? 'sign in' : q('#root') && !q('#root').children.length ? (bg === 'rgb(11, 12, 36)' ? 'blue' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
+    const now = [q('.splash') ? 'logo page' : q('.pr, .row') ? 'mails' : /inbox|folder/.test(q('.scene')?.dataset.kind) && q('.skel-row') ? 'EMPTY-PICTURE' : q('.ph-empty, .list .empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(11, 12, 36)' ? 'ON-WHITE' : q('.ph-skel, .skel-row') ? 'shapes' : q('.hp') ? 'homepage' : q('#root') && !q('#root').children.length ? (bg === 'rgb(11, 12, 36)' ? 'blue' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
     if (q('#root') && now !== was) seen.push([Math.round(performance.now()), (was = now)]); requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
@@ -23,8 +23,8 @@ const watch = () => {
 ;(async () => {
   const b = await chromium.launch({ channel: 'chromium' }); let bad = 0
   const { defaultBrowserType: _, ...d } = devices['iPhone 14']
-  const open = async (name, { home, signed = true, mails = true, boxes = 2, slow = 700, want, times = 1 }) => {
-    const c = await b.newContext({ ...d, deviceScaleFactor: shots ? 1.5 : 1, serviceWorkers: 'block' }), g = new Gmail(); if (!mails) g.msgs.clear()
+  const open = async (name, { home, signed = true, mails = true, boxes = 2, slow = 700, want, times = 1, wide }) => {
+    const c = await b.newContext({ ...(wide ? { viewport: { width: 1440, height: 900 } } : d), deviceScaleFactor: shots ? 1.5 : 1, serviceWorkers: 'block' }), g = new Gmail(); if (!mails) g.msgs.clear()
     if (home !== undefined) await c.addInitScript((h) => { if (!sessionStorage.x) { sessionStorage.x = 1; if (h) localStorage.setItem('pm.home', h); localStorage.setItem('pm.lastuser', 'ann@pivotscl.com') } }, home)
     await c.addInitScript(watch)
     const box = (id, email, n, kind) => ({ id, email, name: n, company: 'scl', kind, status: 'active', syncWindowDays: 90 }), empty = new Gmail(); empty.msgs.clear()
@@ -37,8 +37,8 @@ const watch = () => {
     await c.route('https://gmail.googleapis.com/**', async (r) => { await wait(slow / 2); return (/ y$/.test(r.request().headers().authorization || '') ? empty : g).handle(r) }); await c.route(/open-meteo|people\.googleapis/, (r) => r.abort())
     const p = await c.newPage(); p.setDefaultTimeout(8000); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
     try {
-      for (let i = 0; i < times; i++) await p.goto(url, { waitUntil: 'commit' }), i < times - 1 && (await p.locator('.pr').first().waitFor(), await wait(1500))
-      if (shots) for (let i = 0; i < 60; i++) { if (await p.locator('.pr').count()) break; if (i === 12) await p.screenshot({ path: `${shots}/${name[0]}-0.png` }); await wait(60) }
+      for (let i = 0; i < times; i++) await p.goto(url, { waitUntil: 'commit' }), i < times - 1 && (await p.locator('.pr, .row').first().waitFor(), await wait(1500))
+      if (shots) for (let i = 0; i < 60; i++) { if (await p.locator('.pr, .row').count()) break; if (i === 12) await p.screenshot({ path: `${shots}/${name[0]}-0.png` }); await wait(60) }
       if (shots && mails) for (let i = 1; i < 5; i++) await p.screenshot({ path: `${shots}/${name[0]}-${i}.png` })
       await wait(shots ? 800 : 5200)
       const seen = await p.evaluate(() => window.__seen), kinds = seen.map((x) => x[1].replace(/ .*$/, '')).filter((x, i, a) => x !== a[i - 1])
@@ -54,8 +54,10 @@ const watch = () => {
     open('2 one mailbox', { home: 'one', boxes: 1, want: /^(blue>)?shapes>mails$/ }),
     open('3 the second time, mails kept on the phone', { times: 2, want: /^(blue>)?shapes>mails$/ }),
     open('4 an empty inbox', { home: 'many', mails: false, want: /^(blue>)?shapes>NOTHING$/ }),
-    open('5 never signed in', { signed: false, want: /logo/ }),
+    open('5 never signed in', { signed: false, want: /logo>(->)?homepage$/ }),
     open('7 first time after this update', { home: '', want: /^(blue>)?shapes>mails$/ }),
+    open('8 on a computer', { wide: true, home: 'many', want: /^(blue>|-\>)?shapes>mails$/ }),
+    open('9 on a computer, an empty inbox', { wide: true, home: 'many', mails: false, want: /^(blue>)?shapes>NOTHING$/ }),
     open('6 signed out elsewhere', { home: 'many', signed: false, want: /^(blue>)?shapes>/ }),
   ])
   await b.close(); console.log(bad ? `${bad} fail` : 'all pass'); process.exitCode = bad ? 1 : 0

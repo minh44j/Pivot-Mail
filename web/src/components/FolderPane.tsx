@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
 import { accountStyle } from '../accountColour'
@@ -138,6 +139,9 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
       <span className="grow">Add account</span>
     </button>
   )
+
+  /** On a computer a menu stands on the page itself: the folders' own light letters must not reach it. */
+  const overPage = (menu: ReactElement) => (folded ? menu : createPortal(menu, document.body))
 
   return (
     <nav className="folders" aria-label="Mail folders">
@@ -324,7 +328,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
       {folded && sample && <p className="preview-note">Preview build · mock data</p>}
       </div>
       {!folded && addAccount}
-      {accMenu && (
+      {accMenu && overPage(
         <ContextMenu
           x={accMenu.x}
           y={accMenu.y}
@@ -337,9 +341,9 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
             { type: 'sep' },
             { type: 'item', label: 'Remove account…', icon: 'trash', tone: 'red', danger: true, onSelect: () => onRemoveAccount(accMenu.id) },
           ]}
-        />
+        />,
       )}
-      {menu && (
+      {menu && overPage(
         <ContextMenu
           x={menu.x}
           y={menu.y}
@@ -351,7 +355,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
             { type: 'sep' },
             { type: 'item', label: 'Delete folder…', icon: 'trash', tone: 'red', danger: true, onSelect: () => onFolderAction(menu.accountId, 'delete', menu.name) },
           ]}
-        />
+        />,
       )}
       {!folded && sample && <p className="preview-note">Preview build · mock data</p>}
     </nav>

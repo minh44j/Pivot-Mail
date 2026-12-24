@@ -1,5 +1,5 @@
 /* oxlint-disable react/preserve-manual-memoization -- the React Compiler is not part of this build; the rule only notes that it would skip this large component */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
 import type { OsSignaturePerson } from './auth'
 import type { CSSProperties } from 'react'
 import type { Account, Attachment, Colour, ComposeInit, Density, FolderId, MobileView, Message, PaneLayout, Person, Row, Signature } from './types'
@@ -82,6 +82,7 @@ import { Tooltips } from './components/Tooltips'
 import { composerExit } from './motion'
 import { inTurn, keptDraft, newKey, newest, replaced, saving, setKept, settled } from './draftKeep'
 import { useWide } from './wide'
+import { installed } from './home/installed'
 import { DeskArc } from './desk/DeskArc'
 import { DeskHome } from './desk/DeskHome'
 import { DeskStart } from './desk/DeskStart'
@@ -238,6 +239,8 @@ const isRecord = (v: unknown): v is Record<string, string> => typeof v === 'obje
 const isTemplates = (v: unknown): v is Template[] =>
   Array.isArray(v) && v.every((t) => typeof t === 'object' && t !== null && typeof (t as Template).id === 'string' && typeof (t as Template).name === 'string' && typeof (t as Template).body === 'string' && typeof (t as Template).category === 'string')
 
+/** Only for someone who is not signed in: fetched then, never part of the mail screen. */
+const Home = lazy(() => import('./home/Home'))
 const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', junk: 'Junk Email', scheduled: 'Scheduled', snoozed: 'Snoozed' }
 
 export default function App() {
@@ -561,6 +564,14 @@ export default function App() {
   }, [messages, away, realMode])
 
   const [realAccounts, setRealAccounts] = useState<AuthAccount[] | null>(null)
+  /** Opening the app: between the mailboxes being known and the first look at them there is a moment that is neither loading nor empty. */
+  const [looked, setLooked] = useState(false)
+  const boxesKnown = Boolean(realAccounts?.length)
+  useEffect(() => {
+    if (looked || !boxesKnown) return
+    const t = window.setTimeout(() => setLooked(true), syncing ? 0 : 1200)
+    return () => window.clearTimeout(t)
+  }, [looked, boxesKnown, syncing])
   const [gmailInfo, setGmailInfo] = useState<Record<string, { total: number } | 'error'>>({})
   const [connectDlg, setConnectDlg] = useState<{ company: CompanyId; kind: 'personal' | 'shared' } | 'new' | null>(null)
   const [confirmRemove, setConfirmRemove] = useState<AuthAccount | null>(null)
@@ -3847,7 +3858,14 @@ export default function App() {
       </div>
     )
   }
-  if (!entered && !authUser) return <SignIn config={authConfig} error={authError} />
+  if (!entered && !authUser)
+    return installed() || desktop() ? (
+      <SignIn config={authConfig} error={authError} />
+    ) : (
+      <Suspense fallback={<div className="home-wait" />}>
+        <Home config={authConfig} error={authError} />
+      </Suspense>
+    )
 
   if (sim === 'expired' || sim === 'denied') {
     return (
@@ -3947,7 +3965,7 @@ export default function App() {
   const emptyKind: EmptyKind = searchingDeep ? 'searching' : realMode && (!query.trim() || syncing) ? 'folder' : query.trim() ? 'search' : smart.length > 0 ? 'filter' : sel.kind === 'folder' && sel.id === 'inbox' ? 'zero' : 'folder'
 
   /** What the reading area shows while no mail is open. An empty folder is only called empty once its mail has been looked for. */
-  const listLoading = realMode && syncing && !query.trim() && Boolean(realAccounts && realAccounts.length > 0)
+  const listLoading = realMode && (syncing || !looked) && !query.trim() && Boolean(realAccounts && realAccounts.length > 0)
   const folderId = sel.kind === 'folder' || sel.kind === 'all' ? sel.id : ''
   const scene: { kind: SceneKind; note?: string; onRetry?: () => void } =
     sim === 'listerror'
