@@ -17,6 +17,30 @@ const onPhone = (): boolean => matchMedia('(max-width: 899px)').matches
 
 export const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** One picture gives way to the next: what was there (already off the page) fades away on top of the new, which comes in underneath. */
+export function fadeAway(old: HTMLElement | null, over: HTMLElement | null): void {
+  if (!old || !over || reduced()) return
+  const ghost = old.cloneNode(true) as HTMLElement
+  ghost.className += ' going-away'
+  ghost.inert = true
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.removeAttribute('role')
+  over.append(ghost)
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove())
+}
+
+/** Soft arrival without moving. */
+export function fadeIn(els: Iterable<Element>): void {
+  if (!reduced()) for (const el of els) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE, easing: EASE })
+}
+
+/** The first mails after the grey shapes: one after another, rising a little. */
+export function arrive(els: Iterable<HTMLElement>): void {
+  if (reduced()) return
+  let i = 0
+  for (const el of els) if (i < 14) el.animate([{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], { duration: 460, delay: 80 + i++ * 40, easing: EASE, fill: 'backwards' })
+}
+
 /**
  * Do `change`, and let what it moved slide to its new place instead of jumping. What the change added fades in.
  * `pick` lists the elements to follow; it is asked again afterwards. Things far outside the window are left alone.

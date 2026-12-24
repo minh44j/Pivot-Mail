@@ -20,6 +20,17 @@ let showing = false
 /** The home screen follows straight on the one below: what is already there does not come in a second time. */
 export const fromStart = (): boolean => showing || performance.now() - last < 400
 
+/** Said by the opening screen while it is shown (on a phone and on a computer). */
+export function useStartShown(): void {
+  useEffect(() => {
+    showing = true
+    return () => {
+      showing = false
+      last = performance.now()
+    }
+  }, [])
+}
+
 /** Grey shapes where the mails will be. */
 export function Skeletons({ steady, leaving }: { steady?: boolean; leaving?: boolean }) {
   return (
@@ -41,13 +52,7 @@ export function Skeletons({ steady, leaving }: { steady?: boolean; leaving?: boo
 /** Opening the app: the home screen itself, before there is anything to put on it (Minhaj, 2026-12-23), not a logo and a bar. */
 export function PhoneStart({ many }: { many: boolean }) {
   textSize() // the shapes are as high as the mails will be
-  useEffect(() => {
-    showing = true
-    return () => {
-      showing = false
-      last = performance.now()
-    }
-  }, [])
+  useStartShown()
   return (
     // In the same fixed frame as the app itself: an iPhone colours the strip with the clock from what it stands on (white, otherwise).
     <div className="app ph-opening">

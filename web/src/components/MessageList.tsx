@@ -9,6 +9,8 @@ import { SolidIcon as Icon } from './Icon'
 import { EmptyState, type EmptyKind } from './EmptyState'
 import { SenderAvatar } from './SenderAvatar'
 import { FOLDER_TAG } from '../searchScope'
+import { arrive, fadeAway } from '../motion'
+import { fromStart } from '../phone/PhoneStart'
 
 interface Props {
   chips: string[]
@@ -79,6 +81,20 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
+  /** The opening screen showed the grey shapes already: they stand still, they do not come in a second time. */
+  const [begun] = useState(fromStart)
+  const shapes = useRef<HTMLDivElement | null>(null)
+  const waiting = rows.length === 0 && loading
+  useLayoutEffect(() => {
+    if (waiting) shapes.current = scroller.current?.querySelector('.skel-list') ?? null
+    else if (shapes.current) {
+      if (rows.length > 0) {
+        fadeAway(shapes.current, scroller.current)
+        arrive(scroller.current?.querySelectorAll<HTMLElement>('.row, .group-head') ?? [])
+      }
+      shapes.current = null
+    }
+  }, [waiting, rows.length])
   /** Mail being dragged right now: the rows dim and shrink a little, and a small card follows the pointer. */
   const [dragging, setDragging] = useState<Set<string>>(() => new Set())
   // However a drag ends (dropped anywhere, cancelled with Esc, the row gone from the list), the dimming is taken off.
@@ -468,8 +484,8 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
               {error.busy ? 'Retrying…' : 'Retry'}
             </button>
           </div>
-        ) : rows.length === 0 && loading ? (
-          <div className="skel-list" aria-busy="true" aria-label="Loading your mail">
+        ) : waiting ? (
+          <div key="shapes" className="skel-list" data-steady={begun || undefined} aria-busy="true" aria-label="Loading your mail">
             {Array.from({ length: 9 }, (_, n) => (
               <div key={n} className="skel-row" style={{ ['--n' as string]: n }}>
                 <span className="skel-av" />
@@ -484,7 +500,7 @@ export function MessageList({ chips, onRemoveChip, scopeChip, showFolder, rows, 
         ) : rows.length === 0 ? (
           <EmptyState kind={emptyKind} text={emptyText} />
         ) : (
-          <div style={{ height: offsets.total, position: 'relative' }}>
+          <div key="mails" style={{ height: offsets.total, position: 'relative' }}>
             {items.slice(start, end).map((it, i) => drawItem(it, offsets.o[start + i] ?? 0))}
             {ghosts.map((g) => drawItem(g.item, g.y, true))}
           </div>

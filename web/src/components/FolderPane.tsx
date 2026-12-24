@@ -5,6 +5,7 @@ import type { Account, FolderId, Message } from '../types'
 import { ContextMenu } from './ContextMenu'
 import { accountStyle } from '../accountColour'
 import { Arc } from '../phone/Arc'
+import { fromStart } from '../phone/PhoneStart'
 import { initials } from '../util'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
@@ -61,6 +62,8 @@ interface Props {
 /** All mailboxes stay visible and expandable, Outlook-style: compact rows, counts on the right. */
 // The per-mailbox Cases section was removed (Minhaj 2026-11-22): cases open from Ref No. and the folder jump (G).
 export function FolderPane({ head, accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onReorder, onSelect, onDropMessage, folded }: Props) {
+  const [begun] = useState(fromStart) // the opening screen drew this card already: only the names come in
+
   const [accMenu, setAccMenu] = useState<{ x: number; y: number; id: string } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; accountId: string; name: string } | null>(null)
   const [drag, setDrag] = useState<{ accountId: string; name: string } | null>(null)
@@ -144,7 +147,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
   const overPage = (menu: ReactElement) => (folded ? menu : createPortal(menu, document.body))
 
   return (
-    <nav className="folders" aria-label="Mail folders">
+    <nav data-steady={begun || undefined} className="folders" aria-label="Mail folders">
       {head}
       {folded && (
         <>

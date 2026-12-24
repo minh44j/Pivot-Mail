@@ -724,6 +724,23 @@
     width: 18px;
     height: 18px;
   }
+  .skel-list[data-steady] .skel-row,
+  .going-away .skel-row {
+    opacity: 1;
+    animation: none;
+  }
+  .folders[data-steady] .folders-scroll {
+    animation: hidden-in var(--t-move) var(--ease) backwards;
+  }
+  @keyframes hidden-in { from { opacity: 0; } }
+  .reader { position: relative; }
+  .going-away {
+    position: absolute !important;
+    z-index: 3;
+    inset: 0;
+    pointer-events: none;
+    animation: none !important;
+  }
   .ds-chips {
     display: flex;
     gap: 6px;
@@ -747,7 +764,7 @@
 :root { --desk-main: var(--night); }
 :root[data-theme='dark'] { --desk-main: var(--accent-fill); }
 @media (prefers-reduced-motion: reduce) {
-  .ds-shape { animation: none; }
+  .ds-shape, .folders[data-steady] .folders-scroll { animation: none; }
 }
 
 /* the logo page: only for somebody this device does not know yet; the homepage or the app follows on the same blue */

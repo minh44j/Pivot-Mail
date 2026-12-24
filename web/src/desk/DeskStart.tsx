@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { BrandLogo } from '../components/BrandLogo'
 import { Icon } from '../components/Icon'
+import { useStartShown } from '../phone/PhoneStart'
 import { DeskArc } from './DeskArc'
 
 const shapes = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -10,6 +11,7 @@ const shapes = (n: number) => Array.from({ length: n }, (_, i) => i)
  * (Minhaj, 2026-12-24), not a logo and a bar. The panes have the sizes this person left them at, so nothing moves when the mail is there.
  */
 export function DeskStart({ many, folders, pane, style }: { many: boolean; folders: boolean; pane: string; style: CSSProperties }) {
+  useStartShown()
   return (
     <div className="app desk-start" style={style} role="status" aria-label="Loading your mail">
       <DeskArc />

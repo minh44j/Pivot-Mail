@@ -1,9 +1,9 @@
 import { Arc } from '../phone/Arc'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment, Message, Person } from '../types'
 import { formatFullDate, formatShortDate } from '../util'
-import { flyTo, glide } from '../motion'
+import { fadeAway, fadeIn, flyTo, glide } from '../motion'
 import { SenderAvatar } from './SenderAvatar'
 import { AttachmentBar } from './AttachmentBar'
 import { ContextMenu } from './ContextMenu'
@@ -107,6 +107,19 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       window.removeEventListener('keydown', key, true)
     }
   }, [])
+  // The first mail opened: the greeting (or picture) fades away while the mail and its buttons come in. From mail to mail the buttons stay still.
+  const paneEl = useRef<HTMLElement | null>(null)
+  const nothing = useRef<HTMLElement | null>(null)
+  const isOpen = messages.length > 0
+  useLayoutEffect(() => {
+    if (phone) return
+    if (!isOpen) nothing.current = paneEl.current?.querySelector<HTMLElement>('.scene') ?? null
+    else if (nothing.current) {
+      fadeAway(nothing.current, paneEl.current)
+      fadeIn(paneEl.current?.querySelectorAll('.reader-actions, .reader-foot') ?? [])
+      nothing.current = null
+    }
+  })
   // The sender card: opens when the pointer rests on a sender a moment, stays while the pointer is on the card.
   const [card, setCard] = useState<{ name: string; email: string; anchor: DOMRect } | null>(null)
   const cardTimer = useRef(0)
@@ -166,7 +179,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
 
   if (messages.length === 0) {
     return (
-      <section className="reader empty-reader" aria-label="Reading pane">
+      <section ref={paneEl} className="reader empty-reader" aria-label="Reading pane">
         {placeholder ?? <EmptyScene kind={empty?.kind ?? 'reader'} note={empty?.note} onRetry={empty?.onRetry} />}
       </section>
     )
@@ -246,7 +259,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   const isDraft = messages[messages.length - 1]?.folder === 'drafts'
   return (
     // Keyed by the conversation: opening a different mail fades the pane in (reader-in); a new reply in the same conversation does not.
-    <section key={messages[0]?.threadId ?? lastId} className="reader reader-in" aria-label="Reading pane">
+    <section ref={paneEl} key={messages[0]?.threadId ?? lastId} className="reader reader-in" aria-label="Reading pane">
       {phone && <Arc />}
       {phone ? (
         <header className="ph-top ph-readtop">

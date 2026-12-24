@@ -12,7 +12,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 /** What is on the screen in every picture; only changes are kept. */
 const watch = () => {
   const seen = (window.__seen = []); let was = ''
+  const soft = (window.__soft = { blink: false, snap: null }); let full = false
   const look = () => {
+    const shown = (e) => { let o = 1; for (let x = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o }
+    const sk = document.querySelector('.skel-row:nth-child(5)'), r0 = document.querySelector('.row, .pr-face')
+    if (sk && !r0) { const o = shown(sk); if (o > 0.95) full = true; else if (full && o < 0.6) soft.blink = true } // the grey shapes came in twice
+    if (r0 && soft.snap === null) soft.snap = shown(r0) > 0.6 // the mails were there in one blow
     const q = (s) => document.querySelector(s), top = q('.ph-mail .ph-logo, .side-logo')?.getBoundingClientRect(), list = q('.ph-listbox, .workspace > .list')?.getBoundingClientRect()
     const bg = document.body ? getComputedStyle(document.body).backgroundColor : ''
     const now = [q('.splash') ? 'logo page' : q('.pr, .row') ? 'mails' : /inbox|folder/.test(q('.scene')?.dataset.kind) && q('.skel-row') ? 'EMPTY-PICTURE' : q('.ph-empty, .list .empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(11, 12, 36)' ? 'ON-WHITE' : q('.ph-skel, .skel-row') ? 'shapes' : q('.hp') ? 'homepage' : q('#root') && !q('#root').children.length ? (bg === 'rgb(11, 12, 36)' ? 'blue' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
@@ -44,8 +49,9 @@ const watch = () => {
       const seen = await p.evaluate(() => window.__seen), kinds = seen.map((x) => x[1].replace(/ .*$/, '')).filter((x, i, a) => x !== a[i - 1])
       const heads = new Set(seen.map((x) => /(\d+,\d+)/.exec(x[1])?.[1]).filter(Boolean)), ys = seen.map((x) => Number(/,\d+ (\d+)$/.exec(x[1])?.[1])).filter(Boolean)
       const calm = heads.size <= 1 && ys.every((y, i) => !i || y <= ys[i - 1]) // the sheet rises once, the top stands still
-      const good = !errs.length && want.test(kinds.join('>')) && calm; if (!good) bad++
-      console.log(good ? 'PASS' : 'FAIL', name, '|', kinds.join(' > '), calm ? '' : 'JUMPS ' + ys.join(' '), 'mails after', seen.find((x) => x[1].startsWith('mails'))?.[0] ?? '-', errs[0] ?? '')
+      const soft = await p.evaluate(() => window.__soft), hard = times === 1 && mails && signed && (soft.blink || soft.snap)
+      const good = !errs.length && !hard && want.test(kinds.join('>')) && calm; if (!good) bad++
+      console.log(good ? 'PASS' : 'FAIL', name, '|', kinds.join(' > '), hard ? `NOT SOFT ${JSON.stringify(soft)}` : '', calm ? '' : 'JUMPS ' + ys.join(' '), 'mails after', seen.find((x) => x[1].startsWith('mails'))?.[0] ?? '-', errs[0] ?? '')
     } catch (e) { bad++; console.log('FAIL', name, e.message.split('\n')[0]) }
     await c.close()
   }
