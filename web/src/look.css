@@ -512,11 +512,6 @@
   border-color: transparent;
   background: var(--fill);
 }
-:root .tag-outside {
-  border-radius: var(--r-sm);
-  background: var(--fill-2);
-  font-weight: var(--fw-label);
-}
 
 /* Links under a mail (Download all) are ink, not brand green. */
 :root .attbar .att-btn {
@@ -703,9 +698,6 @@
 @container (max-width: 460px) {
   .msg-line {
     align-items: flex-start;
-  }
-  .msg-line .tag-outside {
-    margin: 2px 0;
   }
 }
 .reader-find {
@@ -1100,7 +1092,7 @@
 
 /* A person added to a mail, a remark under a field, the clear button: they come in softly. Nothing here reacts to a key press. */
 .composer .rchip { animation: chip-in var(--t-hover) var(--ease) both; }
-:is(.mailtip, .fld .err, .tb-clear, .tag-outside + .err, .reader-find, .find-bar) { animation: appear var(--t-open) ease-out both; }
+:is(.mailtip, .fld .err, .tb-clear, .reader-find, .find-bar) { animation: appear var(--t-open) ease-out both; }
 @keyframes appear { from { opacity: 0; } }
 /* An icon moves only when what it says changes. */
 .reader-actions button[aria-pressed='true'] svg { animation: icon-set var(--t-open) var(--ease); }

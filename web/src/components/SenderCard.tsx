@@ -63,7 +63,7 @@ export function SenderCard({ person, anchor, info, onMail, onSearch, onRef, onCo
           <button type="button" className="sc-mail" onClick={() => onCopy(e)} title="Copy address">
             {e}
           </button>
-          <small>{ours ? 'Pivot colleague' : domain ? `${domain} · outside Pivot` : ''}</small>
+          <small>{ours ? 'Pivot colleague' : domain}</small>
         </div>
       </div>
       <div className="sc-facts">

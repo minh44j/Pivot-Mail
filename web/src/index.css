@@ -5824,7 +5824,6 @@ body.compose-only .composer { visibility: visible; position: fixed !important; i
 body.compose-only .notices, body.compose-only .modal-backdrop, body.compose-only .ctx, body.compose-only .ctb-pop { visibility: visible; }
 
 /* Reading pane: who the mail is from (trust.ts) */
-.tag-outside { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-left: 6px; border-radius: var(--r-md); font-size: var(--fs-micro); font-weight: var(--fw-strong); color: var(--label-2); background: color-mix(in srgb, currentColor 10%, transparent); vertical-align: middle; }
 .unsub-btn { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; margin-left: 6px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: var(--r-lg); background: transparent; color: inherit; font-size: var(--fs-small); cursor: pointer; transition: background-color var(--t-open) var(--ease); }
 .unsub-btn:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 .sender-note { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 12px; border-radius: var(--r-md); font-size: var(--fs-body); background: color-mix(in srgb, #8e8e93 10%, transparent); animation: pm-note-in var(--t-move) var(--ease); }

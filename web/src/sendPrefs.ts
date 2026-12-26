@@ -47,14 +47,5 @@ export function setFollowUps(list: FollowUp[]): void {
   }
 }
 
-/** Our own company domains: mail to anyone else is "outside Pivot" (Outlook's external-recipient tip). */
+/** Our own company domains (used to spot a mail that only pretends to come from Pivot). */
 export const OWN_DOMAINS = ['pivotscl.com', 'pivottmc.com']
-
-/** The addresses outside the company among the recipients. */
-export function outsiders(addresses: string[], extraOwn: string[] = []): string[] {
-  const own = new Set([...OWN_DOMAINS, ...extraOwn].map((d) => d.toLowerCase()))
-  return addresses.filter((a) => {
-    const d = a.split('@')[1]?.toLowerCase().trim()
-    return !!d && !own.has(d)
-  })
-}

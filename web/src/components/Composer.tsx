@@ -24,7 +24,6 @@ import { ComposeToolbar } from './ComposeToolbar'
 import { TableTools } from './TableTools'
 import { ImageTools } from './ImageTools'
 import { FindReplace } from './FindReplace'
-import { outsiders } from '../sendPrefs'
 import { htmlToPlain } from '../richtext'
 import { buildMime, parseRecipients } from '../gmail/compose'
 import { ContextMenu } from './ContextMenu'
@@ -264,12 +263,9 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     if (tables.length) out.push(`${tables.length} table${tables.length === 1 ? ' has' : 's have'} no header row.`)
     setA11y(out)
   }
-  // MailTips, as Outlook shows them above the recipients: people outside Pivot, and a very large audience.
+  // A note above the subject for a very large audience only. The "outside Pivot" note is gone for good (Minhaj, 2026-12-26: "frustrating").
   const allRecipients = [d.to, d.cc, d.bcc].join(',').split(/[,;]/).map((x) => (x.match(/<([^>]+)>/)?.[1] ?? x).trim()).filter((x) => x.includes('@'))
-  const ownDomains = accounts.map((a) => a.email.split('@')[1] ?? '').filter(Boolean)
-  const outside = outsiders(allRecipients, ownDomains)
   const tips: string[] = []
-  if (outside.length > 0) tips.push(outside.length === 1 ? `${outside[0]} is outside Pivot.` : `${outside.length} recipients are outside Pivot.`)
   if (allRecipients.length > 25) tips.push(`Large audience: ${allRecipients.length} recipients. Check before sending, or use Bcc.`)
 
   /** Screenshot (Outlook: Insert > Screenshot): the person picks a screen or window; one frame goes into the text at the caret. */
@@ -1052,7 +1048,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         <span className="grow" />
         <span className="cbar-div" aria-hidden="true" />
         <button type="button" className="cbar-trash" onClick={discard} aria-label="Discard draft" title="Discard draft">
-          <Icon name="trash" size={16} tone="red" /> <span className="cbar-word">Discard</span>
+          <Icon name="trash" size={20} tone="red" /> <span className="cbar-word">Discard</span>
         </button>
       </div>
       <div className="composer-body">

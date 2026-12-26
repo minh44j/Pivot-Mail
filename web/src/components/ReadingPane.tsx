@@ -20,7 +20,7 @@ import type { Reaction } from './MailExtras'
 import type { Answer, Invite } from '../ics'
 import type { PersonInfo } from './SenderCard'
 import { platform } from '../platform'
-import { isBlockedSender, isOwnDomain, looksLikeUs, useTrust } from '../trust'
+import { isBlockedSender, looksLikeUs, useTrust } from '../trust'
 import { combo } from '../shortcuts'
 import type { ZoomEvent } from '../zoomkeys'
 import { cleanZoom, stepZoom, DEFAULT_ZOOM } from '../readerZoom'
@@ -418,11 +418,6 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   <span className="grow msg-who">
                     <span className="msg-line">
                       <strong className="sc-hover" onMouseEnter={hoverOn(m.from)} onMouseLeave={hoverOff}>{m.from.name}</strong>
-                      {m.from.email && !isOwnDomain(m.from.email) && m.folder !== 'sent' && m.folder !== 'drafts' && (
-                        <span className="tag-outside" title={`From outside Pivot: ${m.from.email}`}>
-                          Outside
-                        </span>
-                      )}
                       {m.unsubscribe && onUnsubscribe && (
                         <button type="button" className="unsub-btn" onClick={(e) => { e.stopPropagation(); onUnsubscribe(m) }}>
                           <Icon name="unsubscribe" size={13} /> Unsubscribe
