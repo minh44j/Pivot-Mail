@@ -1928,6 +1928,18 @@
     flex: 1 0 auto !important;
     min-height: 180px;
     padding: 14px 0 20px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .composer .editor [data-quote] {
+    zoom: var(--fit-quote, 1);
+  }
+  .composer .editor [data-sig] {
+    zoom: var(--fit-sig, 1);
+  }
+  /* An iPhone's keyboard has a clear strip on top (the arrows and the tick): the page behind must not show through it. */
+  :root.keyboard .composer:not(.going *) {
+    box-shadow: 0 60vh 0 0 var(--content);
   }
   /* The formatting bar sits on the keyboard. */
   :root .composer .format-bar {

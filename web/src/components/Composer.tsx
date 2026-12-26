@@ -32,6 +32,7 @@ import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
 import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { useBack } from '../phone/back'
+import { fitQuote } from '../phone/fitQuote'
 import { useWide } from '../wide'
 import { Icon } from './Icon'
 import { resizeComposer } from '../motion'
@@ -719,6 +720,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   }, [phone])
   const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'templates' | 'signature'>(null)
   useBack(phone, () => close())
+  useEffect(() => (phone && ed.current ? fitQuote(ed.current) : undefined), [phone, d.accountId, d.plainText])
   const measure = () => setRect(readerBox())
   /** Folded to its title at the foot of the window, to read other mail while writing. */
   const [small, setSmall] = useState(false)
