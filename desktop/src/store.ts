@@ -262,7 +262,7 @@ export class MailStore {
     this.tx(() => {
       this.db.prepare('DELETE FROM search_index WHERE rowid IN (SELECT rowid FROM messages WHERE account_id = ?)').run(accountId)
       this.db.prepare('DELETE FROM messages WHERE account_id = ?').run(accountId)
-      this.db.prepare('DELETE FROM meta WHERE key = ?').run(`hist:${accountId}`)
+      for (const k of ['hist', 'labels', 'front']) this.db.prepare('DELETE FROM meta WHERE key = ?').run(`${k}:${accountId}`)
     })
   }
 

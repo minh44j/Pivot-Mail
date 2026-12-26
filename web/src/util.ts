@@ -14,26 +14,34 @@ export function initials(name: string): string {
   return (first + last).toUpperCase()
 }
 
-function startOfDay(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+/** Newest first / oldest first. Every date is kept the same way (ISO, UTC), so plain text order is time order, and far quicker than localeCompare. */
+export const newestFirst = (a: { date: string }, b: { date: string }): number => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
+export const oldestFirst = (a: { date: string }, b: { date: string }): number => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
+
+/** When today, yesterday, and 6 and 13 days ago began: worked out once a day, not once a mail (a list has thousands). */
+let days = { from: 0, to: 0, starts: [0, 0, 0, 0] as [number, number, number, number] }
+export function dayStarts(now: Date): [number, number, number, number] {
+  const t = now.getTime()
+  if (t < days.from || t >= days.to) {
+    const at = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).getTime()
+    days = { from: at(0), to: at(-1), starts: [at(0), at(1), at(6), at(13)] }
+  }
+  return days.starts
 }
 
 export function groupLabel(iso: string, now: Date = new Date()): string {
-  const d = new Date(iso)
-  const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000)
-  if (diffDays <= 0) return 'Today'
-  if (diffDays === 1) return 'Yesterday'
-  if (diffDays < 7) return 'Earlier this week'
-  if (diffDays < 14) return 'Last week'
-  return 'Older'
+  const [today, yesterday, week, lastWeek] = dayStarts(now)
+  const t = Date.parse(iso)
+  return t >= today ? 'Today' : t >= yesterday ? 'Yesterday' : t >= week ? 'Earlier this week' : t >= lastWeek ? 'Last week' : 'Older'
 }
 
+const lineTime = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })
+const lineDay = new Intl.DateTimeFormat([], { weekday: 'short' })
+const lineDate = new Intl.DateTimeFormat([], { day: 'numeric', month: 'short' })
 export function formatListTime(iso: string, now: Date = new Date()): string {
-  const d = new Date(iso)
-  const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000)
-  if (diffDays <= 0) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  if (diffDays < 7) return d.toLocaleDateString([], { weekday: 'short' })
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
+  const [today, , week] = dayStarts(now)
+  const t = Date.parse(iso)
+  return Number.isNaN(t) ? '' : (t >= today ? lineTime : t >= week ? lineDay : lineDate).format(t)
 }
 
 /** On a phone the line is short: "Today 08:56 PM", "Tue 15 Dec 08:56 PM", and the year only when it is another one. */

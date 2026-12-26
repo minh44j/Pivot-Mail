@@ -2,8 +2,9 @@
  * Pivot Mail keeps its own program files (never mail, never anything from /api) so it starts fast on a slow connection and opens
  * with no connection at all (Minhaj 2026-12-03).
  *
- * - The page: the network first, always. If it has not answered in 2 s (or is down) the stored copy is used, so a deploy reaches
- *   people at once when the connection is good, and a bad connection never leaves them waiting.
+ * - The page: the network first, always. If it has not answered in a third of a second (or is down) the stored copy is used, so a
+ *   deploy reaches people at once when the connection is good, and nobody waits for a slow one (2 s until 2026-12-26). The app itself
+ *   notices a newer version and offers it (update.ts).
  * - Files under /assets/ have a hash in their name, so a stored one is the right one: they are used from the store.
  * - Never touched: anything under /api/, other websites, the sign-in helper pages (/desktop-*), this file, and any request that asks
  *   for the network on purpose (the app's own "which version is online?" check, a hard reload).
@@ -12,7 +13,7 @@
 const PAGE = 'pm-shell-v1'
 const FILES = 'pm-files-v1'
 const MAX_FILES = 90
-const WAIT_MS = 2000
+const WAIT_MS = 350
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) =>
@@ -92,7 +93,7 @@ self.addEventListener('notificationclick', (event) => {
       const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => new URL(c.url).pathname === '/')
       const c = open.find((x) => x.visibilityState === 'visible') || open[0]
       if (!c) return self.clients.openWindow(url.href)
-      c.postMessage({ pivot: 'open', open: url.searchParams.get('open') || '' })
+      c.postMessage({ pivot: 'open', open: url.searchParams.get('open') || '', thread: url.searchParams.get('t') || '' })
       return c.focus()
     })(),
   )

@@ -5316,6 +5316,9 @@ a.btn.google.real:hover {
 .skel-lines span { display: block; height: 9px; border-radius: 5px; }
 .skel-av, .skel-lines span { position: relative; overflow: hidden; background: var(--fill-2); }
 .skel-av::after, .skel-lines span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent); transform: translateX(-100%); animation: skel-sweep 1.5s ease-in-out infinite; }
+/* the page of a tapped alert, while its mail is fetched */
+.reader-opening .skel-row.open-skel { height: auto; padding: 18px 16px 6px; }
+.reader-opening .open-skel:last-child { padding-top: 22px; }
 @keyframes skel-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; } }
 @keyframes skel-sweep { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {

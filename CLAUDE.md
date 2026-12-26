@@ -31,6 +31,23 @@ Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/s
 - **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). The app on a Home Screen
   goes straight to the card; the desktop app has its own window. Pictures: `audit/tools/homeshots.cjs` makes them again from the sample mails when the look changes; never a real mail there.
 
+## Speed (Minhaj, 2026-12-26: "our app is totally slow all over … make it lightning fast", STRICT)
+
+Fast means no waiting; the movements themselves keep their soft timings. After any change to starting, syncing, the list or alerts run
+`audit/tools/speed.cjs` (limits in ms with a slow phone, 5 mailboxes, thousands of mails; plus the safety stories).
+- **Server region**: `web/vercel.json` `regions: ["bom1"]` (Mumbai), beside the database (Supabase `ap-south-1`) and the people. It ran in
+  Washington until then: every database question crossed the ocean, 1.6-2 s an answer. Never take it out.
+- **Opening** (`instant.ts`): who is signed in and their mailboxes, as the server last confirmed (`pm.me`), plus the first screenful of each
+  mailbox (`front:<id>` beside the mail) show at once; the server is asked meanwhile and still decides (signed out = sign-in page, another
+  person = everything wiped first, 14 days at most without its word). No answer (offline) = the mails stay and it asks again.
+- **A tapped alert** opens its page at once with grey shapes and fetches that one mail (`bringOne`; the alert's address carries `&t=` the
+  conversation). It never waits for a sync or looks through mailboxes.
+- Mailboxes sync, poll and open **side by side**, never one after another; one key request per mailbox (all through `gmail/client.ts`); the
+  newest 100 are shown before the rest is asked for; the top 8 mails are fetched ahead when things are quiet.
+- **Drawing**: thousands of mails are gone through at every change, so no `localeCompare` on dates (`newestFirst`), no new `Intl` / `toLocale…`
+  per row, counts in one `useMemo`, no joined-text keys. Never wrap `setMessages` in `startTransition` (it goes round without end with the
+  layout effect for scheduled mails: React error 185).
+
 ## The cursor while writing (Minhaj, 2026-12-16 and again 2026-12-24, STRICT)
 
 "Smooth flow of typing", no hard blink: `SmoothCaret.tsx` glides and fades in the mail text on the computer. It was once taken out in a speed clean-up; never again.

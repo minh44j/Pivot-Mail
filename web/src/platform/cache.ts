@@ -11,6 +11,8 @@ const DB = 'pivot-mail'
 const STORE = 'messages'
 const META = 'meta'
 const MAX_PER_ACCOUNT = 4000
+/** Small records of a mailbox kept beside its mail: where change tracking stopped, its folders, the first screenful (instant.ts) */
+const BESIDE = ['hist', 'labels', 'front']
 
 /** One connection for the whole session (it used to open a new one for every read and write). */
 let conn: Promise<IDBDatabase> | null = null
@@ -99,7 +101,7 @@ async function clearAccount(accountId: string): Promise<void> {
     const all = await load(accountId)
     const tx = db.transaction([STORE, META], 'readwrite')
     for (const m of all) tx.objectStore(STORE).delete(m.id)
-    tx.objectStore(META).delete(`hist:${accountId}`)
+    for (const k of BESIDE) tx.objectStore(META).delete(`${k}:${accountId}`)
     await done(tx)
   } catch {
     /* nothing to clear */
@@ -218,7 +220,9 @@ export const cache = {
     const d = desktopStore()
     // Also clear any browser copy left from before the desktop database existed.
     await clearAccount(accountId)
-    if (d) await soft(d.clearAccount(accountId), null, any)
+    if (!d) return
+    await soft(d.clearAccount(accountId), null, any)
+    for (const k of BESIDE) await soft(d.setMeta(`${k}:${accountId}`, ''), null, any) // an older app clears only the first
   },
   clearAll: async (): Promise<void> => {
     locked = true

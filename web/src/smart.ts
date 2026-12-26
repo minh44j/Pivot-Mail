@@ -1,4 +1,5 @@
 import type { Message } from './types'
+import { dayStarts } from './util'
 
 /**
  * Smart categories: optional one-click filters that cut across folders' content.
@@ -15,8 +16,9 @@ export interface SmartDef {
 }
 
 const sameDay = (iso: string, now: Date): boolean => {
-  const d = new Date(iso)
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+  const from = dayStarts(now)[0]
+  const t = Date.parse(iso)
+  return t >= from && t < from + 86_400_000
 }
 
 export const SMART: SmartDef[] = [

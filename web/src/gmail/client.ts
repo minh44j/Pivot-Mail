@@ -401,6 +401,9 @@ export async function getMetadataMany(accountId: string, ids: string[], now = fa
   return ids.map((id) => byId.get(id)).filter((g): g is GMessage => g !== undefined)
 }
 
+/** One message with its text, for someone who is waiting for it. */
+export const getMessageFull = (accountId: string, id: string): Promise<GMessage> => gget<GMessage>(accountId, `/messages/${encodeURIComponent(id)}`, [['format', 'full']], true)
+
 /** The whole conversation with bodies and attachment details. */
 export async function getThreadFull(accountId: string, threadId: string, now = true): Promise<GMessage[]> {
   // now = false: a mail fetched early, before anyone asked for it, waits its turn behind everything a person is waiting for.

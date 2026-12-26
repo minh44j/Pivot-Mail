@@ -37,15 +37,23 @@ export function queryFor(t: Target, windowDays: number, labels: GLabel[]): ListQ
   }
 }
 
-async function pageIds(accountId: string, query: ListQuery, cap: number, now = false): Promise<{ id: string; threadId: string }[]> {
-  const out: { id: string; threadId: string }[] = []
-  let token: string | undefined
-  do {
-    const page = await listMessageIds(accountId, { ...query, pageToken: token, max: Math.min(100, cap - out.length), now })
-    out.push(...page.ids)
-    token = page.next
-  } while (token && out.length < cap)
-  return out
+type Id = { id: string; threadId: string }
+/** The newest 100 at once, and the rest (asked for right after, in one go) when it is there: nobody waits for page five to see page one. */
+async function pageIds(accountId: string, query: ListQuery, cap: number, now = false): Promise<{ first: Id[]; all: Promise<Id[]> }> {
+  const page = await listMessageIds(accountId, { ...query, max: Math.min(100, cap), now })
+  const rest = async (): Promise<Id[]> => {
+    const out = [...page.ids]
+    let token = page.next
+    while (token && out.length < cap) {
+      const more = await listMessageIds(accountId, { ...query, pageToken: token, max: Math.min(500, cap - out.length), now })
+      out.push(...more.ids)
+      token = more.next
+    }
+    return out
+  }
+  const all = rest()
+  all.catch(() => undefined)
+  return { first: page.ids, all }
 }
 
 /**
@@ -56,7 +64,8 @@ async function pageIds(accountId: string, query: ListQuery, cap: number, now = f
 export async function syncQuery(p: {
   accountId: string
   query: ListQuery
-  known: Map<string, Message>
+  /** What this device already holds (it may still be being read: Gmail is asked meanwhile) */
+  known: Map<string, Message> | Promise<Map<string, Message>>
   labelNames: Record<string, string>
   cap?: number
   refreshNewest?: number
@@ -80,28 +89,40 @@ export async function syncQuery(p: {
   // (asked together; mail already on this computer is shown as soon as the main list answers, without waiting for the second)
   const attP = pageIds(p.accountId, { ...p.query, q: `${p.query.q ?? ''} has:attachment`.trim() }, cap, p.now)
   attP.catch(() => undefined)
-  const ids = await pageIds(p.accountId, p.query, cap, p.now)
+  const main = await pageIds(p.accountId, p.query, cap, p.now)
   if (p.isCancelled?.()) return 0
-  p.onIds?.(ids.map((x) => `${p.accountId}:${x.id}`))
-  const att = await attP
-  if (p.isCancelled?.()) return 0
-  const withAtt = new Set(att.map((x) => x.id))
+  const report = (xs: Id[]) => p.onIds?.(xs.map((x) => `${p.accountId}:${x.id}`))
+  report(main.first)
+  const known = await p.known
   const refresh = p.refreshNewest ?? 100
-  const need = ids.filter((x, i) => i < refresh || !p.known.has(`${p.accountId}:${x.id}`))
+  let done = 0
   // Headers arrive 40 at a time (two batched requests of 20): the list fills in batch by batch.
-  for (let i = 0; i < need.length; i += 40) {
-    if (p.isCancelled?.()) return i
-    const chunk = need.slice(i, i + 40)
-    const got = await getMetadataMany(p.accountId, chunk.map((x) => x.id), p.now)
-    const msgs = got.map((g) => toMessage(p.accountId, g, p.labelNames)).filter((m): m is Message => m !== null)
-    for (const m of msgs) m.hasAttachments = withAtt.has(m.id.split(':')[1] ?? '')
-    p.onBatch(msgs)
+  const bring = async (xs: Id[], from: number, withAtt: Set<string>): Promise<boolean> => {
+    const need = xs.filter((x, i) => i + from < refresh || !known.has(`${p.accountId}:${x.id}`))
+    for (let i = 0; i < need.length; i += 40) {
+      if (p.isCancelled?.()) return false
+      const got = await getMetadataMany(p.accountId, need.slice(i, i + 40).map((x) => x.id), p.now)
+      const msgs = got.map((g) => toMessage(p.accountId, g, p.labelNames)).filter((m): m is Message => m !== null)
+      for (const m of msgs) m.hasAttachments = withAtt.has(m.id.split(':')[1] ?? '')
+      p.onBatch(msgs)
+      done += msgs.length
+    }
+    return !p.isCancelled?.()
+  }
+  // The newest 100 mails with files cover every file among the newest 100 mails.
+  const att = await attP
+  if (p.isCancelled?.() || !(await bring(main.first, 0, new Set(att.first.map((x) => x.id))))) return done
+  const ids = await main.all
+  if (ids.length > main.first.length) {
+    if (p.isCancelled?.()) return done
+    report(ids)
+    if (!(await bring(ids.slice(main.first.length), main.first.length, new Set((await att.all).map((x) => x.id))))) return done
   }
 
   if (p.reconcile && ids.length < cap && !p.isCancelled?.()) {
     const live = new Set(ids.map((x) => `${p.accountId}:${x.id}`))
     const since = p.reconcile.windowDays > 0 ? Date.now() - p.reconcile.windowDays * 86_400_000 : 0
-    const stale = [...p.known.values()].filter((m) => m.accountId === p.accountId && m.folder === p.reconcile?.folder && !live.has(m.id) && Date.parse(m.date) >= since).slice(0, 60)
+    const stale = [...known.values()].filter((m) => m.accountId === p.accountId && m.folder === p.reconcile?.folder && !live.has(m.id) && Date.parse(m.date) >= since).slice(0, 60)
     const gone: string[] = []
     const fresh: Message[] = []
     let got: Awaited<ReturnType<typeof getMetadataMany>>

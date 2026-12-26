@@ -111,6 +111,8 @@ export function watchForUpdates(o: { busy: () => boolean; tell: (refresh: () => 
     lastInput = Date.now()
   }
   const onBack = () => void check()
+  // On a slow line the app starts from the copy kept on the device (sw.js): a newer version is noticed soon after, not in five minutes.
+  const soon = window.setTimeout(() => void check(true), 6000)
   const every = window.setInterval(() => void check(true), CHECK_EVERY_MS)
   const idleTick = window.setInterval(settle, 30_000)
   window.addEventListener('focus', onBack)
@@ -118,6 +120,7 @@ export function watchForUpdates(o: { busy: () => boolean; tell: (refresh: () => 
   for (const ev of ['keydown', 'pointerdown', 'wheel'] as const) window.addEventListener(ev, onInput, { passive: true, capture: true })
   return {
     stop() {
+      window.clearTimeout(soon)
       window.clearInterval(every)
       window.clearInterval(idleTick)
       window.removeEventListener('focus', onBack)

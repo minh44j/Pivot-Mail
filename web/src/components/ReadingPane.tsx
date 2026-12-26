@@ -44,6 +44,8 @@ interface Props {
   banner?: { text: string; actions: { label: string; onClick: () => void }[] }
   /** Shown instead of "Select a message to read" (for example the case page) */
   placeholder?: React.ReactNode
+  /** The mail of a tapped alert is being fetched: its page, with grey shapes for the words */
+  opening?: boolean
   /** Nothing is open: which picture and words stand in the middle (loading, an empty folder, no connection…) */
   empty?: { kind: SceneKind; note?: string; onRetry?: () => void }
   /** Junk Email: move the conversation back to the Inbox */
@@ -69,7 +71,7 @@ interface Props {
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
-export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onArchive, flagged, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, empty, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], where, phone }: Props) {
+export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onArchive, flagged, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, opening, empty, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], where, phone }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
@@ -177,6 +179,31 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   })
   const setOpen = (fn: (prev: Set<string>) => Set<string>) => setState((s) => ({ ...s, open: fn(s.open) }))
 
+  if (messages.length === 0 && opening)
+    return (
+      <section ref={paneEl} className="reader reader-opening" aria-label="Reading pane" aria-busy="true">
+        {phone && <Arc live />}
+        {phone && (
+          <header className="ph-top ph-readtop">
+            <button type="button" className="ph-ic" onClick={onBack} aria-label="Back to list">
+              <Icon name="back" size={24} />
+            </button>
+          </header>
+        )}
+        <div className="reader-body" role="status" aria-label="Opening the message">
+          <div className="open-skel skel-row" aria-hidden="true">
+            <span className="skel-lines"><span style={{ width: '78%', height: 16 }} /></span>
+          </div>
+          <div className="open-skel skel-row" aria-hidden="true">
+            <span className="skel-av" />
+            <span className="skel-lines"><span style={{ width: '46%' }} /><span style={{ width: '30%' }} /></span>
+          </div>
+          <div className="open-skel skel-row" aria-hidden="true">
+            <span className="skel-lines">{[92, 84, 96, 70, 0, 88, 94, 52].map((w, i) => <span key={i} style={{ width: `${w}%` }} />)}</span>
+          </div>
+        </div>
+      </section>
+    )
   if (messages.length === 0) {
     return (
       <section ref={paneEl} className="reader empty-reader" aria-label="Reading pane">

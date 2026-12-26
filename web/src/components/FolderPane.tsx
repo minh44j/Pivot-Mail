@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Account, FolderId, Message } from '../types'
@@ -127,12 +127,23 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
     },
   })
 
-  const unread = (accountId: string, folder: FolderId): number =>
-    folder === 'inbox' && unreadOverride && unreadOverride[accountId] !== undefined ? (unreadOverride[accountId] as number) : messages.filter((m) => m.accountId === accountId && m.folder === folder && m.unread).length
-  const allUnread = unreadOverride ? accounts.reduce((s, x) => s + (unreadOverride[x.id] ?? 0), 0) : messages.filter((m) => m.folder === 'inbox' && m.unread && accounts.some((x) => x.id === m.accountId)).length
-  const unreadLabel = (accountId: string, label: string): number =>
-    messages.filter((m) => m.accountId === accountId && m.folder === 'inbox' && m.unread && m.labels.includes(label)).length
-  const drafts = (accountId: string): number => messages.filter((m) => m.accountId === accountId && m.folder === 'drafts').length
+  // Counted in one go when the mail changes: this pane is drawn with every change of the screen, over thousands of mails.
+  const tally = useMemo(() => {
+    const n = new Map<string, number>()
+    const add = (k: string) => n.set(k, (n.get(k) ?? 0) + 1)
+    for (const m of messages) {
+      add(`${m.accountId}/${m.folder}`)
+      if (!m.unread) continue
+      add(`${m.accountId}/${m.folder}/unread`)
+      if (m.folder === 'inbox') for (const l of m.labels) add(`${m.accountId}/label/${l}`)
+    }
+    return n
+  }, [messages])
+  const holds = (accountId: string, folder: FolderId): number => tally.get(`${accountId}/${folder}`) ?? 0
+  const unread = (accountId: string, folder: FolderId): number => (folder === 'inbox' ? unreadOverride?.[accountId] : undefined) ?? tally.get(`${accountId}/${folder}/unread`) ?? 0
+  const allUnread = accounts.reduce((s, x) => s + (unreadOverride ? (unreadOverride[x.id] ?? 0) : unread(x.id, 'inbox')), 0)
+  const unreadLabel = (accountId: string, label: string): number => tally.get(`${accountId}/label/${label}`) ?? 0
+  const drafts = (accountId: string): number => holds(accountId, 'drafts')
 
   const isActive = (accountId: string, kind: 'folder' | 'label', id: string): boolean => selection.accountId === accountId && selection.kind === kind && selection.id === id
 
@@ -234,8 +245,8 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
             {/* The list stays in place and folds shut (the grid row shrinks to nothing) instead of vanishing. */}
             <div className={`fold-collapse${open ? ' open' : ''}`} aria-hidden={!open || undefined} inert={!open || undefined}>
               <ul className="folder-list">
-                {FOLDERS.filter((f) => (f.id !== 'snoozed' && f.id !== 'scheduled') || messages.some((m) => m.accountId === a.id && m.folder === f.id) || isActive(a.id, 'folder', f.id)).map((f) => {
-                  const count = f.id === 'drafts' ? drafts(a.id) : f.id === 'inbox' ? unread(a.id, 'inbox') : f.id === 'snoozed' || f.id === 'scheduled' ? messages.filter((m) => m.accountId === a.id && m.folder === f.id).length : 0
+                {FOLDERS.filter((f) => (f.id !== 'snoozed' && f.id !== 'scheduled') || holds(a.id, f.id) > 0 || isActive(a.id, 'folder', f.id)).map((f) => {
+                  const count = f.id === 'drafts' ? drafts(a.id) : f.id === 'inbox' ? unread(a.id, 'inbox') : f.id === 'snoozed' || f.id === 'scheduled' ? holds(a.id, f.id) : 0
                   const on = isActive(a.id, 'folder', f.id)
                   return (
                     <li key={f.id}>

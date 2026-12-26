@@ -38,9 +38,11 @@ export async function fetchAuthConfig(): Promise<AuthConfig | null> {
   return r && r.status === 200 ? r.data : null
 }
 
-export async function fetchSession(): Promise<AuthUser | null> {
+/** undefined: the server did not answer (offline, busy), so nothing is known; null: it says nobody is signed in. */
+export async function fetchSession(): Promise<AuthUser | null | undefined> {
   const r = await getJson<{ user: AuthUser | null }>('/api/auth/session')
-  return r && r.status === 200 ? r.data.user : null
+  if (!r || r.status >= 500) return undefined
+  return r.status === 200 ? r.data.user : null
 }
 
 /** Saves the person's own job title. Returns the saved text, or null when it could not be saved. */
@@ -172,22 +174,6 @@ export async function fetchGmailAccess(accountId: string): Promise<GmailAccess |
   if (!r) return { error: 'unavailable' }
   if (r.status === 200 && r.data.accessToken) return { accessToken: r.data.accessToken, expiresAt: r.data.expiresAt }
   return { error: r.data.error ?? 'unavailable' }
-}
-
-export interface GmailProfile {
-  messagesTotal: number
-  threadsTotal: number
-}
-
-export async function fetchGmailProfile(accessToken: string): Promise<GmailProfile | null> {
-  try {
-    const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', { headers: { authorization: `Bearer ${accessToken}` } })
-    if (!res.ok) return null
-    const d = (await res.json()) as GmailProfile
-    return typeof d.messagesTotal === 'number' ? d : null
-  } catch {
-    return null
-  }
 }
 
 export const CONNECT_ERRORS: Record<string, string> = {

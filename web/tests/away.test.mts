@@ -280,7 +280,7 @@ mail('n3', 'Me <ann@pivotscl.com>', 'mine', ['SENT', 'INBOX', 'UNREAD'])
 // Both mailboxes are the same pretend Gmail, so Ann hears of it from each; Bob only has the shared one.
 await run()
 ok('sender, subject and first line; read and own mail left out', a.got.length === 2 && b.got.length === 1 && b.got[0]!.title === 'Haddad, Sara' && b.got[0]!.body === "مرحبا Jeddah\nPlease find & read 'this'", b.got)
-ok('a tap opens that mail', b.got[0]!.url === `/?open=${SHARED}:n1`)
+ok('a tap opens that mail, with its conversation named', b.got[0]!.url === `/?open=${SHARED}:n1&t=${g.mails.get('n1')!.threadId}`, b.got[0]!.url)
 await run()
 ok('one mail, one alert', b.got.length === 1)
 await call(ANN, { do: 'alerts-on', sub: a, muted: [SHARED] })
@@ -288,7 +288,7 @@ a.got = []
 b.got = []
 mail('n4', 'New <new@x.example>', 'Four')
 await Promise.all([run(), run()])
-ok('a muted mailbox is quiet; two timers, one alert', a.got.length === 1 && a.got[0]!.url === `/?open=${ACC}:n4` && b.got.length === 1, [a.got, b.got])
+ok('a muted mailbox is quiet; two timers, one alert', a.got.length === 1 && a.got[0]!.url.startsWith(`/?open=${ACC}:n4&t=`) && b.got.length === 1, [a.got, b.got])
 await call(ANN, { do: 'alerts-on', sub: a, muted: [SHARED], skip: [skipHash('spam@bad.example'), skipHash('bad2.example'), `${ACC}/tx`] })
 a.got = []
 mail('n5', 'spam@bad.example', 'a')

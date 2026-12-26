@@ -280,6 +280,6 @@ export function alertsFor(box: Pick<Box, 'id' | 'email'>, mails: Meta[], s: Pick
     title: who(m),
     body: [subjectOf(m), gist(m.snippet ?? '', subjectOf(m))].filter(Boolean).join('\n'),
     tag: `mail-${m.id}`,
-    url: `/?open=${box.id}:${m.id}`,
+    url: `/?open=${box.id}:${m.id}&t=${m.threadId}`,
   }))
 }

@@ -1,4 +1,5 @@
 /* oxlint-disable react/preserve-manual-memoization -- the React Compiler is not part of this build; the rule only notes that it would skip this large component */
+import type { GMessage } from './gmail/mime'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
 import type { OsSignaturePerson } from './auth'
 import type { CSSProperties } from 'react'
@@ -10,7 +11,7 @@ import { StatusBanner, StatusScreen } from './components/StatusBanner'
 import type { Problem } from './problems'
 import { BrandLogo } from './components/BrandLogo'
 import { desktop } from './desktop'
-import { CONNECT_ERRORS, connectPending, connectSettled, disconnectAccount, fetchAccounts, fetchOsSignatures, fetchAuthConfig, fetchGmailAccess, fetchGmailProfile, fetchSession, saveTitle, signOut } from './auth'
+import { CONNECT_ERRORS, connectPending, connectSettled, disconnectAccount, fetchAccounts, fetchOsSignatures, fetchAuthConfig, fetchSession, saveTitle, signOut } from './auth'
 import type { AuthAccount, AuthConfig, AuthUser } from './auth'
 import { ConnectDialog } from './components/ConnectDialog'
 import { CasePanel } from './components/CasePanel'
@@ -19,7 +20,7 @@ import type { DayStat, StaffMember } from './data/performance'
 import { CASE_ERRORS, fetchCasesInfo, fetchOsFacts, fetchPicks, openCase, updateCase } from './cases'
 import type { OsFacts } from './cases'
 import type { CaseRecord, NewCase } from './cases'
-import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findDraftByMessageId, findSentByMessageId, getAttachmentBytes, getLabel, listMessageIds, getMetadataMany, getProfile, getThreadFull, listLabels } from './gmail/client'
+import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findDraftByMessageId, findSentByMessageId, getAttachmentBytes, getLabel, listMessageIds, getMetadataMany, getProfile, getMessageFull, getThreadFull, listLabels } from './gmail/client'
 import type { GLabel } from './gmail/client'
 import { toMessage } from './gmail/map'
 import { mergeMessages, queryFor, syncQuery } from './gmail/sync'
@@ -49,7 +50,7 @@ import { COMPANIES } from './data/companies'
 import { FolderDialog } from './components/FolderDialog'
 import type { FolderDialogState } from './components/FolderDialog'
 import { platform } from './platform'
-import { midsOfRows, matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSearchText } from './util'
+import { newestFirst, oldestFirst, midsOfRows, matchesMemo, newSearchMemo, parseQuery, prepareMemo, warmSearchText } from './util'
 import { Welcome } from './components/Welcome'
 import { fetchWeather } from './weather'
 import type { Weather } from './weather'
@@ -64,6 +65,7 @@ import { ImmersiveReader, ReadAloudBar, canSpeak, googleTranslateUrl, langName, 
 import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from './richtext'
 import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import { isWhole, usableFile } from './whole'
+import { firstLines, forgetHere, keepFirstLines, keepHere, keptHere } from './instant'
 import { DEFAULT_FONT, DEFAULT_SIZE, isFont, isSize, withFont } from './composeFont'
 import { setOwnDomains } from './logo'
 import type { Contact } from './data/contacts'
@@ -151,6 +153,11 @@ function describeError(e: unknown): string {
 }
 
 const stamp = (): number => Date.now()
+/** After what was just asked for is on the screen (at once in a hidden tab, which draws nothing). */
+const afterPaint = (f: () => void): void => {
+  if (document.visibilityState === 'hidden') return f()
+  requestAnimationFrame(() => window.setTimeout(f, 0))
+}
 
 /**
  * After sign-out the page starts again from nothing: every background check, timer and Gmail key of the person who left is gone at
@@ -164,7 +171,7 @@ function restartClean(): void {
 async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
-  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away']) platform.storage.remove(k)
+  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me']) platform.storage.remove(k)
 }
 
 const bareId = (s: string): string => s.replace(/[<>\s]/g, '')
@@ -244,8 +251,10 @@ const Home = lazy(() => import('./home/Home'))
 const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', junk: 'Junk Email', scheduled: 'Scheduled', snoozed: 'Snoozed' }
 
 export default function App() {
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
-  const [sel, setSel] = useState<FolderSel>({ accountId: 'me', kind: 'all', id: 'inbox' })
+  /** Who was signed in here and their mailboxes, as the server last confirmed: the app opens with it (instant.ts) */
+  const [kept] = useState(keptHere)
+  const [messages, setMessages] = useState<Message[]>(kept ? [] : INITIAL_MESSAGES)
+  const [sel, setSel] = useState<FolderSel>({ accountId: kept?.accounts[0]?.id ?? 'me', kind: 'all', id: 'inbox' })
   const accountId = sel.accountId
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** A single mail opened from under its conversation row (the reading pane then shows only it) */
@@ -322,7 +331,7 @@ export default function App() {
     setFoldersOpen(!foldersOpen)
   }
   const wide = useWide()
-  const [notif, setNotif] = useState(platform.notificationState())
+  const [notif, setNotif] = useState(platform.notificationState)
   const noticeSeq = useRef(0)
   // Nobody is offered a preview any more: the sign-in screen has no such door, and a "stay in the preview" choice remembered by an older
   // version is forgotten. The sample-data version can only be opened with #demo in the address (used by the automated tests).
@@ -342,7 +351,7 @@ export default function App() {
   const setSearchEl = useCallback((el: HTMLInputElement | null) => {
     searchEl.current = el
   }, [])
-  const messagesRef = useRef<Message[]>(INITIAL_MESSAGES)
+  const messagesRef = useRef<Message[]>(messages)
   const undoStack = useRef<Message[][]>([])
   const [screen, setScreen] = useState<'mail' | 'performance' | 'settings'>('mail')
   const [panes, setPanes] = useStored<PaneSizes>('pm.panes', {}, isPanes)
@@ -357,9 +366,9 @@ export default function App() {
   const [customTemplates, setCustomTemplates] = useStored<Template[]>('pm.templates', [], isTemplates)
   const [colourNames, setColourNames] = useStored<Record<string, string>>('pm.colours', {}, isRecord)
   const [roleState, setRole] = usePersisted<'admin' | 'staff'>('pm.role', 'admin', (v) => v === 'admin' || v === 'staff')
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null)
+  const [authUser, setAuthUser] = useState<AuthUser | null>(kept?.user ?? null)
   /** False until the server has said whether someone is signed in, so the sign-in page does not flash first. */
-  const [sessionChecked, setSessionChecked] = useState(false)
+  const [sessionChecked, setSessionChecked] = useState(kept !== null)
   // Windows app: nobody signed in (after sign-out, or a session that ended) means the app's small sign-in window, like Outlook's,
   // instead of this page's large sign-in screen.
   const desktopSignedOut = sessionChecked && !authUser && !entered && typeof desktop()?.signedOut === 'function'
@@ -367,7 +376,7 @@ export default function App() {
     if (desktopSignedOut) desktop()?.signedOut?.()
   }, [desktopSignedOut])
   /** False until the first list of mailboxes has arrived (or failed), so the app opens ready instead of empty. */
-  const [accountsTried, setAccountsTried] = useState(false)
+  const [accountsTried, setAccountsTried] = useState(kept !== null)
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null)
   const [authError, setAuthError] = useState<string | null>(() => new URLSearchParams(window.location.search).get('auth_error'))
   // A signed-in person's role comes from the server. Only administrators may preview the staff view.
@@ -546,6 +555,7 @@ export default function App() {
   useLayoutEffect(() => {
     if (!realMode) return
     const by = new Map(away.filter((x) => x.status === 'waiting' || x.status === 'sending').map((x) => [`${x.accountId}:${x.gmailId}`, x]))
+    if (by.size === 0 && !messages.some((m) => m.folder === 'scheduled')) return // nearly always: nothing to do, and no second drawing
     setMessages((prev) => {
       let changed = false
       const out = prev.map((m): Message => {
@@ -563,7 +573,7 @@ export default function App() {
     })
   }, [messages, away, realMode])
 
-  const [realAccounts, setRealAccounts] = useState<AuthAccount[] | null>(null)
+  const [realAccounts, setRealAccounts] = useState<AuthAccount[] | null>(kept?.accounts ?? null)
   /** Opening the app: between the mailboxes being known and the first look at them there is a moment that is neither loading nor empty. */
   const [looked, setLooked] = useState(false)
   const boxesKnown = Boolean(realAccounts?.length)
@@ -640,10 +650,39 @@ export default function App() {
   }, [])
   const [labelsByAccount, setLabelsByAccount] = useState<Record<string, GLabel[]>>({})
   const labelsRef = useRef<Record<string, GLabel[]>>({})
-  const realAccountsRef = useRef<AuthAccount[]>([])
+  const labelsAsked = useRef<Record<string, Promise<GLabel[]>>>({})
+  const realAccountsRef = useRef<AuthAccount[]>(kept?.accounts ?? [])
   const lastSynced = useRef(new Map<string, number>())
   /** Folders whose newest mail was fully re-read this session (see syncTarget). */
   const freshened = useRef(new Set<string>())
+  /** Reading each mailbox's copy from this device, and where its change tracking continues: started once per mailbox (openBox) */
+  const stored = useRef(new Map<string, Promise<unknown>>())
+  const tracked = useRef(new Map<string, Promise<unknown>>())
+  /** That promise is kept once the copy is on screen (a background update may take a moment on a phone), not when it has been read. */
+  const storedN = useRef(0)
+  const [storedTick, setStoredTick] = useState(0)
+  const storedWait = useRef<{ n: number; id: string; done: () => void }[]>([])
+  const storedHere = useRef(new Set<string>())
+  useEffect(() => {
+    storedWait.current = storedWait.current.filter((w) => {
+      if (w.n > storedTick) return true
+      storedHere.current.add(w.id)
+      w.done()
+      return false
+    })
+  }, [storedTick])
+  // The first screenful is written down for the next start: a little after things change, and when the app goes to the background.
+  useEffect(() => {
+    if (!realAccounts) return
+    const keep = () => keepFirstLines(realAccounts.filter((a) => storedHere.current.has(a.id)), messagesRef.current)
+    const t = window.setTimeout(keep, 2500)
+    const hide = () => document.visibilityState === 'hidden' && keep()
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [messages, realAccounts, storedTick])
   const runId = useRef(0)
   /** Search results for one search (key: the words + where it searches). Local hits (desktop app) and Gmail's hits add up. */
   const [liveSearch, setLiveSearch] = useState<{ key: string; ids: Set<string> } | null>(null)
@@ -653,11 +692,13 @@ export default function App() {
   /** Everything fetched from Gmail goes through here: into the list and into this device's local copy. */
   /** Drafts of messages that are being sent: not shown any more, also when a sync that began earlier still lists them. */
   const sentDrafts = useRef(new Map<string, string>())
+  /** Still one of this person's mailboxes: an answer or a stored copy that comes in after one was taken away (or after signing out) is dropped. */
+  const mineNow = useCallback((m: Message) => realAccountsRef.current.some((a) => a.id === m.accountId), [])
   const mergeIn = useCallback((all: Message[]) => {
     // A sync can meet the copy made for our server before Gmail has told us its id: it is known by its Message-ID.
     const copies = new Set(outboxRef.current.filter((j) => j.scheduledFor && j.messageId && !awayRef.current.some((x) => x.messageId === j.messageId)).map((j) => bareId(j.messageId)))
     if (copies.size > 0) for (const m of all) if (m.folder === 'drafts' && m.rfcId && copies.has(bareId(m.rfcId))) sentDrafts.current.set(m.id, '')
-    const msgs = sentDrafts.current.size > 0 ? all.filter((m) => !sentDrafts.current.has(m.id)) : all
+    const msgs = all.filter((m) => mineNow(m) && !sentDrafts.current.has(m.id))
     setMessages((prev) => {
       // What Gmail sends back a moment after a change made here may still be the old picture: keep what the person just did.
       const now = stamp()
@@ -669,7 +710,27 @@ export default function App() {
       return mergeMessages(prev, guarded)
     })
     void platform.cache.save(msgs)
-  }, [])
+  }, [mineNow])
+
+  /** Mail arriving in the background (five mailboxes at once): put in together a few times a second, not batch by batch. (Never as
+   *  a React transition: the layout effect that sets "scheduled" mails then goes round without end.) */
+  const arriving = useRef<{ msgs: Message[]; timer: number }>({ msgs: [], timer: 0 })
+  const settleIn = useCallback(() => {
+    const a = arriving.current
+    window.clearTimeout(a.timer)
+    a.timer = 0
+    const msgs = a.msgs.filter((m) => !goneIds.current.has(m.id))
+    a.msgs = []
+    if (msgs.length > 0) mergeIn(msgs)
+  }, [mergeIn])
+  const mergeSoon = useCallback(
+    (msgs: Message[]) => {
+      const a = arriving.current
+      a.msgs.push(...msgs)
+      if (!a.timer) a.timer = window.setTimeout(settleIn, messagesRef.current.length === 0 ? 0 : 180)
+    },
+    [settleIn],
+  )
 
   /** Messages that are gone for good: out of the list and out of this device's copy. */
   const dropGone = useCallback((ids: string[]) => {
@@ -683,14 +744,16 @@ export default function App() {
   const goneIds = useRef(new Set<string>())
   /** Copies read from this device's store: already saved there, so they are not saved again. */
   const fromStore = useRef(new WeakSet<Message>())
+  /** List lines of the first screenful (instant.ts), shown until the mailbox's own copy has been read */
+  const firstOnes = useRef(new WeakSet<Message>())
   /**
    * Adds copies from this device's store to what is on screen. What is on screen is never older than the store: a stored copy only
    * fills in what is missing (a message not on screen, or the full text of one on screen as a list line), and read, flag and folder
    * always stay as they are on screen (a change made a second ago may not be stored yet).
    */
-  const addStored = useCallback((stored: Message[]) => {
+  const addStored = useCallback((stored: Message[], lines = false) => {
     const usable = stored
-      .filter((m) => !goneIds.current.has(m.id) && !sentDrafts.current.has(m.id))
+      .filter((m) => mineNow(m) && !goneIds.current.has(m.id) && !sentDrafts.current.has(m.id))
       // Copies made before the Arabic fix: the garbled letters are put right at once (and the mail is read again from Gmail when opened).
       .map((m) => (looksArabicGarbled(m.body) ? { ...m, body: fixArabicGarbled(m.body).text, html: m.html ? fixArabicGarbledHtml(m.html).html : m.html } : m))
     if (usable.length === 0) return
@@ -700,25 +763,43 @@ export default function App() {
       for (const m of usable) {
         const cur = byId.get(m.id)
         let next: Message | null = null
-        if (!cur) next = m
+        if (!cur || (firstOnes.current.has(cur) && !lines)) next = m // (a first line gives way to the real copy)
         else if (!cur.loaded && m.loaded) next = { ...m, folder: cur.folder, labels: cur.labels, unread: cur.unread, flagged: cur.flagged, senderHigh: cur.senderHigh }
         if (next) {
           fromStore.current.add(next)
+          if (lines) firstOnes.current.add(next)
           byId.set(m.id, next)
           changed = true
         }
       }
       return changed ? [...byId.values()] : prev
     })
-  }, [])
+  }, [mineNow])
 
   const ensureLabels = useCallback(async (accountId: string): Promise<GLabel[]> => {
     const have = labelsRef.current[accountId]
     if (have) return have
-    const list = await listLabels(accountId)
-    labelsRef.current = { ...labelsRef.current, [accountId]: list }
-    setLabelsByAccount(labelsRef.current)
-    return list
+    const put = (list: GLabel[]) => {
+      if (JSON.stringify(labelsRef.current[accountId]) === JSON.stringify(list)) return list
+      labelsRef.current = { ...labelsRef.current, [accountId]: list }
+      setLabelsByAccount(labelsRef.current)
+      return list
+    }
+    const ask = (labelsAsked.current[accountId] ??= listLabels(accountId)
+      .then((list) => {
+        void platform.cache.setMeta(`labels:${accountId}`, JSON.stringify(list))
+        return put(list)
+      })
+      .finally(() => delete labelsAsked.current[accountId]))
+    // The folders of the last visit are used at once; Gmail's list takes their place a moment later.
+    ask.catch(() => undefined)
+    try {
+      const v: unknown = JSON.parse((await platform.cache.getMeta(`labels:${accountId}`)) || 'null')
+      if (Array.isArray(v) && v.length > 0) return labelsRef.current[accountId] ?? put(v as GLabel[])
+    } catch {
+      /* nothing kept */
+    }
+    return ask
   }, [])
 
   const markReconnect = useCallback((accountId: string) => {
@@ -727,14 +808,13 @@ export default function App() {
 
   /** Proves the saved permission still works and reads the mailbox size straight from Gmail (the browser talks to Gmail directly). */
   const checkMailbox = useCallback(async (a: AuthAccount) => {
-    const access = await fetchGmailAccess(a.id)
-    if ('error' in access) {
+    try {
+      const p = await getProfile(a.id)
+      setGmailInfo((i) => ({ ...i, [a.id]: { total: p.messagesTotal } }))
+    } catch (e) {
       setGmailInfo((i) => ({ ...i, [a.id]: 'error' }))
-      if (access.error === 'reconnect') markReconnect(a.id)
-      return
+      if (e instanceof GmailError && e.status === 401) markReconnect(a.id)
     }
-    const p = await fetchGmailProfile(access.accessToken)
-    setGmailInfo((i) => ({ ...i, [a.id]: p ? { total: p.messagesTotal } : 'error' }))
   }, [markReconnect])
 
   /** Bring a folder (or the inboxes of all mailboxes, or a case) up to date. A newer choice cancels an older one still running. */
@@ -746,58 +826,58 @@ export default function App() {
         s.kind === 'all' ? accounts.map((x) => ({ accountId: x.id, t: { kind: 'folder', id: s.id } })) : [{ accountId: s.accountId, t: { kind: s.kind, id: s.id } }]
       const my = ++runId.current
       setSyncing(true)
-      let current = ''
-      try {
-        for (const { accountId, t } of jobs) {
-          const acc = accounts.find((x) => x.id === accountId)
-          if (!acc || acc.status === 'needs_reconnect') continue
-          current = accountId
-          const key = `${accountId}/${t.kind}/${t.id}`
-          if (!force && stamp() - (lastSynced.current.get(key) ?? 0) < 60_000) continue
-          const labels = await ensureLabels(accountId)
-          const query = queryFor(t, acc.syncWindowDays, labels)
-          if (!query) continue
-          const known = new Map(messagesRef.current.filter((m) => m.accountId === accountId).map((m) => [m.id, m]))
-          await syncQuery({
-            accountId,
-            query,
-            known,
-            labelNames: Object.fromEntries(labels.map((l) => [l.id, l.name])),
-            isCancelled: () => runId.current !== my,
-            // The newest 100 are re-read the first time a folder is synced in this session (catches anything changed while the
-            // app was closed; batched, a few requests). After that Gmail's change log, followed every few seconds, brings
-            // read/flag/move changes, so re-reading them on every visit would only repeat that work.
-            refreshNewest: historyIds.current.has(accountId) && freshened.current.has(key) ? 0 : 100,
-            onBatch: mergeIn,
-            // A folder view also checks that nothing is listed here which Gmail has moved or deleted.
-            reconcile: t.kind === 'folder' && ['inbox', 'sent', 'drafts', 'deleted', 'archive'].includes(t.id) ? { folder: t.id as Message['folder'], windowDays: t.id === 'drafts' ? 0 : acc.syncWindowDays } : undefined,
-            onGone: dropGone,
-          })
-          if (runId.current === my) {
-            lastSynced.current.set(key, stamp())
-            freshened.current.add(key)
-          }
-        }
+      /** One mailbox. Its folder on screen comes up to date whatever happens in the others. */
+      const one = async ({ accountId, t }: { accountId: string; t: Target }): Promise<void> => {
+        const acc = accounts.find((x) => x.id === accountId)
+        if (!acc || acc.status === 'needs_reconnect') return
+        const key = `${accountId}/${t.kind}/${t.id}`
+        if (!force && stamp() - (lastSynced.current.get(key) ?? 0) < 60_000) return
+        const labels = await ensureLabels(accountId)
+        const query = queryFor(t, acc.syncWindowDays, labels)
+        if (!query) return
+        // What this device holds is being read meanwhile, so only what it lacks is asked for.
+        const known = Promise.resolve(stored.current.get(accountId)).then(() => new Map(messagesRef.current.filter((m) => m.accountId === accountId).map((m) => [m.id, m])))
+        await syncQuery({
+          accountId,
+          query,
+          known,
+          labelNames: Object.fromEntries(labels.map((l) => [l.id, l.name])),
+          isCancelled: () => runId.current !== my,
+          // The newest 100 are re-read the first time a folder is synced in this session (catches anything changed while the
+          // app was closed; batched, a few requests). After that Gmail's change log, followed every few seconds, brings
+          // read/flag/move changes, so re-reading them on every visit would only repeat that work.
+          refreshNewest: historyIds.current.has(accountId) && freshened.current.has(key) ? 0 : 100,
+          onBatch: mergeSoon,
+          // A folder view also checks that nothing is listed here which Gmail has moved or deleted.
+          reconcile: t.kind === 'folder' && ['inbox', 'sent', 'drafts', 'deleted', 'archive'].includes(t.id) ? { folder: t.id as Message['folder'], windowDays: t.id === 'drafts' ? 0 : acc.syncWindowDays } : undefined,
+          onGone: dropGone,
+        })
         if (runId.current === my) {
-          setLastSync(new Date())
-          setSim((v) => (v === 'syncfail' ? null : v))
+          lastSynced.current.set(key, stamp())
+          freshened.current.add(key)
         }
-      } catch (e) {
-        if (runId.current === my) {
-          if (e instanceof GmailError && e.status === SESSION_ENDED) setSim('expired')
-          else if (e instanceof GmailError && e.status === 401 && current) markReconnect(current)
-          else {
-            setSyncDetail(describeError(e))
-            setSim('syncfail')
-          }
-        }
-        return false
-      } finally {
-        if (runId.current === my) setSyncing(false)
       }
-      return true
+      // All mailboxes at the same time (each has its own allowance at Gmail): five of them used to wait for one another.
+      const failed: { accountId: string; e: unknown }[] = []
+      await Promise.all(jobs.map((j) => one(j).catch((e: unknown) => failed.push({ accountId: j.accountId, e }))))
+      settleIn()
+      if (runId.current !== my) return failed.length === 0
+      setSyncing(false)
+      for (const { accountId, e } of failed) if (e instanceof GmailError && e.status === 401) markReconnect(accountId)
+      if (failed.length === 0) {
+        setLastSync(new Date())
+        setSim((v) => (v === 'syncfail' ? null : v))
+        return true
+      }
+      const bad = failed.find(({ e }) => e instanceof GmailError && e.status === SESSION_ENDED) ?? failed.find(({ e }) => !(e instanceof GmailError && e.status === 401))
+      if (bad?.e instanceof GmailError && bad.e.status === SESSION_ENDED) setSim('expired')
+      else if (bad) {
+        setSyncDetail(describeError(bad.e))
+        setSim('syncfail')
+      }
+      return false
     },
-    [ensureLabels, mergeIn, markReconnect, dropGone],
+    [ensureLabels, mergeSoon, settleIn, markReconnect, dropGone],
   )
 
   /** Fetch the whole conversation (bodies, attachments) when it is opened. */
@@ -848,7 +928,7 @@ export default function App() {
   const prefetched = useRef(new Map<string, number>())
   const prefetching = useRef(0)
   const prefetch = useCallback(
-    (m: Message) => {
+    (m: Message): Promise<void> | undefined => {
       if (!realMode || !online || m.folder === 'drafts') return
       const key = `${m.accountId}/${m.threadId}`
       const have = messagesRef.current.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId)
@@ -858,7 +938,7 @@ export default function App() {
       if (prefetching.current >= 2) return
       prefetched.current.set(key, Date.now())
       prefetching.current += 1
-      void loadThread(m, false, true)
+      return loadThread(m, false, true)
         .then((got) => {
           const last = got[got.length - 1]
           if (last?.html && last.loaded) warmMailView(last) // cleaned in idle time, so opening it later costs nothing
@@ -868,6 +948,37 @@ export default function App() {
         })
     },
     [realMode, online, loadThread],
+  )
+
+  /** A mailbox opens: its first screenful, then its whole copy from this device, and its key from our server, all at the same time. */
+  const openBox = useCallback(
+    (id: string) => {
+      if (stored.current.has(id)) return
+      // The first screenfuls of all mailboxes are asked for before any whole copy, which keeps the store busy for a while.
+      const first = firstLines(id).then((l) => addStored(l, true))
+      stored.current.set(
+        id,
+        first.then(() => new Promise((r) => window.setTimeout(r, 30))).then(() => platform.cache.load(id)).then((all) => {
+          const have = new Set(all.map((m) => m.id))
+          const n = ++storedN.current
+          setStoredTick(n)
+          addStored(all)
+          // A first line whose mail is no longer in the copy: it was deleted or moved since.
+          if (all.length > 0) setMessages((prev) => (prev.some((m) => m.accountId === id && firstOnes.current.has(m) && !have.has(m.id)) ? prev.filter((m) => m.accountId !== id || !firstOnes.current.has(m) || have.has(m.id)) : prev))
+          return new Promise<void>((done) => storedWait.current.push({ n, id, done }))
+        }),
+      )
+      // Where change tracking continues: the saved point, or "now" for a mailbox seen for the first time.
+      tracked.current.set(
+        id,
+        platform.cache.getMeta(`hist:${id}`).then((v) => {
+          if (v) historyIds.current.set(id, v)
+          else return getProfile(id).then((p) => setHistory(id, p.historyId))
+        }).catch(() => undefined),
+      )
+      void ensureLabels(id).catch(() => undefined)
+    },
+    [addStored, ensureLabels, setHistory],
   )
 
   const loadAccounts = useCallback(async (early?: Promise<AuthAccount[] | null>) => {
@@ -881,23 +992,25 @@ export default function App() {
       list = await fetchAccounts()
     }
     if (list === null) {
-      showToast('Mailboxes did not load. Refresh to try again.')
+      if (realAccountsRef.current.length === 0) showToast('Mailboxes did not load. Refresh to try again.')
       return
     }
+    const was = realAccountsRef.current
     realAccountsRef.current = list
-    setRealAccounts(list)
+    setRealAccounts((cur) => (JSON.stringify(cur) === JSON.stringify(list) ? cur : list))
     setSel((s) => reconcileSel(s, list))
-    for (const a of list) {
-      void checkMailbox(a)
-      void ensureLabels(a.id).catch(() => undefined)
-      void platform.cache.load(a.id).then(addStored)
-      // Where change tracking continues: the saved point, or "now" for a mailbox seen for the first time.
-      void platform.cache.getMeta(`hist:${a.id}`).then((v) => {
-        if (v) historyIds.current.set(a.id, v)
-        else void getProfile(a.id).then((p) => setHistory(a.id, p.historyId)).catch(() => undefined)
-      })
+    // A mailbox this person may no longer open: its mail leaves the screen and this device.
+    const lost = was.filter((x) => !list.some((y) => y.id === x.id)).map((x) => x.id)
+    if (lost.length > 0) {
+      setMessages((prev) => prev.filter((m) => !lost.includes(m.accountId)))
+      for (const id of lost) void platform.cache.clearAccount(id)
     }
-  }, [checkMailbox, ensureLabels, setHistory, addStored, showToast])
+    for (const a of list) {
+      openBox(a.id)
+      void checkMailbox(a)
+    }
+    return list
+  }, [checkMailbox, openBox, showToast])
   useEffect(() => {
     if (!desktop() || !authUser) return
     let last = 0
@@ -925,14 +1038,24 @@ export default function App() {
     const connectError = q.get('connect_error')
     if (q.has('auth_error') || connected || connectError) window.history.replaceState(null, '', window.location.pathname)
     void fetchAuthConfig().then(setAuthConfig)
+    for (const a of kept?.accounts ?? []) openBox(a.id)
     // Someone signed in here before: ask for the mailbox list at the same time as the sign-in check (the answer belongs to
     // whoever the session cookie is, so it is only used once that session is confirmed). Saves one round trip at every start.
     const early = platform.storage.get('pm.lastuser') ? fetchAccounts().catch(() => null) : undefined
-    void fetchSession().then(async (u) => {
+    const settle = async (u: AuthUser | null | undefined, tries = 0) => {
+      // No answer (offline, a busy moment): what this device holds stays on screen, and the server is asked again.
+      if (u === undefined && kept) {
+        await new Promise((r) => {
+          const t = window.setTimeout(r, Math.min(60_000, 3000 * 2 ** tries))
+          window.addEventListener('online', () => (window.clearTimeout(t), r(null)), { once: true })
+        })
+        return settle(await fetchSession(), tries + 1)
+      }
       if (u) {
         // Someone else on this device? Their mail copy and unsent draft must not stay behind.
         const last = platform.storage.get('pm.lastuser')
         if (last && last !== u.email.toLowerCase()) {
+          setMessages([])
           await Promise.race([turnAlertsOff(), new Promise((r) => window.setTimeout(r, 4000))])
           await forgetPersonalData()
           platform.storage.set('pm.lastuser', u.email.toLowerCase())
@@ -941,18 +1064,30 @@ export default function App() {
         }
         platform.storage.set('pm.lastuser', u.email.toLowerCase())
       }
-      setAuthUser(u)
+      setAuthUser((cur) => (u && JSON.stringify(cur) === JSON.stringify(u) ? cur : (u ?? null)))
       setSessionChecked(true)
-      if (!u) return rememberHome(null)
-      setMessages([]) // a real person never sees the sample mail
+      if (!u) {
+        // Nobody is signed in (any more): the sign-in page, and the next start waits for the server's word.
+        forgetHere()
+        if (kept) {
+          realAccountsRef.current = []
+          setRealAccounts(null)
+          setMessages([])
+          setSim(null)
+        }
+        return rememberHome(null)
+      }
+      if (!kept) setMessages([]) // a real person never sees the sample mail
       void loadCases()
       // After connecting a mailbox the list has just changed: ask again rather than use the early answer.
-      void loadAccounts(connected || connectError ? undefined : early).then(() => {
+      void loadAccounts(connected || connectError ? undefined : early).then((list) => {
+        if (list) keepHere(u, list)
         if (connected) showToast(`${connected} connected`)
         else if (connectError) showToast(CONNECT_ERRORS[connectError] ?? 'The mailbox could not be connected.')
       })
-    })
-  }, [loadAccounts, loadCases, showToast])
+    }
+    void fetchSession().then(settle)
+  }, [loadAccounts, loadCases, showToast, kept, openBox])
 
 
   /** A newer Pivot Mail on the website: reload quietly when nobody is using it, else offer Refresh (see update.ts). */
@@ -982,34 +1117,78 @@ export default function App() {
   /** Clicking a new-mail alert: that mailbox's Inbox opens, with the message open (several messages: just the Inbox). */
   const openFromAlert = useRef<string | null>(null)
   const [alertTick, setAlertTick] = useState(0)
-  const alertOpen = useRef<(m: Message) => void>(() => {})
+  const alertOpen = useRef<(m: { accountId: string; id: string; folder?: Message['folder'] }) => void>(() => {})
+  /** The mail of a tapped alert is on its way: its page is shown already, with grey shapes for the words */
+  const [opening, setOpening] = useState<string | null>(null)
   useEffect(() => {
     alertOpen.current = (m) => {
       setQuery('')
       setSmart([])
-      setSel({ accountId: m.accountId, kind: 'folder', id: 'inbox' })
+      setSel({ accountId: m.accountId, kind: 'folder', id: m.folder && m.folder !== 'scheduled' ? m.folder : 'inbox' })
       openFromAlert.current = m.id || null
       setAlertTick((t) => t + 1)
+      if (!m.id) return
+      setOpening(m.id)
+      setSelectedId(null)
+      setView('read')
+    }
+  })
+  // Back pressed before it was there, or nothing came of it: the page is not kept waiting, and the mail does not jump up later.
+  useEffect(() => {
+    if (!opening) return
+    const stop = () => {
+      if (openFromAlert.current === opening) openFromAlert.current = null
+      setOpening(null)
+    }
+    if (view !== 'read') return stop()
+    const t = window.setTimeout(() => (stop(), setView('list')), 20_000)
+    return () => window.clearTimeout(t)
+  }, [opening, view])
+  /** One mail (with its conversation) straight from Gmail, ahead of everything else. False when it could not be had. */
+  const bringOne = useRef<(a: { action: string; accountId: string; messageId: string; threadId?: string }, known: boolean) => Promise<boolean>>(async () => false)
+  useEffect(() => {
+    bringOne.current = async (a, known) => {
+      const gone = (text?: string) => {
+        if (openFromAlert.current !== a.messageId) return false
+        openFromAlert.current = null
+        setOpening(null)
+        setView('list')
+        if (text) showToast(text)
+        return false
+      }
+      if (known) return true // on this device: the row is there, and select() brings the rest
+      try {
+        // The folders' names are not waited for: they only matter for a mail with a label of its own.
+        const names = Object.fromEntries((labelsRef.current[a.accountId] ?? []).map((l) => [l.id, l.name]))
+        const read = (gs: GMessage[]) => gs.map((g) => toMessage(a.accountId, g, names)).filter((x): x is Message => x !== null)
+        const got = read(a.threadId ? await getThreadFull(a.accountId, a.threadId) : [await getMessageFull(a.accountId, a.messageId.slice(a.accountId.length + 1))])
+        const m = got.find((x) => x.id === a.messageId)
+        if (!m) return gone('That mail is no longer here.')
+        mergeIn(got)
+        if (!a.threadId) void loadThread(m, true, true)
+        if (a.action === 'open' && m.folder !== 'inbox') alertOpen.current(m)
+        return true
+      } catch (e) {
+        if (messagesRef.current.some((x) => x.id === a.messageId)) return true // it came with the list meanwhile
+        return gone(e instanceof GmailError && e.status === 404 ? 'That mail is no longer here.' : 'Could not open this message. Please try again.')
+      }
     }
   })
 
   /** "Mark as read" on a Windows alert: the same as marking it read in the list (also in Gmail). */
   const alertRead = useRef<(id: string) => void>(() => {})
   useEffect(() => {
-    // An alert clicked while Pivot Mail was closed starts the app first: the mail may not be loaded yet, so it waits (up to 15 s).
-    const handle = (a: { action: string; accountId: string; messageId: string }, tries = 0) => {
+    const handle = (a: { action: string; accountId: string; messageId: string; threadId?: string }) => {
+      if (a.action === 'inbox') return alertOpen.current({ accountId: a.accountId, id: '' })
       const m = messagesRef.current.find((x) => x.id === a.messageId)
-      const base = messagesRef.current.find((x) => x.accountId === a.accountId)
-      // "Open" and "Mark as read" wait for that very message (not just any mail of the mailbox); "Inbox" only for the mailbox.
-      const ready = a.action === 'inbox' ? !!base : !!m
-      if (!ready && tries < 15) {
-        window.setTimeout(() => handle(a, tries + 1), 1000)
-        return
-      }
-      if (a.action === 'read') {
+      if (a.action === 'open') {
+        // Its page opens now; the mail is fetched by itself, not found by looking through whole mailboxes (that took 12 s, 2026-12-26).
+        alertOpen.current({ accountId: a.accountId, id: a.messageId, folder: m?.folder })
+        void bringOne.current(a, !!m)
+      } else if (a.action === 'read') {
         if (m) alertRead.current(m.id)
-      } else if (a.action === 'open' && m) alertOpen.current(m)
-      else if (base) alertOpen.current({ ...base, id: '' }) // the Inbox of that mailbox
+        else void bringOne.current(a, false).then((got) => got && window.setTimeout(() => alertRead.current(a.messageId), 50))
+      }
     }
     // A newer Windows app has been downloaded: say so, with "Restart now" (otherwise it installs when Pivot Mail is next closed).
     // Registered before the alert clicks, because the app sends this as soon as the page says it is ready.
@@ -1018,22 +1197,24 @@ export default function App() {
     )
     desktop()?.onMailAction?.((a) => handle(a))
     // A tapped alert on a phone: "<mailbox>:<mail>", or only the mailbox. In the address when the tap started Pivot Mail.
-    const tapped = (v: string) => {
+    const tapped = (v: string, threadId?: string) => {
       const [acc, mail] = v.split(':')
       if (!acc || !/^[0-9a-f-]{36}$/i.test(acc)) return
-      setView('list')
-      handle(mail ? { action: 'open', accountId: acc, messageId: v } : { action: 'inbox', accountId: acc, messageId: '' })
+      if (!mail) setView('list')
+      handle(mail ? { action: 'open', accountId: acc, messageId: v, threadId } : { action: 'inbox', accountId: acc, messageId: '' })
     }
     const q = new URLSearchParams(location.search)
     const start = q.get('open')
     if (start) {
+      const thread = q.get('t') ?? undefined
       q.delete('open')
+      q.delete('t')
       history.replaceState(history.state, '', `${location.pathname}${q.size > 0 ? `?${q.toString()}` : ''}${location.hash}`)
-      tapped(start)
+      tapped(start, thread)
     }
     const onMsg = (e: MessageEvent) => {
-      const d = e.data as { pivot?: string; open?: string } | null
-      if (d?.pivot === 'open' && typeof d.open === 'string') tapped(d.open)
+      const d = e.data as { pivot?: string; open?: string; thread?: string } | null
+      if (d?.pivot === 'open' && typeof d.open === 'string') tapped(d.open, d.thread || undefined)
     }
     navigator.serviceWorker?.addEventListener('message', onMsg)
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
@@ -1135,6 +1316,7 @@ export default function App() {
 
   const pollAccount = useCallback(
     async (a: AuthAccount) => {
+      await tracked.current.get(a.id)
       let start = historyIds.current.get(a.id)
       if (!start) {
         start = (await getProfile(a.id)).historyId
@@ -1142,6 +1324,7 @@ export default function App() {
         return
       }
       const r = await fetchChanges(a.id, start)
+      await stored.current.get(a.id) // a change to a mail this device holds must find it
       if (r === 'expired') {
         // Gmail no longer remembers that point: read the open folders again from scratch.
         setHistory(a.id, (await getProfile(a.id)).historyId)
@@ -1166,7 +1349,9 @@ export default function App() {
     polling.current = true
     try {
       const list = realAccountsRef.current.filter((x) => x.status !== 'needs_reconnect')
-      for (const a of list) await pollAccount(a)
+      const results = await Promise.allSettled(list.map(pollAccount)) // all at once, and one mailbox in trouble does not hold up the others
+      const bad = results.find((x) => x.status === 'rejected')
+      if (bad) throw bad.reason
       inboxUnreadStale.current = false
       pollCount.current += 1
       // Cases change rarely: refresh about once a minute whatever the mail polling speed is.
@@ -1224,7 +1409,7 @@ export default function App() {
       void loop()
     }
     const onVis = () => document.visibilityState === 'visible' && wake()
-    timer = window.setTimeout(() => void loop(), 3000)
+    timer = window.setTimeout(() => void loop(), 50) // at once: what arrived while the app was closed is one short question away
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('online', wake)
     window.addEventListener('focus', wake)
@@ -1649,12 +1834,13 @@ export default function App() {
     const searching = listQuery.trim() !== ''
     const parsed = searching ? parseQuery(listQuery) : null
     if (parsed) prepareMemo(scopeMemo.current, parsed)
-    const windowStart = new Map((realAccounts ?? []).map((a) => [a.id, now.getTime() - (a.syncWindowDays ?? 90) * 86_400_000]))
+    const windowStart = new Map((realAccounts ?? []).map((a) => [a.id, new Date(now.getTime() - (a.syncWindowDays ?? 90) * 86_400_000).toISOString()]))
+    const usual = new Date(now.getTime() - 90 * 86_400_000).toISOString()
     const local = (m: Message): boolean => {
       // Real mail: a folder shows the indexed window only; older mail is reached by search. A search also shows older mail
       // already on this computer (it used to be hidden until Gmail answered).
       if (realMode && !searching && sel.kind !== 'case' && m.folder !== 'drafts') {
-        if (Date.parse(m.date) < (windowStart.get(m.accountId) ?? now.getTime() - 90 * 86_400_000)) return false
+        if (m.date < (windowStart.get(m.accountId) ?? usual)) return false
       }
       if (sel.kind === 'all') return searching ? inSearchScope(m) : m.folder === sel.id
       if (m.accountId !== accountId) return false
@@ -1669,7 +1855,15 @@ export default function App() {
       return local(m)
     })
   }, [messages, accountId, sel, inSearchScope, listQuery, liveOn, liveSearch, realMode, realAccounts, now])
-  const smartCounts = useMemo(() => Object.fromEntries(SMART.map((d) => [d.id, scope.filter((m) => d.test(m, now)).length])) as Record<SmartKey, number>, [scope, now])
+  /** For the greeting beside the list (a computer, nothing open). Counted when the mail changes, not at every drawing of the screen. */
+  const homeCounts = useMemo(() => {
+    const ids = new Set(accountList.map((a) => a.id))
+    const n = { flagged: 0, drafts: 0 }
+    if (wide) for (const m of messages) if ((m.folder === 'drafts' || (m.folder === 'inbox' && m.flagged)) && ids.has(m.accountId)) n[m.folder === 'drafts' ? 'drafts' : 'flagged']++
+    return n
+  }, [messages, accountList, wide])
+  // (the phone has no row of filters with numbers)
+  const smartCounts = useMemo(() => Object.fromEntries(SMART.map((d) => [d.id, wide ? scope.reduce((n, m) => n + (d.test(m, now) ? 1 : 0), 0) : 0])) as Record<SmartKey, number>, [scope, now, wide])
   /** On a phone the mail opened while a filter is on stays in the list: "Unread" used to drop it the moment it was read, and the reading area went blank. */
   const [keptId, setKeptId] = useState<string | null>(null)
   const toggleSmart = (k: SmartKey) => {
@@ -1677,40 +1871,39 @@ export default function App() {
     setSmart((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
   }
 
+  // (only while a filter is on: otherwise opening a mail would sort the whole list again for nothing)
+  const keepRow = !wide && smart.length > 0 ? keptId : null
   const rows = useMemo<Row[]>(() => {
     const parsed = parseQuery(listQuery)
     prepareMemo(rowsMemo.current, parsed)
     const active = new Set(smart)
-    const kept = !wide && active.size > 0 && keptId ? messages.find((m) => m.id === keptId) : undefined
-    const keep = (m: Message) => kept !== undefined && m.accountId === kept.accountId && (threaded ? m.threadId === kept.threadId : m.id === kept.id)
-    const inScope = scope.filter((m) => (liveOn || matchesMemo(m, parsed, rowsMemo.current)) && (smartMatches(m, active, now) || keep(m)))
-    inScope.sort((a, b) => (!!a.pinned === !!b.pinned ? b.date.localeCompare(a.date) : a.pinned ? -1 : 1))
+    const stays = keepRow ? messages.find((m) => m.id === keepRow) : undefined
+    const keep = (m: Message) => stays !== undefined && m.accountId === stays.accountId && (threaded ? m.threadId === stays.threadId : m.id === stays.id)
+    const blank = listQuery.trim() === ''
+    const inScope = scope.filter((m) => (liveOn || blank || matchesMemo(m, parsed, rowsMemo.current)) && (smartMatches(m, active, now) || keep(m)))
+    inScope.sort((a, b) => (!!a.pinned === !!b.pinned ? newestFirst(a, b) : a.pinned ? -1 : 1))
     if (!threaded) return inScope.map((msg) => ({ msg, count: 1, unread: msg.unread }))
-    const byThread = new Map<string, Row>()
+    // Two steps (mailbox, then conversation) rather than one joined key: joining text for every mail was the slowest part of a change.
+    const boxes = new Map<string, Map<string, { row: Row; all: Message[] }>>()
+    const out: Row[] = []
     for (const msg of inScope) {
-      const row = byThread.get(`${msg.accountId}/${msg.threadId}`)
-      if (!row) byThread.set(`${msg.accountId}/${msg.threadId}`, { msg, count: 1, unread: msg.unread })
-      else {
-        row.count += 1
-        row.unread = row.unread || msg.unread
+      let box = boxes.get(msg.accountId)
+      if (!box) boxes.set(msg.accountId, (box = new Map()))
+      const t = box.get(msg.threadId)
+      if (!t) {
+        const row: Row = { msg, count: 1, unread: msg.unread }
+        box.set(msg.threadId, { row, all: [] })
+        out.push(row)
+      } else {
+        t.row.count += 1
+        t.row.unread = t.row.unread || msg.unread
       }
     }
     // The whole conversation (Outlook: the arrow on a row lists each mail of it, sent replies too, newest first).
-    const convo = new Map<string, Message[]>()
-    for (const m of messages) {
-      if (m.folder === 'deleted') continue
-      const k = `${m.accountId}/${m.threadId}`
-      const list = convo.get(k)
-      if (list) list.push(m)
-      else convo.set(k, [m])
-    }
-    const out = Array.from(byThread.values())
-    for (const row of out) {
-      const all = convo.get(`${row.msg.accountId}/${row.msg.threadId}`)
-      if (all && all.length > 1) row.kids = [...all].sort((a, b) => b.date.localeCompare(a.date))
-    }
+    for (const m of messages) if (m.folder !== 'deleted') boxes.get(m.accountId)?.get(m.threadId)?.all.push(m)
+    for (const box of boxes.values()) for (const { row, all } of box.values()) if (all.length > 1) row.kids = all.sort(newestFirst)
     return out
-  }, [scope, listQuery, smart, now, threaded, liveOn, messages, keptId, wide])
+  }, [scope, listQuery, smart, now, threaded, liveOn, messages, keepRow])
 
   // The row's newest message changes when a reply arrives; the conversation stays selected.
   const selectedRow = useMemo(() => {
@@ -1732,7 +1925,7 @@ export default function App() {
     }
     return messages
       .filter((m) => m.threadId === selectedRow.msg.threadId && m.accountId === selectedRow.msg.accountId)
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort(oldestFirst)
   }, [selectedRow, threaded, messages, single, selectedId])
 
   // The rows either side of the mail being read are fetched early once the selection has settled (arrow keys, clicks).
@@ -1749,6 +1942,26 @@ export default function App() {
     return () => window.clearTimeout(t)
   }, [selectedRow, rows, realMode, prefetch])
 
+  // The mails at the top of the list are what a person opens next: once things are quiet they are fetched one after the other, so that a
+  // tap shows the words at once (Minhaj, 2026-12-26). Behind everything else, each once in five minutes, and not when the phone saves data.
+  const quiet = realMode && online && looked && !syncing && listQuery.trim() === ''
+  const topMails = quiet ? rows.slice(0, 8).filter((r) => r.msg.folder !== 'drafts' && !isWhole(r.msg)).map((r) => r.msg.id).join(' ') : ''
+  useEffect(() => {
+    if (!topMails || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+    let live = true
+    const t = window.setTimeout(async () => {
+      for (const id of topMails.split(' ')) {
+        const m = messagesRef.current.find((x) => x.id === id)
+        if (!live || document.visibilityState === 'hidden') return
+        if (m) await prefetch(m)
+      }
+    }, 700)
+    return () => {
+      live = false
+      window.clearTimeout(t)
+    }
+  }, [topMails, prefetch])
+
   const totalUnread = useMemo(() => (realMode ? Object.values(inboxUnread).reduce((s, n) => s + n, 0) : messages.filter((m) => m.unread && m.folder === 'inbox').length), [messages, realMode, inboxUnread])
   // Only a real inbox (or the #demo sample) counts: on the sign-in screen the sample mail must not put a number on the tab or taskbar.
   const badgeCount = realMode || entered ? totalUnread : 0
@@ -1757,6 +1970,8 @@ export default function App() {
   const select = useCallback(
     (id: string) => {
       parkCompose()
+      openFromAlert.current = null // something else was picked
+      setOpening(null)
       setSelectedId(id)
       setKeptId(id)
       setSingle(null)
@@ -1772,7 +1987,8 @@ export default function App() {
           const before = unread.map((m) => ({ ...m }))
           const set = new Set(unread.map((m) => m.id))
           touch([...set])
-          setMessages((prev) => prev.map((m) => (set.has(m.id) ? { ...m, unread: false } : m)))
+          // Gmail is told at once; the list (thousands of mails) follows after the page has begun to move.
+          afterPaint(() => setMessages((prev) => prev.map((m) => (set.has(m.id) ? { ...m, unread: false } : m))))
           const acc = row.msg.accountId
           const call = threaded ? modifyThread(acc, row.msg.threadId, [], ['UNREAD']) : modifyMessages(acc, [gid(row.msg)], [], ['UNREAD'])
           void call.catch(() => setMessages((prev) => prev.map((m) => before.find((b) => b.id === m.id) ?? m)))
@@ -1816,6 +2032,7 @@ export default function App() {
     const row = rows.find((r) => r.msg.id === id || (target && r.msg.accountId === target.accountId && r.msg.threadId === target.threadId))
     if (!row) return
     openFromAlert.current = null
+    setOpening(null)
     select(row.msg.id)
   }, [alertTick, rows, messages, select])
 
@@ -2054,7 +2271,7 @@ export default function App() {
   const personInfo = (email: string): PersonInfo => {
     const e = email.toLowerCase()
     const withThem = messagesRef.current.filter((m) => m.from.email.toLowerCase() === e || m.to.some((p) => p.email.toLowerCase() === e) || (m.cc ?? []).some((p) => p.email.toLowerCase() === e))
-    const sorted = [...withThem].sort((a, b) => b.date.localeCompare(a.date))
+    const sorted = [...withThem].sort(newestFirst)
     const refs: string[] = []
     for (const m of sorted) for (const r of m.subject.match(/\bP[ST]\d{7}\b/g) ?? []) if (!refs.includes(r)) refs.push(r)
     return { count: new Set(withThem.map((m) => m.id)).size, last: sorted.find((m) => m.from.email.toLowerCase() === e)?.date, refs }
@@ -2823,7 +3040,7 @@ export default function App() {
   const [confirmEmpty, setConfirmEmpty] = useState(false)
   const [original, setOriginal] = useState<Message | null>(null)
   const threadOf = (m: Message): Message[] =>
-    (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort((p, q) => p.date.localeCompare(q.date))
+    (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort(oldestFirst)
   const printThread = (m: Message) => {
     platform.printHtml(buildMessageDoc(threadOf(m), m.subject))
     showToast('Opening the print dialog. Choose "Save as PDF" to make a PDF.')
@@ -3012,7 +3229,7 @@ export default function App() {
   const copyEmail = async (target?: Message) => {
     const m = target ?? selectedRow?.msg
     if (!m) return
-    const msgs = (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort((p, q) => p.date.localeCompare(q.date))
+    const msgs = (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort(oldestFirst)
     const html = `<div data-pm-email="1">${msgs.map((x) => quote(x)).join('')}</div>`
     const text = msgs.map(plainEmail).join('\n________________________________\n')
     rememberCopiedEmail(text, html)
@@ -3876,6 +4093,7 @@ export default function App() {
           setSim(null)
           // A real sign-in that has ended: back to the sign-in page (mail kept on this device is not touched).
           if (realMode && sim === 'expired') {
+            forgetHere()
             setAuthUser(null)
             setRealAccounts(null)
             setMessages([])
@@ -4109,14 +4327,13 @@ export default function App() {
     pickFolder(manyBoxes ? { accountId: sel.accountId, kind: 'all', id } : { accountId: sel.accountId, kind: 'folder', id })
     setSmart(filter)
   }
-  const inBoxes = messages.filter((m) => accountList.some((a) => a.id === m.accountId))
   const deskHome = (
     <DeskHome
       name={bar.userName}
       counts={[
         { label: 'Unread', note: manyBoxes ? `in ${accountList.length} mailboxes` : 'in your inbox', n: totalUnread, onOpen: () => openView('inbox', ['unread']) },
-        { label: 'Flagged', note: 'to follow up', n: inBoxes.filter((m) => m.folder === 'inbox' && m.flagged).length, onOpen: () => openView('inbox', ['followup']) },
-        { label: 'Drafts', note: 'not sent yet', n: inBoxes.filter((m) => m.folder === 'drafts').length, onOpen: () => openView('drafts', []) },
+        { label: 'Flagged', note: 'to follow up', n: homeCounts.flagged, onOpen: () => openView('inbox', ['followup']) },
+        { label: 'Drafts', note: 'not sent yet', n: homeCounts.drafts, onOpen: () => openView('drafts', []) },
       ]}
     />
   )
@@ -4124,6 +4341,7 @@ export default function App() {
           <ReadingPane
             messages={thread}
             empty={scene}
+            opening={opening !== null}
             placeholder={selCase ? <CasePanel key={selCase.ref} c={selCase} onSave={(ch) => saveCase(selCase.ref, ch)} onNewMail={(subject) => openCompose({ subject })} onToast={showToast} /> : wide && scene.kind === 'reader' ? deskHome : undefined}
             onReply={() => reply(false)}
             onReplyAll={() => reply(true)}
