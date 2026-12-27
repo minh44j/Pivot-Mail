@@ -93,18 +93,23 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
   ok('D43 "Back" returns to the two buttons', await si.locator('#choose').isVisible())
   await si.locator('button[data-co="scl"]').click(); await si.waitForTimeout(600)
   const start2 = (await opened()).filter((u) => u.includes('/api/auth/start')).pop()
-  // Any website can open a pivotmail:// link: a bogus one arriving now must not spoil the real sign-in under way.
-  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=bogus.ticket'); await si.waitForTimeout(1200)
   const { location, ticket } = await browserSignIn(start2)
   ok('D5 the browser finishes on the hand-back page with a ticket', location.startsWith('/desktop-signed-in.html#t=') && ticket.length > 20)
+  // Any website can open a pivotmail:// link: a bogus one arriving now must not spoil the real sign-in under way. Close together, as the
+  // two once shared a window and the sign-in was lost (seen on slow Macs, 2026-12-27).
+  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=bogus.ticket')
   await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=' + encodeURIComponent(ticket))
   let win = null
-  for (let i = 0; i < 50 && !win; i++) { await new Promise((r) => setTimeout(r, 200)); win = app.windows().find((w) => w.url().startsWith(BASE)) || null }
+  for (let i = 0; i < 100 && !win; i++) { await new Promise((r) => setTimeout(r, 200)); win = app.windows().find((w) => w.url().startsWith(BASE)) || null }
+  ok('D59 a bogus link right before the real one: the sign-in is not lost', !!win)
   await win.waitForSelector('h1, h2', { timeout: 15000 }).catch(() => {}); await win.waitForTimeout(800)
   const after = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => ({ visible: w.isVisible(), url: w.webContents.getURL().slice(0, 30), size: w.getContentSize() })))
   console.log('   after sign-in:', JSON.stringify(after))
   const s = await win.evaluate(async () => { const r = await fetch('/api/auth/session'); return { status: r.status, body: await r.json() } })
   ok('D6 signed in as that person (even after a bogus link arrived mid-way)', s.status === 200 && s.body.user && s.body.user.email === 'ann@pivotscl.com')
+  // The browser opens the app by itself and the person presses the button there too: the same link again.
+  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=' + encodeURIComponent(ticket)); await win.waitForTimeout(1500)
+  ok('D60 the same link twice: signed in, and nothing asks to sign in again', !(await app.evaluate(() => global.__dialogs)).some((m) => /sign in/i.test(m)) && (await win.evaluate(async () => (await fetch('/api/auth/session')).status)) === 200 && (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1)
   ok('D44 the small window closes and the full Pivot Mail window opens', after.length === 1 && after[0].visible && after[0].url.startsWith(BASE) && after[0].size[0] >= 900)
   ok('D7 ...showing Pivot Mail (the welcome screen for a person with no mailbox yet)', (await win.getByRole('heading', { name: /Welcome, Ann/ }).count()) === 1)
   macShot('3-mac-main-window.png')
@@ -128,9 +133,9 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
     w.webContents.startDrag = (item) => global.__drags.push(item)
   })
 
-  // the same link again, after it was used: refused politely, nothing changes
-  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=' + encodeURIComponent(ticket)); await win.waitForTimeout(800)
-  ok('D8 a hand-back link the app did not ask for (or used twice) is ignored, with a short note', (await app.evaluate(() => global.__dialogs)).includes('Please sign in again'))
+  // a link this app did not ask for: refused politely, nothing changes
+  await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=another.ticket'); await win.waitForTimeout(800)
+  ok('D8 a hand-back link the app did not ask for is ignored, with a short note', (await app.evaluate(() => global.__dialogs)).includes('Please sign in again'))
 
   // ---- links to other sites open in the browser
   await win.evaluate(() => { location.href = 'https://example.com/some-page' }); await win.waitForTimeout(600)

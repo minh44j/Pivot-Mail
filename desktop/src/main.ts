@@ -166,25 +166,49 @@ async function handleLink(link: string): Promise<void> {
     mailAction(verb, u)
     return
   }
-  if (verb !== 'auth') return
   const t = u.searchParams.get('t')
+  if (verb !== 'auth' || !t) return
+  // One at a time: two at once share the hidden window, and the one that failed used to close it under the one that worked (a lost sign-in, 2026-12-27).
+  const before = handing
+  let done = (): void => {}
+  handing = new Promise((r) => (done = r))
+  await before
+  try {
+    await tradeTicket(t)
+  } finally {
+    done()
+  }
+}
+
+let handing: Promise<void> = Promise.resolve()
+/** The ticket that signed this app in: the browser opens the app by itself and the person presses the button there too, so it often comes twice. */
+let usedTicket: string | null = null
+
+async function tradeTicket(t: string): Promise<void> {
+  if (t === usedTicket && win) {
+    showWindow()
+    return
+  }
   const base = baseUrl()
   // Only a sign-in this app started (in the last 10 minutes) is accepted: a link arriving out of the blue is ignored.
-  if (!t || !base || !pending || Date.now() - pending.at > 10 * 60_000) {
-    if (t && signin) openSignIn({ error: 'expired' })
+  if (!base || !pending || Date.now() - pending.at > 10 * 60_000) {
+    if (signin) openSignIn({ error: 'expired' })
     else {
       showWindow()
-      if (win && t) void dialog.showMessageBox(win, { type: 'info', message: 'Please sign in again', detail: 'That sign-in was not started from this app, or took too long.' })
+      if (win) void dialog.showMessageBox(win, { type: 'info', message: 'Please sign in again', detail: 'That sign-in was not started from this app, or took too long.' })
     }
     return
   }
-  const body = new URLSearchParams({ t, v: pending.verifier }).toString()
+  const { verifier } = pending
+  const body = new URLSearchParams({ t, v: verifier }).toString()
   // The full window is prepared out of sight and signs in; the small window says so and stays until that has worked.
   const co = settings.company ?? 'scl'
   if (signin) openSignIn({ state: 'finishing', co })
   if (!win) createWindow(true, false)
   const w = win as BrowserWindow | null
   if (!w) return
+  // A server that does not answer must not keep the next link waiting for minutes.
+  const giveUp = setTimeout(() => !w.isDestroyed() && w.webContents.stop(), 25_000)
   try {
     await w.loadURL(`${base}/api/auth/desktop`, {
       postData: [{ type: 'rawData', bytes: Buffer.from(body) }],
@@ -193,6 +217,9 @@ async function handleLink(link: string): Promise<void> {
   } catch {
     /* judged by where the window ended up, below */
   }
+  clearTimeout(giveUp)
+  // Meanwhile the person started again (another company, Back): this window belongs to that sign-in now.
+  if (w.isDestroyed()) return
   let landed: URL | null = null
   try {
     landed = new URL(w.webContents.getURL())
@@ -212,6 +239,7 @@ async function handleLink(link: string): Promise<void> {
   }
   pending = null
   pendingStart = null
+  usedTicket = t
   reveal(w)
   signin?.close()
 }
