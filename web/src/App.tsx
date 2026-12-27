@@ -370,25 +370,26 @@ export default function App() {
   }, [desktopSignedOut])
   /** False until the first list of mailboxes has arrived (or failed), so the app opens ready instead of empty. */
   const [accountsTried, setAccountsTried] = useState(kept !== null)
-  // Nobody signed in: the homepage and the sign-in page are drawn on Night.
+  // Nobody signed in: the homepage and the sign-in page are plain white, whatever was chosen here (the app on a computer has its own window for that).
+  const out = !(entered || authUser || (!sessionChecked && homeKnown())) && !desktop()
   const lookNow: Look = entered || authUser || (!sessionChecked && homeKnown()) ? look : 'night'
-  const shade = shades[lookNow]
+  const shade = out ? 'light' : shades[lookNow]
   const onDark = (v: boolean) => ({ night: setTheme, emerald: setTheme, graphite: setGraphite, pearl: setPearl })[lookNow](v ? 'dark' : 'light')
   // The app on a computer remembers it, so its window opens in the right colour next time (no flash).
   useEffect(() => {
     desktop()?.setTheme?.(shade, lookNow)
   }, [shade, lookNow])
-  const themeSeen = useRef(shade + lookNow)
+  const themeSeen = useRef(shade + lookNow + out)
   useLayoutEffect(() => {
-    if (themeSeen.current !== shade + lookNow) {
+    if (themeSeen.current !== shade + lookNow + out) {
       // The colours glide for a moment instead of snapping (see .theme-fade in index.css).
-      themeSeen.current = shade + lookNow
+      themeSeen.current = shade + lookNow + out
       const root = document.documentElement
       root.classList.add('theme-fade')
       window.setTimeout(() => root.classList.remove('theme-fade'), 450)
     }
-    applyLook(lookNow, shade)
-  }, [shade, lookNow])
+    applyLook(lookNow, shade, out)
+  }, [shade, lookNow, out])
   // Chosen in one window: the other windows (a mail or a new mail on its own) follow.
   useEffect(() => {
     const on = (e: StorageEvent) => {

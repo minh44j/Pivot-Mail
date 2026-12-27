@@ -28,8 +28,8 @@ test('letters stay readable on the ground and on the buttons', () => {
 test('the page before it is drawn, the app and the computer app know the same themes', () => {
   const desktop = read('../../desktop/src/main.ts')
   const start = (kept: Record<string, string>) => {
-    const root = { dataset: {} as Record<string, string> }, meta = { content: '#0b0c24' }
-    vm.runInNewContext(read('../public/theme.js'), { document: { documentElement: root, querySelectorAll: () => [meta] }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
+    const root = { dataset: {} as Record<string, string>, setAttribute: () => {} }, meta = { content: '#0b0c24' }
+    vm.runInNewContext(read('../public/theme.js'), { document: { documentElement: root, querySelectorAll: () => [meta] }, navigator: { userAgent: 'Mozilla' }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
     return [root.dataset.look, root.dataset.theme, meta.content]
   }
   for (const l of LOOKS) {
@@ -43,7 +43,7 @@ test('the page before it is drawn, the app and the computer app know the same th
   assert.ok(desktop.includes(`PEARL_DARK = '${groundOf('pearl', 'dark')}'`))
   // chosen before each had its own switch: Graphite stays dark, whatever Night was left at
   assert.equal(start({ 'pm.home': 'many', 'pm.look': 'graphite', 'pm.theme': 'light' })[1], 'dark')
-  assert.deepEqual(start({ 'pm.home': '0', 'pm.look': 'pearl' }), ['night', 'light', '#0b0c24']) // signed out: the homepage is Night
+  assert.deepEqual(start({ 'pm.home': '0', 'pm.look': 'graphite', 'pm.theme': 'dark' }), ['night', 'light', '#ffffff']) // signed out: the homepage is plain white
   assert.deepEqual(start({ 'pm.home': 'one', 'pm.look': 'toString' }), ['night', 'light', '#0b0c24'])
-  assert.deepEqual(start({}), ['night', 'light', '#0b0c24'])
+  assert.deepEqual(start({}), ['night', 'light', '#ffffff'])
 })

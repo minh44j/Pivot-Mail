@@ -28,7 +28,7 @@ Nothing open: `DeskHome.tsx` (icon, greeting, unread / flagged / drafts) on WHIT
 Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/src/motion.ts`, `MOTION_DESIGN_SYSTEM.md`; other empty places keep their pictures (`EmptyScene.tsx`). No Hyperbox code or logo is used (GPL).
 
 - **Opening on a computer** shows the screen itself with grey shapes, then the mails (`DeskStart.tsx`, his wish 2026-12-24, as on the phone); never "nothing here" in between (`looked` in App.tsx). Check: `audit/tools/start.cjs`.
-- **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). The app on a Home Screen
+- **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). PLAIN WHITE, black words and buttons, no blue and no arc (his word, 2026-12-27: "website should be plain white"); so are the first loading page and the sign-in page (`data-out` on the page). Its pictures show the app in Pearl. The app on a Home Screen
   goes straight to the card; the desktop app has its own window. Pictures: `audit/tools/homeshots.cjs` makes them again from the sample mails when the look changes; never a real mail there.
 
 ## Themes (Minhaj, 2026-12-27: "different type of themes, to change the purple", drawn first in Claude Design, "Build all three")
@@ -37,7 +37,7 @@ Night (today's deep blue, what everyone has until they choose), Graphite (black,
 under Settings, Theme (also the picture menu) on a computer and under You on a phone: `ThemePick.tsx`; every theme has Light / Dark (his wish the same day). Kept on the
 device (`pm.look`; `pm.theme` for Night and Emerald, `pm.theme.graphite` starting dark, `pm.theme.pearl` starting light). A theme is ONLY the values in `web/src/themes.css` (`--night…`, `--arc…`, `--glow…`): never write a colour of the ground
 in desk.css, phone.css or an arc again. The list of themes stands in four places that must agree (`web/tests/themes.test.mts` checks it and the contrast):
-themes.css, `themes.ts`, `public/theme.js` (before the page is drawn), `GROUNDS` in `desktop/src/main.ts`. The homepage and sign-in are always Night. The
+themes.css, `themes.ts`, `public/theme.js` (before the page is drawn), `GROUNDS` in `desktop/src/main.ts`. The homepage and sign-in are plain white. The
 MESSAGE LIST never changes with a theme. Check: `audit/tools/themes.cjs`. The design: https://claude.ai/artifact/QyEPXuXG9mzVgBRboFcCDL
 
 ## Speed (Minhaj, 2026-12-26: "our app is totally slow all over … make it lightning fast", STRICT)

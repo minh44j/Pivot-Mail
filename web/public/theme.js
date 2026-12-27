@@ -7,13 +7,15 @@ try {
   var h = localStorage.getItem('pm.home')
   var home = h ? h !== '0' : localStorage.getItem('pm.lastuser')
   if (home) root.dataset.home = '' // signed in here before: a phone opens on the colour of the home screen
-  var look = home ? localStorage.getItem('pm.look') : null // nobody signed in: the homepage is Night
+  var out = !home && !/PivotMailDesktop/.test(navigator.userAgent) // nobody signed in: the homepage and the sign-in page are plain white
+  if (out) root.setAttribute('data-out', '')
+  var look = home ? localStorage.getItem('pm.look') : null
   if (!Object.prototype.hasOwnProperty.call(known, look)) look = 'night'
   root.dataset.look = look
   var own = known[look][2]
   var shade = localStorage.getItem(own ? 'pm.theme.' + look : 'pm.theme')
-  root.dataset.theme = shade === 'dark' || shade === 'light' ? shade : own || 'light'
-  if (look !== 'night') document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = (root.dataset.theme === 'dark' && known[look][1]) || known[look][0] })
+  root.dataset.theme = out ? 'light' : shade === 'dark' || shade === 'light' ? shade : own || 'light'
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = out ? '#ffffff' : (root.dataset.theme === 'dark' && known[look][1]) || known[look][0] })
 } catch {
   document.documentElement.dataset.theme = 'light'
 }

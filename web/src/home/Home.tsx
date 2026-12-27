@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AuthConfig } from '../auth'
 import { DesktopDownloads, SignInCard } from '../components/SignIn'
 import { Icon } from '../components/Icon'
-import { DeskArc } from '../desk/DeskArc'
 import './home.css'
 
 const TURN = 7000
@@ -48,7 +47,7 @@ function Showcase() {
 
 /**
  * The front page for someone who is not signed in (Minhaj, 2026-12-24: "a home page which says what this is with the screenshot and
- * everything … a sign in button, and when click there is a sign in pop-up", as on app.pivotscl.com). Built like that one; its colours are Pivot Mail's own.
+ * everything … a sign in button, and when click there is a sign in pop-up", as on app.pivotscl.com). Plain white (2026-12-27).
  */
 export default function Home({ config, error }: { config: AuthConfig | null; error: string | null }) {
   const box = useRef<HTMLDialogElement>(null)
@@ -77,8 +76,7 @@ export default function Home({ config, error }: { config: AuthConfig | null; err
   return (
     <div className="hp">
       <main id="top">
-      <div className="hp-night">
-        <DeskArc />
+      <div className="hp-top">
         <header className="hp-nav">
           <a href="#top" className="hp-logo">
             <img src="/icon-192.png?v=4" alt="" width={34} height={34} /> Pivot Mail
@@ -112,8 +110,7 @@ export default function Home({ config, error }: { config: AuthConfig | null; err
           </div>
         </section>
         <section className="hp-devices" id="devices">
-          <DeskArc />
-          <div>
+            <div>
             <h2>On your computer and on your phone</h2>
             <p>The app for Windows and Mac, or this address in any browser. On an iPhone or Android phone, add it to the Home Screen and new mail shows on the lock screen.</p>
             <DesktopDownloads />
@@ -147,8 +144,7 @@ export default function Home({ config, error }: { config: AuthConfig | null; err
       >
         <div className="hp-card">
           <div className="hp-panel" aria-hidden="true">
-            <DeskArc />
-            <b>Every mailbox, one screen.</b>
+                <b>Every mailbox, one screen.</b>
             <span>For Pivot Shipping and Pivot Travel Management.</span>
             <img src="/shots/part-boxes.webp" alt="" draggable={false} />
           </div>

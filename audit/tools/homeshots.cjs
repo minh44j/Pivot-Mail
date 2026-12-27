@@ -16,7 +16,8 @@ const dress = (p) => p.evaluate((names) => {
 ;(async () => {
   const b = await chromium.launch()
   const shot = async (p, name, opt) => { await p.mouse.move(2, 2); await p.waitForTimeout(700); await dress(p); await p.screenshot({ path: `${out}/${name}.png`, ...opt }); execFileSync('python3', ['-c', `from PIL import Image;Image.open('${out}/${name}.png').convert('RGB').save('${out}/${name}.webp',quality=84,method=6)`]); execFileSync('rm', [`${out}/${name}.png`]) }
-  const open = async (o) => { const c = await b.newContext({ deviceScaleFactor: 2, ...o }); const p = await c.newPage(); await p.goto(url + '#demo'); await p.locator('.row, .pr').first().waitFor(); return p }
+  // Pearl: the page they stand on is plain white
+  const open = async (o, look = 'pearl') => { const c = await b.newContext({ deviceScaleFactor: 2, ...o }); await c.addInitScript((l) => { localStorage['pm.look'] = l; localStorage['pm.home'] = 'many' }, look); const p = await c.newPage(); await p.goto(url + '#demo'); await p.locator('.row, .pr').first().waitFor(); return p }
   const wide = async () => {
     const p = await open({ viewport: { width: 1280, height: 800 } })
     await p.locator('.row').nth(1).click(); await shot(p, 'read')
@@ -30,10 +31,13 @@ const dress = (p) => p.evaluate((names) => {
     const s = await p.locator('.workspace > .list').boundingBox(); await shot(p, 'part-find', { clip: { x: s.x, y: 0, width: 700, height: 450 } })
   }
   const dark = async () => {
+    const p = await open({ viewport: { width: 1280, height: 800 } }, 'graphite')
+    await p.locator('.row').nth(3).click(); await shot(p, 'dark')
+  }
+  const boxes = async () => {
     const p = await open({ viewport: { width: 1280, height: 800 } })
-    await p.locator('.tp-avatar').click(); await p.getByText('Dark mode').click(); await p.keyboard.press('Escape'); await p.locator('.row').nth(3).click(); await shot(p, 'dark')
-    await p.locator('.tp-avatar').click(); await p.getByText('Dark mode').click(); await p.keyboard.press('Escape'); await shot(p, 'part-boxes', { clip: { x: 0, y: 0, width: 700, height: 450 } })
+    await p.locator('.row').nth(3).click(); await shot(p, 'part-boxes', { clip: { x: 0, y: 0, width: 700, height: 450 } })
   }
   const phone = async () => { const p = await open({ ...devices['iPhone 15'], deviceScaleFactor: 2, viewport: { width: 390, height: 760 } }); await shot(p, 'phone') }
-  await Promise.all([wide(), find(), dark(), phone()]); await b.close()
+  await Promise.all([wide(), find(), dark(), boxes(), phone()]); await b.close()
 })()

@@ -823,10 +823,17 @@
   .ds-shape, .folders[data-steady] .folders-scroll { animation: none; }
 }
 
-/* the logo page: only for somebody this device does not know yet; the homepage or the app follows on the same blue */
+/* the logo page: only for somebody this device does not know yet; in a browser it is plain white, as the homepage that follows */
 :root .splash { background: #0b0c24; color: #fff; }
 :root .splash p { color: #c9ccea; }
 .splash .brand-word { color: #fff; }
 .splash .splash-bar { background: rgb(255 255 255 / 0.18); }
 .splash .splash-bar span { background: #8fc0ff; }
+:root[data-out] .splash { background: #fff; color: #0b0b0d; }
+:root[data-out] .splash p { color: #55555e; }
+:root[data-out] .splash .brand-word { color: #0b0b0d; }
+:root[data-out] .splash .splash-bar { background: #e3e3e7; }
+:root[data-out] .splash .splash-bar span { background: #0b0b0d; }
 body:has(#root:empty) { background: var(--night); }
+:root[data-out] body:has(#root:empty) { background: #fff; }
+:root[data-out] .si { background: #fff; }

@@ -15,10 +15,11 @@ export const isShade = (v: unknown): v is Shade => v === 'light' || v === 'dark'
 export const lookOf = (id: Look) => LOOKS.find((l) => l.id === id) ?? LOOKS[0]
 export const groundOf = (id: Look, shade: Shade): string => (shade === 'dark' && lookOf(id).groundDark) || lookOf(id).ground
 
-/** Puts a theme on the page. Before anybody is signed in the page is always Night, as the homepage and the sign-in page are drawn on it. */
-export function applyLook(look: Look, shade: Shade): void {
+/** Puts a theme on the page. Before anybody is signed in (`out`) the pages are plain white. */
+export function applyLook(look: Look, shade: Shade, out: boolean): void {
   const root = document.documentElement
   root.dataset.theme = shade
   root.dataset.look = look
-  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = groundOf(look, shade)
+  root.toggleAttribute('data-out', out)
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = out ? '#ffffff' : groundOf(look, shade)
 }
