@@ -9,15 +9,15 @@ export function Arc({ live }: { live?: boolean }) {
     <svg className="ph-arc" viewBox="0 0 400 190" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
       <defs>
         <linearGradient id={`${id}line`} x1="0" x2="1">
-          <stop offset="0.12" stopColor="#4f8dff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#8fc0ff" />
-          <stop offset="0.74" stopColor="#a58bff" />
-          <stop offset="1" stopColor="#7a4dff" stopOpacity="0.1" />
+          <stop offset="0.12" style={{ stopColor: 'var(--arc-1)', stopOpacity: 0 }} />
+          <stop offset="0.5" style={{ stopColor: 'var(--arc-2)' }} />
+          <stop offset="0.74" style={{ stopColor: 'var(--arc-3)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--arc-4)', stopOpacity: 0.1 }} />
         </linearGradient>
         <radialGradient id={`${id}glow`} cx="0.72" cy="0.42" r="0.55">
-          <stop offset="0" stopColor="#4b63ff" stopOpacity="0.55" />
-          <stop offset="0.55" stopColor="#3b2fb8" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#1b1750" stopOpacity="0" />
+          <stop offset="0" style={{ stopColor: 'var(--glow-1)', stopOpacity: 'calc(var(--glow) * 0.89)' }} />
+          <stop offset="0.55" style={{ stopColor: 'var(--glow-2)', stopOpacity: 0.22 }} />
+          <stop offset="1" style={{ stopColor: 'var(--glow-3)', stopOpacity: 0 }} />
         </radialGradient>
         <filter id={`${id}blur`} x="-20%" y="-60%" width="140%" height="220%">
           <feGaussianBlur stdDeviation="7" />

@@ -35,8 +35,8 @@ export interface DesktopBridge {
   copyFiles?(files: DesktopFile[]): Promise<number>
   /** A real paste where the cursor is (copied files and pictures included). */
   pasteHere?(): Promise<boolean>
-  /** Light or dark: the window's own background follows it from the next start. From 0.5.0. */
-  setTheme?(theme: 'light' | 'dark'): void
+  /** The theme: the window opens on its colour next time. Light or dark from 0.5.0, `look` from 0.11.48. */
+  setTheme?(theme: 'light' | 'dark', look?: string): void
   /** Nobody is signed in: the app shows its own small sign-in window instead of this page. From 0.6.0. */
   signedOut?(): void
   /** A new-mail alert drawn by Windows (sender's initials, subject, preview, mailbox, Open / Mark as read). From 0.9.0. */

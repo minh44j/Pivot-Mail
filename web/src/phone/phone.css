@@ -19,10 +19,10 @@
   /* the floating bar at the bottom: how far from the edge, and how much room the pages leave for it */
   --ph-off: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
   --ph-room: calc(var(--ph-off) + var(--ph-tabs) + 16px);
-  /* the top of every phone screen: deep blue in light and dark alike, glass on it */
-  --ph-night: #0b0c24;
-  --ph-glass: rgb(255 255 255 / 0.11);
-  --ph-edge: inset 0 0 0 1px rgb(255 255 255 / 0.13);
+  /* the top of every phone screen: the ground of the theme (themes.css), glass on it */
+  --ph-night: var(--night);
+  --ph-glass: var(--night-glass);
+  --ph-edge: inset 0 0 0 1px var(--night-edge);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -170,17 +170,17 @@
   min-height: calc(56px + var(--safe-t));
   padding: calc(var(--safe-t) + 4px) 6px 4px;
   background: var(--ph-night);
-  color: #fff;
+  color: var(--night-1);
 }
 .phone-app .ph-top :is(.ph-ic, .ph-text),
 .ph-writetop :is(.ph-ic, .ph-text) {
-  color: #fff;
+  color: var(--night-1);
 }
 .ph-top :is(.ph-ic, .ph-text, .ph-box):active {
   background: var(--ph-glass);
 }
 .ph-top small {
-  color: rgb(255 255 255 / 0.72) !important;
+  color: rgb(var(--on-night) / 0.72) !important;
 }
 :is(.ph-readtop, .ph-writetop) {
   min-height: calc(52px + var(--safe-t));
@@ -227,7 +227,7 @@
 }
 .ph-arc-run {
   fill: none;
-  stroke: #e4efff;
+  stroke: var(--arc-run);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-dasharray: 9 91;
@@ -295,7 +295,7 @@
   background: var(--fill);
 }
 .ph-ic.on-flag {
-  color: #ffa64d !important;
+  color: var(--night-flag) !important;
 }
 .ph-ic.on-flag svg {
   fill: currentColor;
@@ -340,7 +340,7 @@
 .ph-ava[data-all] {
   background: var(--ph-glass);
   box-shadow: var(--ph-edge);
-  color: #fff;
+  color: var(--night-1);
 }
 /* the app's own icon (Minhaj, 2026-12-23) */
 .ph-logo {
@@ -410,7 +410,7 @@
   border-radius: 12px;
   background: var(--ph-glass);
   box-shadow: var(--ph-edge);
-  color: #fff;
+  color: var(--night-1);
   transition: transform var(--ph-short) var(--ph-ease), background-color 160ms;
 }
 .ph-tools button::after {
@@ -420,13 +420,13 @@
 }
 /* only some of the mails are shown: the button says so */
 .ph-tools button[data-on] {
-  background: #fff;
+  background: var(--night-btn);
   box-shadow: none;
-  color: #14152e;
+  color: var(--night-btn-on);
 }
 .ph-tools button:active {
   transform: scale(0.93);
-  background: rgb(255 255 255 / 0.2);
+  background: var(--night-pick);
 }
 .ph-picktop h1 {
   flex: 1;
@@ -464,13 +464,13 @@
   border-radius: 12px;
   background: var(--ph-glass);
   box-shadow: var(--ph-edge);
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--on-night) / 0.72);
 }
 .ph-search input::placeholder {
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--on-night) / 0.72);
 }
 .phone-app .ph-search button {
-  color: rgb(255 255 255 / 0.8);
+  color: rgb(var(--on-night) / 0.8);
 }
 .ph-search input {
   flex: 1;
@@ -480,9 +480,9 @@
   border: 0;
   outline: 0;
   background: none;
-  color: #fff;
-  caret-color: #fff;
-  color-scheme: dark;
+  color: var(--night-1);
+  caret-color: var(--night-1);
+  color-scheme: var(--night-scheme);
   font: 400 16px/1.2 var(--font);
   -webkit-appearance: none;
   appearance: none;
@@ -604,7 +604,7 @@
   border: 0;
   border-radius: 10px;
   background: none;
-  color: rgb(255 255 255 / 0.86);
+  color: rgb(var(--on-night) / 0.86);
   font: 500 13px/1 var(--font);
   touch-action: pan-x;
   transition: color 240ms, transform var(--ph-short) var(--ph-ease);
@@ -615,8 +615,8 @@
   margin: 2px 0 12px 10px;
   padding: 3px 14px 3px 3px;
   border-radius: 13px 0 0 13px;
-  background: rgb(38 40 78 / 0.72); /* not a live blur: an iPhone would work it out again for every picture while the screen moves */
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 1px 0 0 rgb(255 255 255 / 0.13), inset 0 -1px 0 rgb(255 255 255 / 0.13);
+  background: var(--night-strip); /* not a live blur: an iPhone would work it out again for every picture while the screen moves */
+  box-shadow: inset 0 1px 0 var(--night-edge), inset 1px 0 0 var(--night-edge), inset 0 -1px 0 var(--night-edge);
 }
 /* The finger may land a little beside it. */
 .ph-chip {
@@ -628,7 +628,7 @@
   inset: -6px -3px;
 }
 .phone-app .ph-chip[aria-pressed='true'] {
-  color: #14152e;
+  color: var(--night-btn-on);
 }
 .ph-mark {
   position: absolute;
@@ -636,7 +636,7 @@
   left: 0;
   height: 32px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--night-btn);
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
 }
 .ph-mark[data-ready] {
@@ -744,13 +744,13 @@
   height: 9px;
   margin: 5px 0 4px;
   border-radius: 5px;
-  background: rgb(255 255 255 / 0.18);
+  background: rgb(var(--on-night) / 0.18);
 }
 /* until the mails are there: the blue of the top, not a white page (an iPhone gives the strip with the clock the colour of the page) */
 @media (max-width: 899px) {
   html[data-home] body:has(#root:empty),
   body:has(.ph-opening) {
-    background: #0b0c24;
+    background: var(--night);
   }
 }
 .ph-spin {
@@ -1250,7 +1250,7 @@
   position: relative;
   flex: none;
   padding: calc(var(--safe-t) + 16px) 14px 18px;
-  color: #fff;
+  color: var(--night-1);
 }
 .ph-mbtop h2 {
   margin: 0;
@@ -1263,7 +1263,7 @@
 .ph-mbtop p {
   margin: 2px 0 0;
   padding: 0 6px;
-  color: rgb(255 255 255 / 0.74);
+  color: rgb(var(--on-night) / 0.74);
   font-size: 14px;
   line-height: 19px;
 }
@@ -1284,7 +1284,7 @@
   border-radius: 18px;
   background: var(--ph-glass);
   box-shadow: var(--ph-edge);
-  color: #fff;
+  color: var(--night-1);
   font: 500 13px/16px var(--font);
   text-align: start;
   white-space: nowrap;
@@ -1303,12 +1303,12 @@
   font-weight: 600;
 }
 .ph-tiles [aria-current='true'] {
-  background: #fff;
+  background: var(--night-btn);
   box-shadow: none;
-  color: #14152b;
+  color: var(--night-btn-on);
 }
 .ph-tiles [aria-current='true'] svg {
-  color: #4a3fd0;
+  color: var(--night-btn-mark);
 }
 :root .ph-panel .folders-scroll {
   position: relative;
@@ -1888,13 +1888,13 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: #fff;
-    color: #14152e;
+    background: var(--night-btn);
+    color: var(--night-btn-on);
     transition: background-color 160ms, color 160ms, transform 160ms;
   }
   .ph-send:disabled {
     background: var(--ph-glass);
-    color: rgb(255 255 255 / 0.55);
+    color: rgb(var(--on-night) / 0.55);
   }
   .ph-send:active:not(:disabled) {
     transform: scale(0.93);

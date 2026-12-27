@@ -12,7 +12,10 @@ import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
 import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
 import { useBack } from '../phone/back'
 import { useWide } from '../wide'
+import { lookOf } from '../themes'
+import type { Look } from '../themes'
 import { Icon } from './Icon'
+import { ThemePick } from './ThemePick'
 
 import { RealUsers } from './RealUsers'
 import { SignatureSet } from './SignatureSet'
@@ -20,9 +23,15 @@ import { UsersPanel } from './UsersPanel'
 import { PROBLEMS } from '../problems'
 import type { Problem } from '../problems'
 
-type Section = 'general' | 'signatures' | 'templates' | 'colours' | 'users' | 'problems'
+type Section = 'general' | 'look' | 'signatures' | 'templates' | 'colours' | 'users' | 'problems'
 
 interface Props {
+  /** Opens on this section */
+  at?: Section
+  look: Look
+  onLook: (l: Look) => void
+  dark: boolean
+  onDark: (v: boolean) => void
   role: 'admin' | 'staff'
   accounts: Account[]
   onSignatures: (accountId: string, list: Signature[], newId: string, replyId: string) => void
@@ -61,6 +70,7 @@ interface Props {
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
+  { id: 'look', label: 'Theme' },
   { id: 'signatures', label: 'Signatures' },
   { id: 'templates', label: 'Templates' },
   { id: 'colours', label: 'Colour categories' },
@@ -285,7 +295,7 @@ function TitleRow({ title, onSave }: { title: string; onSave: (t: string) => Pro
 }
 
 export function SettingsPage(p: Props) {
-  const [section, setSection] = useState<Section>('general')
+  const [section, setSection] = useState<Section>(p.at ?? 'general')
   const [editing, setEditing] = useState<Template | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const isAdmin = p.role === 'admin'
@@ -454,6 +464,22 @@ export function SettingsPage(p: Props) {
                 <button type="button" className="btn" disabled={p.notifications !== 'default'} onClick={p.onEnableNotifications}>
                   Turn on
                 </button>
+              </Row>
+            </section>
+          )}
+
+          {section === 'look' && (
+            <section className="card" aria-labelledby="h-look">
+              <h2 id="h-look" className="card-title">
+                Theme
+              </h2>
+              <ThemePick look={p.look} dark={p.dark} onLook={p.onLook} />
+              <Row title="Mail background">
+                {lookOf(p.look).shade ? (
+                  <span className="theme-now">{lookOf(p.look).shade === 'dark' ? 'Always dark' : 'Always light'}</span>
+                ) : (
+                  <Segmented label="Mail background" value={p.dark ? 'dark' : 'light'} onChange={(v) => p.onDark(v === 'dark')} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} />
+                )}
               </Row>
             </section>
           )}

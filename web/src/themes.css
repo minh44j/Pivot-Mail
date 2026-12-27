@@ -1,0 +1,371 @@
+/*
+  The themes (Minhaj, 2026-12-27: "different type of themes, to change the purple", drawn first and approved): Night (the first one), Graphite,
+  Pearl and Emerald. A theme is only the values below: the ground behind the mail, its light, and the letters and buttons that stand on it.
+  desk.css and phone.css never name a colour of the ground themselves. THE MESSAGE LIST IS NOT TOUCHED by any theme (index.css gives it its own).
+  Which themes are always light or dark: themes.ts. `[data-look]` works on any box, so the small pictures in Settings are drawn with the real values.
+*/
+:root,
+[data-look='night'] {
+  --night: #0b0c24;
+  --on-night: 255 255 255; /* letters and thin lines on the ground, for rgb(var() / alpha) */
+  --night-1: #ffffff;
+  --night-2: #d5d8f3;
+  --night-3: #aeb2d8;
+  --night-glass: rgb(255 255 255 / 0.11);
+  --night-edge: rgb(255 255 255 / 0.13);
+  --night-card-1: rgb(255 255 255 / 0.13);
+  --night-card-2: rgb(255 255 255 / 0.065);
+  --night-pick: rgb(255 255 255 / 0.2);
+  --night-btn: #ffffff;
+  --night-btn-hover: #e6e9ff;
+  --night-btn-on: #0b0c24;
+  --night-btn-mark: #4a3fd0;
+  --night-lit: #8fc0ff;
+  --night-lit-text: #bcd8ff;
+  --night-dot: #0f1030;
+  --night-chip: #3a3c63;
+  --night-strip: rgb(38 40 78 / 0.72);
+  --night-flag: #ffb86b;
+  --night-warn: #ffb4ab;
+  --night-scheme: dark;
+  --night-main: #0b0c24; /* Reply and Send on a light mail */
+  --arc-1: #4f8dff;
+  --arc-2: #8fc0ff;
+  --arc-3: #a58bff;
+  --arc-4: #7a4dff;
+  --arc-run: #e4efff;
+  --glow-1: #4b63ff;
+  --glow-2: #3b2fb8;
+  --glow-3: #1b1750;
+  --glow: 0.62;
+  --home-line: #8f9cf5;
+}
+[data-look='graphite'] {
+  --night: #0d0e10;
+  --on-night: 255 255 255;
+  --night-1: #ffffff;
+  --night-2: #d3d6db;
+  --night-3: #a4a9b2;
+  --night-glass: rgb(255 255 255 / 0.09);
+  --night-edge: rgb(255 255 255 / 0.12);
+  --night-card-1: rgb(255 255 255 / 0.115);
+  --night-card-2: rgb(255 255 255 / 0.05);
+  --night-pick: rgb(255 255 255 / 0.17);
+  --night-btn: #ffffff;
+  --night-btn-hover: #e7e9ec;
+  --night-btn-on: #0d0e10;
+  --night-btn-mark: #3c4450;
+  --night-lit: #dfe5ee;
+  --night-lit-text: #eef2f7;
+  --night-dot: #141518;
+  --night-chip: #3c3f45;
+  --night-strip: rgb(44 46 51 / 0.72);
+  --night-flag: #ffb86b;
+  --night-warn: #ffb4ab;
+  --night-scheme: dark;
+  --night-main: #0d0e10;
+  --arc-1: #7d8796;
+  --arc-2: #eef2f7;
+  --arc-3: #b3bdcb;
+  --arc-4: #6d7684;
+  --arc-run: #ffffff;
+  --glow-1: #8f9bb0;
+  --glow-2: #4a5160;
+  --glow-3: #23262d;
+  --glow: 0.4;
+  --home-line: #8f9bb0;
+}
+[data-look='pearl'] {
+  --night: #e4e9f0;
+  --on-night: 20 30 55;
+  --night-1: #14171d;
+  --night-2: #3f4652;
+  --night-3: #545c69;
+  --night-glass: rgb(255 255 255 / 0.72);
+  --night-edge: rgb(20 30 55 / 0.09);
+  --night-card-1: rgb(255 255 255 / 0.82);
+  --night-card-2: rgb(255 255 255 / 0.55);
+  --night-pick: rgb(20 30 55 / 0.1);
+  --night-btn: #14171d;
+  --night-btn-hover: #2c313b;
+  --night-btn-on: #ffffff;
+  --night-btn-mark: #9cc2ff;
+  --night-lit: #2f6fe4;
+  --night-lit-text: #1f57bd;
+  --night-dot: #e4e9f0;
+  --night-chip: #4a5260;
+  --night-strip: rgb(255 255 255 / 0.8);
+  --night-flag: #a84f00;
+  --night-warn: #b3261e;
+  --night-scheme: light;
+  --night-main: #14171d;
+  --arc-1: #a9c3ec;
+  --arc-2: #5b93ea;
+  --arc-3: #7fb0f3;
+  --arc-4: #a9c3ec;
+  --arc-run: #2f6fe4;
+  --glow-1: #ffffff;
+  --glow-2: #c4d8f5;
+  --glow-3: #c4d8f5;
+  --glow: 0.95;
+  --home-line: #7fa9ea;
+}
+[data-look='emerald'] {
+  --night: #04201c;
+  --on-night: 224 255 245;
+  --night-1: #ffffff;
+  --night-2: #cfe8e0;
+  --night-3: #a2c6bb;
+  --night-glass: rgb(255 255 255 / 0.11);
+  --night-edge: rgb(255 255 255 / 0.13);
+  --night-card-1: rgb(214 255 241 / 0.14);
+  --night-card-2: rgb(214 255 241 / 0.065);
+  --night-pick: rgb(214 255 241 / 0.19);
+  --night-btn: #ffffff;
+  --night-btn-hover: #e2f5ee;
+  --night-btn-on: #04201c;
+  --night-btn-mark: #0a7a5c;
+  --night-lit: #86f2d0;
+  --night-lit-text: #b3f7e2;
+  --night-dot: #0a2b25;
+  --night-chip: #24514a;
+  --night-strip: rgb(24 66 58 / 0.72);
+  --night-flag: #ffb86b;
+  --night-warn: #ffb4ab;
+  --night-scheme: dark;
+  --night-main: #04201c;
+  --arc-1: #1fb98f;
+  --arc-2: #86f2d0;
+  --arc-3: #7fd8e8;
+  --arc-4: #1f9bb0;
+  --arc-run: #e0fff5;
+  --glow-1: #14b48c;
+  --glow-2: #0b6a58;
+  --glow-3: #06352d;
+  --glow: 0.6;
+  --home-line: #3fbf9b;
+}
+
+/* ---------- the one colour on the mail side (links, the unread mark, the picked choice) follows the theme ---------- */
+:root[data-look='graphite'],
+:root[data-look='graphite'] .look {
+  --accent: #9fb4d0;
+  --accent-text: #c3d2e6;
+}
+:root[data-look='pearl'],
+:root[data-look='pearl'] .look {
+  --accent: #2f6fe4;
+  --accent-text: #1f57bd;
+  --accent-fill: #14171d;
+  --accent-fill-hover: #2c313b;
+}
+:root[data-look='emerald'],
+:root[data-look='emerald'] .look {
+  --accent: #0b8a68;
+  --accent-text: #0a6e54;
+}
+:root[data-look='emerald'][data-theme='light'],
+:root[data-look='emerald'][data-theme='light'] .look {
+  --accent-fill: #04201c;
+  --accent-fill-hover: #0d3d35;
+}
+:root[data-look='emerald'][data-theme='dark'],
+:root[data-look='emerald'][data-theme='dark'] .look {
+  --accent: #4fd3ad;
+  --accent-text: #86e6c9;
+}
+
+/* ---------- Pearl: white on pale, so the sheet needs a soft shadow to stand out, and the mailbox dots their darker colours ---------- */
+@media (min-width: 900px) {
+  :root[data-look='pearl'] .workspace::before {
+    content: '';
+    grid-area: 2 / 2 / -1 / -1;
+    border-radius: var(--r-sheet);
+    box-shadow: 0 8px 30px rgb(24 38 70 / 0.13);
+    pointer-events: none;
+  }
+  :root[data-look='pearl'] .workspace > .folders {
+    --acc-1: #2f9fd6;
+    --acc-2: #d9602f;
+    --acc-3: #8a9616;
+    --acc-4: #a265df;
+    --acc-5: #1f9e78;
+    --acc-6: #d64b80;
+    --acc-7: #5570dc;
+    --acc-8: #b57a14;
+  }
+  :root[data-look='pearl'] .acc-dot {
+    box-shadow: none;
+  }
+}
+
+/* ---------- choosing one ---------- */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.theme-tile {
+  display: block;
+  min-width: 0;
+  padding: 6px 6px 11px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: box-shadow var(--t-open) var(--ease), background-color var(--t-open) var(--ease);
+}
+.theme-tile[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--label);
+}
+@media (hover: hover) {
+  .theme-tile:not([aria-checked='true']):hover {
+    background: var(--fill);
+  }
+}
+.theme-pic {
+  --sheet: #ffffff;
+  --words: #6c6c76;
+  --blank: #ececf0;
+  position: relative;
+  display: flex;
+  gap: 6px;
+  height: 104px;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--night);
+}
+.theme-pic[data-dark] {
+  --sheet: #19191c;
+  --words: #9a9aa4;
+  --blank: #2e2e33;
+}
+.theme-pic svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.theme-pic > span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.theme-pic i {
+  display: block;
+  flex: none;
+  height: 4px;
+  border-radius: 2px;
+}
+.tpc-strip {
+  gap: 5px;
+  padding-top: 4px;
+}
+.theme-pic .tpc-strip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.tpc-card {
+  flex: 0 0 24%;
+  gap: 7px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  background: linear-gradient(var(--night-card-1), var(--night-card-2));
+  box-shadow: inset 0 0 0 1px var(--night-edge);
+}
+.tpc-card i {
+  background: var(--night-2);
+  opacity: 0.65;
+}
+.theme-pic .tpc-card i:first-child {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--night-btn);
+  opacity: 1;
+}
+.tpc-sheet {
+  flex: 1;
+  min-width: 0;
+  gap: 9px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  background: var(--sheet);
+}
+.tpc-sheet i {
+  background: var(--words);
+}
+.tpc-sheet > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.theme-pic .tpc-sheet > span i:first-child {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--blank);
+}
+.tpc-sheet > span i:last-child {
+  flex: 1;
+  opacity: 0.55;
+}
+.theme-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 9px 6px 0;
+}
+.theme-name > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.theme-name :is(strong, small) {
+  display: block;
+}
+.theme-name strong {
+  font-size: var(--fs-read);
+  font-weight: var(--fw-strong);
+  line-height: 19px;
+}
+.theme-name small {
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 17px;
+}
+.theme-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: var(--on-fill);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity var(--t-open) var(--ease), transform var(--t-open) var(--ease);
+}
+[aria-checked='true'] > .theme-name > .theme-tick {
+  opacity: 1;
+  transform: none;
+}
+.theme-now {
+  margin-left: auto;
+  color: var(--label-3);
+}
+.phone-app .ph-card .themes {
+  padding: 8px;
+  gap: 6px;
+}
+@media (max-width: 899px) {
+  .theme-pic { height: 92px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-tile, .theme-tick { transition: none; }
+}

@@ -16,9 +16,9 @@ export function DeskHome({ name, counts }: { name: string; counts: HomeCount[] }
         <svg className="dh-lines" viewBox="0 0 640 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="dh-line" x1="0" x2="1">
-              <stop offset="0" stopColor="#8f9cf5" stopOpacity="0" />
-              <stop offset="0.5" stopColor="#8f9cf5" stopOpacity="0.55" />
-              <stop offset="1" stopColor="#a58bff" stopOpacity="0" />
+              <stop offset="0" style={{ stopColor: 'var(--home-line)', stopOpacity: 0 }} />
+              <stop offset="0.5" style={{ stopColor: 'var(--home-line)', stopOpacity: 0.55 }} />
+              <stop offset="1" style={{ stopColor: 'var(--home-line)', stopOpacity: 0 }} />
             </linearGradient>
           </defs>
           <g fill="none" stroke="url(#dh-line)" strokeWidth="1.4">

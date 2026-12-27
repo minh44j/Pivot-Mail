@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../components/Icon'
+import { ThemePick } from '../components/ThemePick'
+import { lookOf } from '../themes'
 import type { IconName } from '../components/Icon'
 import { ContextMenu } from '../components/ContextMenu'
 import type { MenuEntry } from '../components/ContextMenu'
@@ -506,9 +508,13 @@ function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertB
         {row('forward', 'To the right', <em>{label(swipes.right)}</em>, () => setPick('right'))}
         {row('reply', 'To the left', <em>{label(swipes.left)}</em>, () => setPick('left'))}
       </div>
-      <h2>Look</h2>
+      <h2>Theme</h2>
       <div className="ph-card">
-        {row(bar.dark ? 'moon' : 'sun', 'Dark mode', null, () => bar.onDark(!bar.dark), { sw: bar.dark })}
+        <ThemePick look={bar.look} dark={bar.dark} onLook={bar.onLook} />
+        {!lookOf(bar.look).shade && row(bar.dark ? 'moon' : 'sun', 'Dark mode', null, () => bar.onDark(!bar.dark), { sw: bar.dark })}
+      </div>
+      <h2>Mail list</h2>
+      <div className="ph-card">
         {row('threads', 'Group by conversation', null, () => bar.onThreaded(!bar.threaded), { sw: bar.threaded })}
       </div>
       <div className="ph-card">

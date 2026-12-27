@@ -4,9 +4,9 @@
   and the mail on one sheet with round corners. Loaded last. THE MESSAGE LIST IS NOT TOUCHED: only the sheet it stands on.
 */
 :root {
-  --night: #0b0c24;
-  --glass: rgb(255 255 255 / 0.11);
-  --glass-edge: inset 0 0 0 1px rgb(255 255 255 / 0.13);
+  /* the ground and all that stands on it: themes.css */
+  --glass: var(--night-glass);
+  --glass-edge: inset 0 0 0 1px var(--night-edge);
   --r-sheet: 22px;
 }
 .desk-arc {
@@ -24,7 +24,7 @@
 }
 .desk-arc-run {
   fill: none;
-  stroke: #e4efff;
+  stroke: var(--arc-run);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-dasharray: 9 91;
@@ -120,31 +120,31 @@
   :root .workspace > .splitter[data-kind='folders'] { top: 24px; left: calc(var(--fw) - var(--gap)); }
   :root .workspace > .splitter[data-kind='list'] { left: calc(var(--fw) + var(--list-w, 400px) - 5px); }
   :root .workspace > .splitter[data-kind='height'] { top: calc(var(--desk-top) + var(--list-h, 50%) - 5px); bottom: auto; left: var(--fw); right: 12px; }
-  .splitter[data-kind='folders']::before { background: #8fc0ff; }
-  .splitter[data-kind='folders'] .splitter-grip { background: #fff; }
+  .splitter[data-kind='folders']::before { background: var(--night-lit); }
+  .splitter[data-kind='folders'] .splitter-grip { background: var(--night-1); }
 
   /* ---------- everything that stands on the blue: light letters, whatever the theme ---------- */
   .app > .rail,
   .workspace > .folders {
-    --label: #ffffff;
-    --label-2: #d5d8f3;
-    --label-3: #aeb2d8;
-    --separator: rgb(255 255 255 / 0.14);
-    --fill: rgb(255 255 255 / 0.1);
-    --fill-2: rgb(255 255 255 / 0.15);
-    --hover-bg: rgb(255 255 255 / 0.09);
-    --selection: rgb(255 255 255 / 0.2);
-    --accent: #8fc0ff;
-    --accent-text: #bcd8ff;
-    --accent-fill: #ffffff;
-    --accent-fill-hover: #e6e9ff;
-    --on-fill: #0b0c24;
-    --line-strong: rgb(255 255 255 / 0.45);
-    --ink-orange: #ffb86b;
+    --label: var(--night-1);
+    --label-2: var(--night-2);
+    --label-3: var(--night-3);
+    --separator: rgb(var(--on-night) / 0.14);
+    --fill: rgb(var(--on-night) / 0.1);
+    --fill-2: rgb(var(--on-night) / 0.15);
+    --hover-bg: rgb(var(--on-night) / 0.09);
+    --selection: var(--night-pick);
+    --accent: var(--night-lit);
+    --accent-text: var(--night-lit-text);
+    --accent-fill: var(--night-btn);
+    --accent-fill-hover: var(--night-btn-hover);
+    --on-fill: var(--night-btn-on);
+    --line-strong: rgb(var(--on-night) / 0.45);
+    --ink-orange: var(--night-flag);
     color: var(--label);
   }
   :is(.rail, .folders) :focus-visible {
-    outline: 2px solid #8fc0ff;
+    outline: 2px solid var(--night-lit);
     outline-offset: 1px;
   }
 
@@ -163,7 +163,7 @@
     padding: 14px 0 12px;
   }
   .rail hr {
-    border-color: rgb(255 255 255 / 0.18);
+    border-color: rgb(var(--on-night) / 0.18);
   }
   :root .rail :is(.rail-btn, .tp-icon) {
     width: 42px;
@@ -172,11 +172,11 @@
     color: var(--label-2);
   }
   :root .rail :is(.rail-btn, .tp-icon):is(:hover, [aria-expanded='true']) {
-    color: #fff;
+    color: var(--night-1);
   }
   :root .rail .rail-btn.rail-new {
-    background: #fff;
-    color: var(--night);
+    background: var(--night-btn);
+    color: var(--night-btn-on);
   }
   :root .rail-acc {
     width: 56px;
@@ -194,25 +194,25 @@
   :root .rail-acc.rail-all > span {
     background: var(--glass);
     box-shadow: var(--glass-edge);
-    color: #fff;
+    color: var(--night-1);
   }
   :root .rail-acc.rail-all[aria-current='true'] > span {
-    background: #fff;
-    color: var(--night);
+    background: var(--night-btn);
+    color: var(--night-btn-on);
   }
   :root .rail-acc:not([aria-current='true']):hover > span {
-    box-shadow: 0 0 0 2px var(--night), 0 0 0 3.5px rgb(255 255 255 / 0.35);
+    box-shadow: 0 0 0 2px var(--night), 0 0 0 3.5px rgb(var(--on-night) / 0.35);
   }
   :root .rail-acc[aria-current='true'] > span {
-    box-shadow: 0 0 0 2.5px var(--night), 0 0 0 5px #8fc0ff;
+    box-shadow: 0 0 0 2.5px var(--night), 0 0 0 5px var(--night-lit);
   }
   :root .rail-acc > i {
     top: 6px;
     right: 9px;
     width: 9px;
     height: 9px;
-    border-color: #0f1030;
-    background: #8fc0ff;
+    border-color: var(--night-dot);
+    background: var(--night-lit);
   }
   :root .rail .tp-count {
     top: 3px;
@@ -231,8 +231,8 @@
     height: 36px;
   }
   :root:root:root .rail .tp-avatar-icon {
-    background: #fff;
-    color: var(--night);
+    background: var(--night-btn);
+    color: var(--night-btn-on);
     font-size: var(--fs-body);
   }
 
@@ -241,8 +241,8 @@
     padding: 0;
     border: 0;
     border-radius: var(--r-sheet);
-    background: linear-gradient(rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.065) 220px);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.11);
+    background: linear-gradient(var(--night-card-1), var(--night-card-2) 220px);
+    box-shadow: inset 0 0 0 1px var(--night-edge);
   }
   /* one bright colour per mailbox, to be seen on the blue */
   .folders {
@@ -295,7 +295,7 @@
   }
   :root .folders-scroll {
     padding: 0 10px 20px;
-    scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+    scrollbar-color: rgb(var(--on-night) / 0.28) transparent;
     -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
     mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
   }
@@ -310,7 +310,7 @@
     min-height: 24px;
     align-items: center;
     justify-content: center;
-    background: #3a3c63;
+    background: var(--night-chip);
     color: #fff;
   }
   :root .folder.all-inboxes {
@@ -321,7 +321,7 @@
   }
   :root .folder .count,
   :root .mailbox-head .count {
-    color: #fff;
+    color: var(--night-1);
     font-weight: var(--fw-strong);
   }
   :root .mailbox-head strong {
@@ -638,7 +638,7 @@
     padding: 0 12px 18px 24px;
     overflow: hidden;
     background: var(--night);
-    color: #fff;
+    color: var(--night-1);
   }
   .composer-head > :not(.desk-arc) {
     position: relative;
@@ -652,16 +652,16 @@
     letter-spacing: -0.01em;
   }
   :root .composer-head .muted {
-    color: #c3c6e8;
+    color: var(--night-2);
   }
   :root .composer-head .save-warn {
-    color: #ffb4ab;
+    color: var(--night-warn);
   }
   :root .composer-head :is(.icon-btn, .cz-zoom) {
     border: 0;
     background: var(--glass);
     box-shadow: var(--glass-edge);
-    color: #fff;
+    color: var(--night-1);
   }
   :root .composer-head .icon-btn {
     width: 36px;
@@ -669,7 +669,7 @@
     border-radius: 11px;
   }
   :root .composer-head .icon-btn:hover {
-    background: rgb(255 255 255 / 0.2);
+    background: var(--night-pick);
   }
   :root .composer-head .cz-zoom {
     height: 36px;
@@ -679,7 +679,7 @@
     height: 36px;
     background: none;
     box-shadow: none;
-    color: #fff;
+    color: var(--night-1);
   }
   :root .composer > .composer-body {
     z-index: 1;
@@ -753,7 +753,7 @@
   .ds-shape {
     display: block;
     border-radius: 6px;
-    background: rgb(255 255 255 / 0.13) !important;
+    background: rgb(var(--on-night) / 0.13) !important;
     animation: ds-breathe 1.6s ease-in-out infinite alternate;
   }
   @keyframes ds-breathe { from { opacity: 0.55; } }
@@ -816,7 +816,7 @@
     white-space: nowrap;
   }
 }
-:root { --desk-main: var(--night); }
+:root { --desk-main: var(--night-main); }
 :root[data-theme='dark'] { --desk-main: var(--accent-fill); }
 @media (prefers-reduced-motion: reduce) {
   .desk-arc-run { display: none; }
@@ -824,7 +824,7 @@
 }
 
 /* the logo page: only for somebody this device does not know yet; the homepage or the app follows on the same blue */
-:root .splash { background: var(--night); color: #fff; }
+:root .splash { background: #0b0c24; color: #fff; }
 :root .splash p { color: #c9ccea; }
 .splash .brand-word { color: #fff; }
 .splash .splash-bar { background: rgb(255 255 255 / 0.18); }

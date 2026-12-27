@@ -31,6 +31,15 @@ Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/s
 - **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). The app on a Home Screen
   goes straight to the card; the desktop app has its own window. Pictures: `audit/tools/homeshots.cjs` makes them again from the sample mails when the look changes; never a real mail there.
 
+## Themes (Minhaj, 2026-12-27: "different type of themes, to change the purple", drawn first in Claude Design, "Build all three")
+
+Night (today's deep blue, what everyone has until they choose), Graphite (always dark, silver light), Pearl (light all over), Emerald (deep green). Chosen
+under Settings, Theme (also the picture menu) on a computer and under You on a phone: `ThemePick.tsx`; Light / Dark stays for Night and Emerald. Kept on the
+device (`pm.look`, `pm.theme`). A theme is ONLY the values in `web/src/themes.css` (`--night…`, `--arc…`, `--glow…`): never write a colour of the ground
+in desk.css, phone.css or an arc again. The list of themes stands in four places that must agree (`web/tests/themes.test.mts` checks it and the contrast):
+themes.css, `themes.ts`, `public/theme.js` (before the page is drawn), `GROUNDS` in `desktop/src/main.ts`. The homepage and sign-in are always Night. The
+MESSAGE LIST never changes with a theme. Check: `audit/tools/themes.cjs`. The design: https://claude.ai/artifact/QyEPXuXG9mzVgBRboFcCDL
+
 ## Speed (Minhaj, 2026-12-26: "our app is totally slow all over … make it lightning fast", STRICT)
 
 Fast means no waiting; the movements themselves keep their soft timings. After any change to starting, syncing, the list or alerts run

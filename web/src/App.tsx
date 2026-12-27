@@ -124,6 +124,8 @@ import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
 import type { EmptyKind } from './components/EmptyState'
 import type { SceneKind } from './components/EmptyScene'
+import { applyLook, isLook, lookOf } from './themes'
+import type { Look } from './themes'
 
 /** Wall-clock milliseconds; used by event handlers only (kept out of render logic). */
 /** How often Gmail is asked for changes while the tab is visible (hidden tabs: 60 s). */
@@ -187,7 +189,7 @@ const keptAway = (): AwaySend[] => {
 const EMPTY_SET: ReadonlySet<string> = new Set<string>()
 const EMPTY_PERF = { staff: [] as StaffMember[], days: new Map<string, DayStat[]>() }
 
-function usePersisted<T extends string | boolean>(key: string, initial: T, valid: (v: string) => boolean): [T, (v: T) => void] {
+function usePersisted<T extends string | boolean>(key: string, initial: T, valid: (v: string) => boolean): [T, (v: T) => void, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
     const raw = platform.storage.get(key)
     if (raw === null || !valid(raw)) return initial
@@ -200,7 +202,7 @@ function usePersisted<T extends string | boolean>(key: string, initial: T, valid
     },
     [key],
   )
-  return [value, set]
+  return [value, set, setValue] // the last one shows it here only: another window has kept it already
 }
 
 function useStored<T>(key: string, initial: T, valid: (v: unknown) => v is T): [T, (v: T) => void] {
@@ -269,22 +271,9 @@ export default function App() {
   const [showSmart, setShowSmart] = usePersisted<boolean>('pm.smart', true, (v) => v === 'true' || v === 'false')
   const [threaded, setThreaded] = usePersisted<boolean>('pm.threaded', true, (v) => v === 'true' || v === 'false')
   // Light unless the person switched to dark in the avatar menu (their choice is remembered). Applied to the page itself, so every screen follows.
-  const [theme, setTheme] = usePersisted<'light' | 'dark'>('pm.theme', 'light', (v) => v === 'light' || v === 'dark')
-  // Windows app: remember the theme so the window opens in the right colour next time (no white flash in dark mode).
-  useEffect(() => {
-    desktop()?.setTheme?.(theme)
-  }, [theme])
-  const themeSeen = useRef(theme)
-  useEffect(() => {
-    const root = document.documentElement
-    if (themeSeen.current !== theme) {
-      // The colours glide for a moment instead of snapping (see .theme-fade in index.css).
-      themeSeen.current = theme
-      root.classList.add('theme-fade')
-      window.setTimeout(() => root.classList.remove('theme-fade'), 450)
-    }
-    root.dataset.theme = theme
-  }, [theme])
+  const [theme, setTheme, showTheme] = usePersisted<'light' | 'dark'>('pm.theme', 'light', (v) => v === 'light' || v === 'dark')
+  // The theme (Settings, Theme): Night, Graphite, Pearl or Emerald. Graphite is always dark and Pearl always light; the others follow `theme`.
+  const [look, setLook, showLook] = usePersisted<Look>('pm.look', 'night', isLook)
   const [pane, setPane] = usePersisted<PaneLayout>('pm.pane', 'right', (v) => ['right', 'bottom', 'off'].includes(v))
   const [density, setDensity] = usePersisted<Density>('pm.density', 'comfortable', (v) => v === 'comfortable' || v === 'compact')
   /** 'density' or 'layout' for a moment after the person changes it: the list then glides to its new size / the panes fade into place. Marked in the same render as the change. */
@@ -353,7 +342,7 @@ export default function App() {
   }, [])
   const messagesRef = useRef<Message[]>(messages)
   const undoStack = useRef<Message[][]>([])
-  const [screen, setScreen] = useState<'mail' | 'performance' | 'settings'>('mail')
+  const [screen, setScreen] = useState<'mail' | 'performance' | 'settings' | 'themes'>('mail')
   const [panes, setPanes] = useStored<PaneSizes>('pm.panes', {}, isPanes)
   const setPane1 = (k: keyof PaneSizes, v: number | null) => {
     const next: PaneSizes = { ...panes }
@@ -377,6 +366,33 @@ export default function App() {
   }, [desktopSignedOut])
   /** False until the first list of mailboxes has arrived (or failed), so the app opens ready instead of empty. */
   const [accountsTried, setAccountsTried] = useState(kept !== null)
+  // Nobody signed in: the homepage and the sign-in page are drawn on Night.
+  const lookNow: Look = entered || authUser || (!sessionChecked && homeKnown()) ? look : 'night'
+  const shade = lookOf(lookNow).shade ?? theme
+  // The app on a computer remembers it, so its window opens in the right colour next time (no flash).
+  useEffect(() => {
+    desktop()?.setTheme?.(shade, lookNow)
+  }, [shade, lookNow])
+  const themeSeen = useRef(shade + lookNow)
+  useLayoutEffect(() => {
+    if (themeSeen.current !== shade + lookNow) {
+      // The colours glide for a moment instead of snapping (see .theme-fade in index.css).
+      themeSeen.current = shade + lookNow
+      const root = document.documentElement
+      root.classList.add('theme-fade')
+      window.setTimeout(() => root.classList.remove('theme-fade'), 450)
+    }
+    applyLook(lookNow, shade)
+  }, [shade, lookNow])
+  // Chosen in one window: the other windows (a mail or a new mail on its own) follow.
+  useEffect(() => {
+    const on = (e: StorageEvent) => {
+      if (e.key === 'pm.look' && isLook(e.newValue)) showLook(e.newValue)
+      if (e.key === 'pm.theme' && (e.newValue === 'light' || e.newValue === 'dark')) showTheme(e.newValue)
+    }
+    window.addEventListener('storage', on)
+    return () => window.removeEventListener('storage', on)
+  }, [showLook, showTheme])
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null)
   const [authError, setAuthError] = useState<string | null>(() => new URLSearchParams(window.location.search).get('auth_error'))
   // A signed-in person's role comes from the server. Only administrators may preview the staff view.
@@ -4105,8 +4121,13 @@ export default function App() {
 
   /** Settings open as a window over the mail (not a separate screen), so the header and folders stay in view behind it. */
   const settingsModal =
-    screen === 'settings' ? (
+    screen === 'settings' || screen === 'themes' ? (
       <SettingsPage
+        at={screen === 'themes' ? 'look' : undefined}
+        look={look}
+        onLook={setLook}
+        dark={shade === 'dark'}
+        onDark={(v) => setTheme(v ? 'dark' : 'light')}
         role={role}
         accounts={accounts}
         onSignatures={(id, list, newId, replyId) => setSigStore({ ...sigStore, [id]: { list, newId, replyId } })}
@@ -4213,8 +4234,11 @@ export default function App() {
 
   /** The controls around the mail: one set, shown as the rail and the folder heading on a computer, or as the top bar on a phone. */
   const bar: BarProps = {
-    dark: theme === 'dark',
+    dark: shade === 'dark',
     onDark: (v) => setTheme(v ? 'dark' : 'light'),
+    look,
+    onLook: setLook,
+    onThemes: () => setScreen('themes'),
     query,
     onQuery: setQuery,
     recent,

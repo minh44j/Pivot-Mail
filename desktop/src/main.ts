@@ -40,8 +40,9 @@ const MAC_DOWNLOAD_PAGE = 'https://github.com/minh44j/Pivot-Mail/releases/latest
 
 /** The colour behind every window before its page is drawn: the same as the page (--ground in static/*.css), so nothing flashes. */
 const ground = (dark?: boolean): string => (dark ? '#0f0f12' : '#e9eaee')
-/** The mail window: the deep blue of web/src/desk/desk.css (--night), the same in light and dark. */
-const NIGHT = '#0b0c24'
+/** The mail window: the ground of the theme the person chose (--night in web/src/themes.css). */
+const GROUNDS: Record<string, string> = { night: '#0b0c24', graphite: '#0d0e10', pearl: '#e4e9f0', emerald: '#04201c' }
+const mailGround = (): string => GROUNDS[settings.look ?? 'night'] ?? GROUNDS.night
 
 interface Settings {
   company?: Company
@@ -54,6 +55,8 @@ interface Settings {
   resumeMinimized?: boolean
   /** The person chose dark mode in Pivot Mail: the window opens dark too (no white flash). */
   dark?: boolean
+  /** The theme they chose (Night when none): the mail window opens on its colour. */
+  look?: string
   /** Mac: the one-time welcome alert was shown (it makes macOS ask for alert permission at once, not at the first mail). */
   macAlertsIntro?: boolean
   /** Mac: "Not now" to moving into Applications (not asked again). */
@@ -559,7 +562,7 @@ function createWindow(hidden = false, load = true): void {
     show: false,
     title: 'Pivot Mail',
     icon: nativeImage.createFromPath(asset('build', 'icon.png')),
-    backgroundColor: NIGHT,
+    backgroundColor: mailGround(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: asset('dist', 'preload.js'),
@@ -922,12 +925,15 @@ function bridge(): void {
     openSignIn()
   })
 
-  ipcMain.on('pm:theme', (e, theme: unknown) => {
+  ipcMain.on('pm:theme', (e, theme: unknown, look: unknown) => {
     if (!win || !fromApp(e) || (theme !== 'light' && theme !== 'dark')) return
     const dark = theme === 'dark'
-    if (!!settings.dark !== dark) {
+    const chosen = typeof look === 'string' && Object.hasOwn(GROUNDS, look) ? look : 'night'
+    if (!!settings.dark !== dark || (settings.look ?? 'night') !== chosen) {
       settings.dark = dark
+      settings.look = chosen
       saveSettings()
+      win.setBackgroundColor(mailGround())
     }
   })
 

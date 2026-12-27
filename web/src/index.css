@@ -5515,7 +5515,7 @@ a.btn.google.real:hover {
 
 /* ---- M1: changing the theme, list density or pane layout glides instead of snapping (Minhaj 2026-12-02) ---- */
 html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
-  transition: background-color var(--t-move) ease, color var(--t-move) ease, border-color var(--t-move) ease, fill var(--t-move) ease, stroke var(--t-move) ease, box-shadow var(--t-move) ease !important;
+  transition: background-color var(--t-move) ease, color var(--t-move) ease, border-color var(--t-move) ease, fill var(--t-move) ease, stroke var(--t-move) ease, stop-color var(--t-move) ease, box-shadow var(--t-move) ease !important;
 }
 .workspace[data-shift='density'] .row,
 .workspace[data-shift='density'] .kid { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1); }
