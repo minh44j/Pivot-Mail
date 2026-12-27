@@ -12,24 +12,22 @@ import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
 import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
 import { useBack } from '../phone/back'
 import { useWide } from '../wide'
-import { lookOf } from '../themes'
-import type { Look } from '../themes'
+import type { Look, Shade } from '../themes'
 import { Icon } from './Icon'
 import { ThemePick } from './ThemePick'
 
 import { RealUsers } from './RealUsers'
 import { SignatureSet } from './SignatureSet'
 import { UsersPanel } from './UsersPanel'
-import { PROBLEMS } from '../problems'
-import type { Problem } from '../problems'
 
-type Section = 'general' | 'look' | 'signatures' | 'templates' | 'colours' | 'users' | 'problems'
+type Section = 'general' | 'look' | 'signatures' | 'templates' | 'colours' | 'users'
 
 interface Props {
   /** Opens on this section */
   at?: Section
   look: Look
   onLook: (l: Look) => void
+  shades: Record<Look, Shade>
   dark: boolean
   onDark: (v: boolean) => void
   role: 'admin' | 'staff'
@@ -63,8 +61,6 @@ interface Props {
   city: string
   onCity: (v: string) => void
   onBack: () => void
-  sim: Problem | null
-  onSim: (p: Problem | null) => void
   onToast: (m: string) => void
 }
 
@@ -75,7 +71,6 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'templates', label: 'Templates' },
   { id: 'colours', label: 'Colour categories' },
   { id: 'users', label: 'Users and roles' },
-  { id: 'problems', label: 'Problem states' },
 ]
 
 function Switch(props: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -473,39 +468,14 @@ export function SettingsPage(p: Props) {
               <h2 id="h-look" className="card-title">
                 Theme
               </h2>
-              <ThemePick look={p.look} dark={p.dark} onLook={p.onLook} />
+              <ThemePick look={p.look} shades={p.shades} onLook={p.onLook} />
               <Row title="Mail background">
-                {lookOf(p.look).shade ? (
-                  <span className="theme-now">{lookOf(p.look).shade === 'dark' ? 'Always dark' : 'Always light'}</span>
-                ) : (
-                  <Segmented label="Mail background" value={p.dark ? 'dark' : 'light'} onChange={(v) => p.onDark(v === 'dark')} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} />
-                )}
+                <Segmented label="Mail background" value={p.dark ? 'dark' : 'light'} onChange={(v) => p.onDark(v === 'dark')} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} />
               </Row>
             </section>
           )}
 
           {section === 'users' && isAdmin && (p.signedIn ? <RealUsers onToast={p.onToast} /> : <UsersPanel onToast={p.onToast} />)}
-
-          {section === 'problems' && (
-            <section className="card" aria-labelledby="h-prob">
-              <h2 id="h-prob" className="card-title">
-                Preview problem states
-              </h2>
-              <p className="muted">See how Pivot Mail behaves when something goes wrong. Nothing is changed on your account. Full-screen states offer their own way back.</p>
-              {PROBLEMS.map((pr) => (
-                <Row key={pr.id} title={pr.label} hint={pr.hint}>
-                  <button type="button" className="btn" aria-pressed={p.sim === pr.id} onClick={() => p.onSim(pr.id)}>
-                    Show
-                  </button>
-                </Row>
-              ))}
-              <Row title="Back to normal" hint={p.sim ? `Currently showing: ${PROBLEMS.find((x) => x.id === p.sim)?.label}` : 'No problem is being simulated'}>
-                <button type="button" className="btn" disabled={!p.sim} onClick={() => p.onSim(null)}>
-                  Clear
-                </button>
-              </Row>
-            </section>
-          )}
 
           {section === 'signatures' && (
             <section className="card" aria-labelledby="h-sig">

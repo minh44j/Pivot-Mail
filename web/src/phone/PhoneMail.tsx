@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../components/Icon'
 import { ThemePick } from '../components/ThemePick'
-import { lookOf } from '../themes'
 import type { IconName } from '../components/Icon'
 import { ContextMenu } from '../components/ContextMenu'
 import type { MenuEntry } from '../components/ContextMenu'
@@ -510,8 +509,8 @@ function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertB
       </div>
       <h2>Theme</h2>
       <div className="ph-card">
-        <ThemePick look={bar.look} dark={bar.dark} onLook={bar.onLook} />
-        {!lookOf(bar.look).shade && row(bar.dark ? 'moon' : 'sun', 'Dark mode', null, () => bar.onDark(!bar.dark), { sw: bar.dark })}
+        <ThemePick look={bar.look} shades={bar.shades} onLook={bar.onLook} />
+        {row(bar.dark ? 'moon' : 'sun', 'Dark mode', null, () => bar.onDark(!bar.dark), { sw: bar.dark })}
       </div>
       <h2>Mail list</h2>
       <div className="ph-card">

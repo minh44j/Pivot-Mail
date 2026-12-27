@@ -2,20 +2,23 @@
 export type Look = 'night' | 'graphite' | 'pearl' | 'emerald'
 export type Shade = 'light' | 'dark'
 
-/** `shade`: the mail itself is always light or always dark in this theme. `ground`: the colour behind everything (--night in themes.css; the clock's strip on a phone). */
-export const LOOKS: { id: Look; name: string; note: string; ground: string; shade?: Shade }[] = [
+/** Every theme has light and dark mail. `own`: this theme remembers its own choice and starts as this one (Night and Emerald share one, `pm.theme`).
+    `ground`: the colour behind everything (--night in themes.css; the clock's strip on a phone), `groundDark` when it is another one with dark mail. */
+export const LOOKS: { id: Look; name: string; note: string; ground: string; groundDark?: string; own?: Shade }[] = [
   { id: 'night', name: 'Night', note: 'Deep blue', ground: '#0b0c24' },
-  { id: 'graphite', name: 'Graphite', note: 'Dark, silver light', ground: '#0d0e10', shade: 'dark' },
-  { id: 'pearl', name: 'Pearl', note: 'Light all over', ground: '#e4e9f0', shade: 'light' },
+  { id: 'graphite', name: 'Graphite', note: 'Black and silver', ground: '#0d0e10', own: 'dark' },
+  { id: 'pearl', name: 'Pearl', note: 'Soft and pale', ground: '#e4e9f0', groundDark: '#222a37', own: 'light' },
   { id: 'emerald', name: 'Emerald', note: 'Deep green', ground: '#04201c' },
 ]
 export const isLook = (v: unknown): v is Look => LOOKS.some((l) => l.id === v)
+export const isShade = (v: unknown): v is Shade => v === 'light' || v === 'dark'
 export const lookOf = (id: Look) => LOOKS.find((l) => l.id === id) ?? LOOKS[0]
+export const groundOf = (id: Look, shade: Shade): string => (shade === 'dark' && lookOf(id).groundDark) || lookOf(id).ground
 
 /** Puts a theme on the page. Before anybody is signed in the page is always Night, as the homepage and the sign-in page are drawn on it. */
 export function applyLook(look: Look, shade: Shade): void {
   const root = document.documentElement
   root.dataset.theme = shade
   root.dataset.look = look
-  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = lookOf(look).ground
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = groundOf(look, shade)
 }

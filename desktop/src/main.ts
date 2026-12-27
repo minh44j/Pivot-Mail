@@ -42,7 +42,8 @@ const MAC_DOWNLOAD_PAGE = 'https://github.com/minh44j/Pivot-Mail/releases/latest
 const ground = (dark?: boolean): string => (dark ? '#0f0f12' : '#e9eaee')
 /** The mail window: the ground of the theme the person chose (--night in web/src/themes.css). */
 const GROUNDS: Record<string, string> = { night: '#0b0c24', graphite: '#0d0e10', pearl: '#e4e9f0', emerald: '#04201c' }
-const mailGround = (): string => GROUNDS[settings.look ?? 'night'] ?? GROUNDS.night
+const PEARL_DARK = '#222a37'
+const mailGround = (): string => (settings.look === 'pearl' && settings.dark ? PEARL_DARK : (GROUNDS[settings.look ?? 'night'] ?? GROUNDS.night))
 
 interface Settings {
   company?: Company

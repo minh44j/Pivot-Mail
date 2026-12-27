@@ -1,11 +1,11 @@
 import { Icon } from './Icon'
 import { LOOKS } from '../themes'
-import type { Look } from '../themes'
+import type { Look, Shade } from '../themes'
 
 const BOXES = ['#2b7ca8', '#bb5025', '#9558cc']
 
 /** The themes as small pictures of the app; a press changes the whole app at once. */
-export function ThemePick({ look, dark, onLook }: { look: Look; dark: boolean; onLook: (l: Look) => void }) {
+export function ThemePick({ look, shades, onLook }: { look: Look; shades: Record<Look, Shade>; onLook: (l: Look) => void }) {
   const move = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
     if (!step) return
@@ -18,7 +18,7 @@ export function ThemePick({ look, dark, onLook }: { look: Look; dark: boolean; o
     <div className="themes" role="radiogroup" aria-label="Theme" onKeyDown={move}>
       {LOOKS.map((l) => (
         <button key={l.id} type="button" role="radio" aria-checked={l.id === look} tabIndex={l.id === look ? 0 : -1} className="theme-tile" onClick={() => onLook(l.id)}>
-          <span className="theme-pic" data-look={l.id} data-dark={(l.shade ? l.shade === 'dark' : dark) || undefined} aria-hidden="true">
+          <span className="theme-pic" data-look={l.id} data-dark={shades[l.id] === 'dark' || undefined} aria-hidden="true">
             <svg viewBox="0 0 230 104" preserveAspectRatio="xMinYMin slice">
               <defs>
                 <radialGradient id={`tp-${l.id}`} cx="0.36" cy="0.05" r="0.62">

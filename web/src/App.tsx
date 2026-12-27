@@ -124,8 +124,8 @@ import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
 import type { EmptyKind } from './components/EmptyState'
 import type { SceneKind } from './components/EmptyScene'
-import { applyLook, isLook, lookOf } from './themes'
-import type { Look } from './themes'
+import { applyLook, isLook, isShade } from './themes'
+import type { Look, Shade } from './themes'
 
 /** Wall-clock milliseconds; used by event handlers only (kept out of render logic). */
 /** How often Gmail is asked for changes while the tab is visible (hidden tabs: 60 s). */
@@ -272,7 +272,11 @@ export default function App() {
   const [threaded, setThreaded] = usePersisted<boolean>('pm.threaded', true, (v) => v === 'true' || v === 'false')
   // Light unless the person switched to dark in the avatar menu (their choice is remembered). Applied to the page itself, so every screen follows.
   const [theme, setTheme, showTheme] = usePersisted<'light' | 'dark'>('pm.theme', 'light', (v) => v === 'light' || v === 'dark')
-  // The theme (Settings, Theme): Night, Graphite, Pearl or Emerald. Graphite is always dark and Pearl always light; the others follow `theme`.
+  // Graphite and Pearl remember their own light or dark; Night and Emerald share the one above.
+  const [graphite, setGraphite, showGraphite] = usePersisted<Shade>('pm.theme.graphite', 'dark', isShade)
+  const [pearl, setPearl, showPearl] = usePersisted<Shade>('pm.theme.pearl', 'light', isShade)
+  const shades: Record<Look, Shade> = { night: theme, graphite, pearl, emerald: theme }
+  // The theme (Settings, Theme): Night, Graphite, Pearl or Emerald.
   const [look, setLook, showLook] = usePersisted<Look>('pm.look', 'night', isLook)
   const [pane, setPane] = usePersisted<PaneLayout>('pm.pane', 'right', (v) => ['right', 'bottom', 'off'].includes(v))
   const [density, setDensity] = usePersisted<Density>('pm.density', 'comfortable', (v) => v === 'comfortable' || v === 'compact')
@@ -368,7 +372,8 @@ export default function App() {
   const [accountsTried, setAccountsTried] = useState(kept !== null)
   // Nobody signed in: the homepage and the sign-in page are drawn on Night.
   const lookNow: Look = entered || authUser || (!sessionChecked && homeKnown()) ? look : 'night'
-  const shade = lookOf(lookNow).shade ?? theme
+  const shade = shades[lookNow]
+  const onDark = (v: boolean) => ({ night: setTheme, emerald: setTheme, graphite: setGraphite, pearl: setPearl })[lookNow](v ? 'dark' : 'light')
   // The app on a computer remembers it, so its window opens in the right colour next time (no flash).
   useEffect(() => {
     desktop()?.setTheme?.(shade, lookNow)
@@ -388,11 +393,12 @@ export default function App() {
   useEffect(() => {
     const on = (e: StorageEvent) => {
       if (e.key === 'pm.look' && isLook(e.newValue)) showLook(e.newValue)
-      if (e.key === 'pm.theme' && (e.newValue === 'light' || e.newValue === 'dark')) showTheme(e.newValue)
+      const show = { 'pm.theme': showTheme, 'pm.theme.graphite': showGraphite, 'pm.theme.pearl': showPearl }[e.key ?? '']
+      if (show && isShade(e.newValue)) show(e.newValue)
     }
     window.addEventListener('storage', on)
     return () => window.removeEventListener('storage', on)
-  }, [showLook, showTheme])
+  }, [showLook, showTheme, showGraphite, showPearl])
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null)
   const [authError, setAuthError] = useState<string | null>(() => new URLSearchParams(window.location.search).get('auth_error'))
   // A signed-in person's role comes from the server. Only administrators may preview the staff view.
@@ -4127,7 +4133,8 @@ export default function App() {
         look={look}
         onLook={setLook}
         dark={shade === 'dark'}
-        onDark={(v) => setTheme(v ? 'dark' : 'light')}
+        onDark={onDark}
+        shades={shades}
         role={role}
         accounts={accounts}
         onSignatures={(id, list, newId, replyId) => setSigStore({ ...sigStore, [id]: { list, newId, replyId } })}
@@ -4168,11 +4175,6 @@ export default function App() {
         city={city}
         onCity={setCity}
         onBack={() => setScreen('mail')}
-        sim={sim}
-        onSim={(p) => {
-          setSim(p)
-          if (p) setScreen('mail')
-        }}
         onToast={showToast}
       />
     ) : null
@@ -4235,7 +4237,8 @@ export default function App() {
   /** The controls around the mail: one set, shown as the rail and the folder heading on a computer, or as the top bar on a phone. */
   const bar: BarProps = {
     dark: shade === 'dark',
-    onDark: (v) => setTheme(v ? 'dark' : 'light'),
+    onDark,
+    shades,
     look,
     onLook: setLook,
     onThemes: () => setScreen('themes'),

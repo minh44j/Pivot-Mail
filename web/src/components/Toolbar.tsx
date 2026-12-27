@@ -5,7 +5,7 @@ import type { Account, Density, PaneLayout } from '../types'
 import { accountStyle } from '../accountColour'
 import { initials } from '../util'
 import { lookOf } from '../themes'
-import type { Look } from '../themes'
+import type { Look, Shade } from '../themes'
 import { BrandLogo } from './BrandLogo'
 import { greeting } from '../desk/greeting'
 import { Icon } from './Icon'
@@ -46,6 +46,7 @@ export interface BarProps {
   /** The theme (Night, Graphite, Pearl, Emerald), and the window to choose one */
   look: Look
   onLook: (l: Look) => void
+  shades: Record<Look, Shade>
   onThemes: () => void
   /** Email of the signed-in person, when real sign-in is used */
   signedInAs?: string
@@ -421,7 +422,7 @@ function AccountMenu({ p, side }: Part) {
                   Theme
                   <span className="theme-now">{lookOf(p.look).name}</span>
                 </button>
-                {!lookOf(p.look).shade && <button type="button" role="menuitemcheckbox" aria-checked={p.dark} className="menu-item theme-item" onClick={() => p.onDark(!p.dark)}>
+                <button type="button" role="menuitemcheckbox" aria-checked={p.dark} className="menu-item theme-item" onClick={() => p.onDark(!p.dark)}>
                   <span className="ph">
                     <Icon name={p.dark ? 'moon' : 'sun'} size={14} />
                   </span>
@@ -429,7 +430,7 @@ function AccountMenu({ p, side }: Part) {
                   <span className={`mini-switch${p.dark ? ' on' : ''}`} aria-hidden="true">
                     <span />
                   </span>
-                </button>}
+                </button>
                 <button
                   type="button"
                   role="menuitem"

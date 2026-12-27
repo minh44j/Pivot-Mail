@@ -33,9 +33,9 @@ Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/s
 
 ## Themes (Minhaj, 2026-12-27: "different type of themes, to change the purple", drawn first in Claude Design, "Build all three")
 
-Night (today's deep blue, what everyone has until they choose), Graphite (always dark, silver light), Pearl (light all over), Emerald (deep green). Chosen
-under Settings, Theme (also the picture menu) on a computer and under You on a phone: `ThemePick.tsx`; Light / Dark stays for Night and Emerald. Kept on the
-device (`pm.look`, `pm.theme`). A theme is ONLY the values in `web/src/themes.css` (`--night…`, `--arc…`, `--glow…`): never write a colour of the ground
+Night (today's deep blue, what everyone has until they choose), Graphite (black, silver light), Pearl (pale; with dark mail its own slate-blue ground), Emerald (deep green). Chosen
+under Settings, Theme (also the picture menu) on a computer and under You on a phone: `ThemePick.tsx`; every theme has Light / Dark (his wish the same day). Kept on the
+device (`pm.look`; `pm.theme` for Night and Emerald, `pm.theme.graphite` starting dark, `pm.theme.pearl` starting light). A theme is ONLY the values in `web/src/themes.css` (`--night…`, `--arc…`, `--glow…`): never write a colour of the ground
 in desk.css, phone.css or an arc again. The list of themes stands in four places that must agree (`web/tests/themes.test.mts` checks it and the contrast):
 themes.css, `themes.ts`, `public/theme.js` (before the page is drawn), `GROUNDS` in `desktop/src/main.ts`. The homepage and sign-in are always Night. The
 MESSAGE LIST never changes with a theme. Check: `audit/tools/themes.cjs`. The design: https://claude.ai/artifact/QyEPXuXG9mzVgBRboFcCDL
