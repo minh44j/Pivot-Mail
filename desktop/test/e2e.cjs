@@ -99,8 +99,12 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
   // two once shared a window and the sign-in was lost (seen on slow Macs, 2026-12-27).
   await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=bogus.ticket')
   await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=' + encodeURIComponent(ticket))
+  // the window the person sees: while a link is being judged there is another one, out of sight, that may close again
   let win = null
-  for (let i = 0; i < 100 && !win; i++) { await new Promise((r) => setTimeout(r, 200)); win = app.windows().find((w) => w.url().startsWith(BASE)) || null }
+  for (let i = 0; i < 100 && !win; i++) {
+    await new Promise((r) => setTimeout(r, 200))
+    if (await app.evaluate(({ BrowserWindow }, base) => BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.webContents.getURL().startsWith(base)), BASE)) win = app.windows().find((w) => w.url().startsWith(BASE)) || null
+  }
   ok('D59 a bogus link right before the real one: the sign-in is not lost', !!win)
   await win.waitForSelector('h1, h2', { timeout: 15000 }).catch(() => {}); await win.waitForTimeout(800)
   const after = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => ({ visible: w.isVisible(), url: w.webContents.getURL().slice(0, 30), size: w.getContentSize() })))
