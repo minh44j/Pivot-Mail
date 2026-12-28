@@ -66,6 +66,7 @@ import { SIG_HTML, dropDefaultInk, escapeHtml, htmlToPlain, textToHtml } from '.
 import { addressToken, bareAddress, contactsFromMail, displayName, hasContactPool, mergeContacts, setContactPool } from './data/contacts'
 import { isWhole, usableFile } from './whole'
 import { firstLines, forgetHere, keepFirstLines, keepHere, keptHere } from './instant'
+import { arabicFontOff } from './arabicFirst'
 import { DEFAULT_FONT, DEFAULT_SIZE, isFont, isSize, withFont } from './composeFont'
 import { setOwnDomains } from './logo'
 import type { Contact } from './data/contacts'
@@ -2392,7 +2393,7 @@ export default function App() {
       files.push({ name: at.name, mime: at.mime, bytes })
     }
     if (total > MAX_FILES_BYTES) throw new Error('toolarge')
-    const inlineOut = extractInlineImages(outgoingHtml(withFont(d.body, settingsValue.font)))
+    const inlineOut = extractInlineImages(outgoingHtml(withFont(arabicFontOff(d.body), settingsValue.font)))
     return toRaw(
       buildMime({
         from: { name: acc.name, email: acc.email },

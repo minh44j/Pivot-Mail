@@ -78,6 +78,11 @@ Fast means no waiting; the movements themselves keep their soft timings. After a
 "Smooth flow of typing", no hard blink: `SmoothCaret.tsx` glides and fades in the mail text on the computer. It was once taken out in a speed clean-up; never again.
 Check with `audit/tools/caret.cjs` (place, glide, fade) and `audit/tools/typing.cjs` (speed).
 
+## Arabic while writing (Minhaj, 2026-12-28: "why compose pane dont have our preferred arabic font?")
+
+Shown in Noto Kufi Arabic in the mail text and the signature editor, also inside text with a font of its own (`compose/arabicShown.ts`: a rule of the page for each font named, never
+a change to the mail). What is SENT does not name our font (`arabicFontOff`): a first font the reader lacks makes Outlook show Times New Roman. Check: `audit/tools/arabic.cjs`.
+
 ## Notices ("toasts") (Minhaj, 2026-12-23: "premium look, minimal and classy")
 
 `Notices.tsx`: a slim ink-dark pill in light and dark, only as wide as its words, a thin drawn sign in soft green / coral / grey, Undo behind a hairline (same

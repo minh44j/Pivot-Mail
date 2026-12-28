@@ -15,3 +15,12 @@ export function arabicFirst(html: string): string {
     tag.replace(/(\sstyle\s*=\s*)("[^"]*"|'[^']*')/i, (_a, k: string, v: string) => k + (v[0] ?? '') + arabicFirstCss(v.slice(1, -1)) + (v[0] ?? '')).replace(/(\sface\s*=\s*["'])/i, `$1${ARABIC_FONT}, `),
   )
 }
+
+/**
+ * Takes the font out of a mail's own words again: they are sent with the fonts they were written in. (Copying from the page can bring it along,
+ * and Outlook shows Times New Roman when the first font named is one the reader does not have.)
+ */
+export function arabicFontOff(html: string): string {
+  if (!html.includes(ARABIC_FONT)) return html
+  return html.replace(/<[a-z][^>]*>/gi, (tag) => tag.replace(/(&quot;|["'])Noto Kufi Arabic\1\s*,\s*|Noto Kufi Arabic\s*,\s*/g, ''))
+}

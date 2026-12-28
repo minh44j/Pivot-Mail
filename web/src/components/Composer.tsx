@@ -37,6 +37,7 @@ import { Icon } from './Icon'
 import { resizeComposer } from '../motion'
 import { WhenDialog } from './WhenDialog'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
+import { shownFont, useArabicShown } from '../compose/arabicShown'
 import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '../compose/paste'
 import { sendProblems } from '../compose/sendChecks'
 import type { SendProblem } from '../compose/sendChecks'
@@ -198,6 +199,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   // untouched, so Esc or Close dropped it without a word — audit 2026-11-23).
   const touched = useRef(Boolean(init.unsent))
   const ed = useRef<HTMLDivElement>(null)
+  useArabicShown(ed)
   const savedRange = useRef<Range | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [pickMail, setPickMail] = useState<string | null>(null)
@@ -1182,8 +1184,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             if (el) elNow.current = el
           }}
           className="editor"
-          // Written in the font it is sent in (Settings → General → Default font).
-          style={{ fontFamily: fontStack(font.family), fontSize: `${font.size}pt`, zoom: zoom === 100 ? undefined : zoom / 100 }}
+          // Written in the font it is sent in (Settings → General → Default font); Arabic letters in ours.
+          style={{ fontFamily: shownFont(fontStack(font.family)), fontSize: `${font.size}pt`, zoom: zoom === 100 ? undefined : zoom / 100 }}
           contentEditable
           suppressContentEditableWarning
           role="textbox"

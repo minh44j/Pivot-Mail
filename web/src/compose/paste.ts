@@ -1,3 +1,4 @@
+import { arabicFontOff } from '../arabicFirst'
 import { sanitizeHtml } from '../richtext'
 
 /**
@@ -44,7 +45,7 @@ export function inlineClipboardStyles(html: string): string {
 
 /** HTML from the clipboard, ready to be put in the mail: formatting kept, anything unsafe removed. */
 export function cleanPastedHtml(html: string): string {
-  const out = sanitizeHtml(inlineClipboardStyles(html), { rich: true })
+  const out = arabicFontOff(sanitizeHtml(inlineClipboardStyles(html), { rich: true }))
   // Tables pasted from Excel keep their cell borders together (as in Excel), not as double lines.
   const doc = new DOMParser().parseFromString(`<body>${out}</body>`, 'text/html')
   for (const t of Array.from(doc.querySelectorAll('table'))) {

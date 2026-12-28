@@ -1,3 +1,4 @@
+import { useArabicShown } from '../compose/arabicShown'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as RPointerEvent, ReactNode } from 'react'
 import { SIG_HTML, safeUrl, sanitizeHtml, signatureBody } from '../richtext'
@@ -43,6 +44,7 @@ export function SignatureEditor(props: { label: string; value: string; onChange:
   const { label, value, onChange } = props
   const wrap = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
+  useArabicShown(box)
   const file = useRef<HTMLInputElement>(null)
   const saved = useRef<Range | null>(null)
   const [empty, setEmpty] = useState(() => !value.trim())
