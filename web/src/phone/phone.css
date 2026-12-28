@@ -1893,38 +1893,70 @@
     background: var(--ph-night);
     box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
   }
-  .ph-writetop small {
-    animation: ph-fade 380ms ease-in-out;
-  }
   .composer .composer-head,
   .composer .composer-bar {
     display: none !important;
   }
-  .ph-writetop .ph-title {
-    padding-left: 4px;
+  /* One calm sheet, as in Apple's Mail (Minhaj, 2026-12-28, his reference: "very congested, tool bar shouldn't be there"):
+     round buttons, a large title, thin lines, the text on the same ground. */
+  :root .composer > .ph-writetop {
+    gap: 4px;
+    min-height: 0;
+    margin-top: calc(var(--safe-t) + 8px);
+    padding: 14px 18px 6px;
+    border-radius: 28px 28px 0 0;
+    background: var(--content);
   }
-  .ph-writetop .ph-title small {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  :root .ph-writetop .ph-ic {
+    width: 46px;
+    height: 46px;
+    color: var(--label);
+  }
+  :root .ph-writetop .ph-ic:first-child {
+    background: var(--fill);
+  }
+  :root .ph-writetop .ph-ic:active {
+    background: var(--fill-2);
+  }
+  .ph-writehead {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 8px 0 14px;
+  }
+  .ph-writehead h2 {
+    margin: 0;
+    color: var(--label);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 38px;
+    letter-spacing: -0.025em;
+  }
+  .ph-writehead small {
+    color: var(--label-2);
+    font-size: 13px;
+    animation: ph-fade 380ms ease-in-out;
+  }
+  .ph-writehead small.save-warn {
+    color: var(--c-red);
   }
   .ph-send {
     flex: none;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
-    margin: 0 4px 0 2px;
+    width: 46px;
+    height: 46px;
+    margin: 0 0 0 4px;
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: var(--night-btn);
-    color: var(--night-btn-on);
+    background: var(--accent-fill);
+    color: var(--on-fill);
     transition: background-color 160ms, color 160ms, transform 160ms;
   }
   .ph-send:disabled {
-    background: var(--ph-glass);
-    color: rgb(var(--on-night) / 0.55);
+    background: var(--fill);
+    color: var(--label-2);
   }
   .ph-send:active:not(:disabled) {
     transform: scale(0.93);
@@ -1934,8 +1966,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 6px 16px 0;
-    border-radius: 20px 20px 0 0;
+    padding: 0 18px;
+    border-radius: 0;
     background: var(--content);
     overflow-x: hidden;
     overflow-y: auto;
@@ -1945,19 +1977,77 @@
   .composer .composer-body > * {
     flex: none;
   }
-  .composer .field > span:first-child {
-    width: 58px;
+  :root .composer .composer-body > .field,
+  :root .composer .composer-body > .field:last-of-type {
+    min-height: 48px;
+    margin: 0;
+    align-items: center;
+    gap: 7px;
+  }
+  :root .composer .field:has(:focus-visible, input:focus) {
+    border-color: var(--separator);
+    box-shadow: none;
+  }
+  :root .composer .recip .field-inner {
+    gap: 7px;
+  }
+  :root .composer .field > span:first-child,
+  :root .composer .field-inner > span:first-child {
+    width: auto;
+    height: 47px;
+    min-height: 47px;
     flex: none;
-    font-size: 14px;
+    color: var(--label-2);
+    font-size: 16px;
+    line-height: 47px;
+  }
+  :root .composer .field > span:first-child::after,
+  :root .composer .field-inner > span:first-child::after {
+    content: ':' / '';
   }
   .composer .field input,
   .composer .field select {
     font-size: 16px;
   }
+  :root .composer .rwrap {
+    min-height: 47px;
+    padding: 9px 0 8px;
+  }
+  /* Nobody writes in this line: the empty box after the names takes no line of its own (a tap anywhere on it brings it back). */
+  .composer .rwrap:not(:focus-within) .rchip ~ input {
+    flex: 0 0 1px;
+    min-width: 0;
+    padding: 0;
+  }
+  .composer .rchip {
+    min-height: 30px;
+    font-size: 14px;
+  }
+  .composer .ph-ccfrom {
+    display: flex;
+    width: 100%;
+    padding: 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: none;
+    color: var(--label-2);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+  }
+  :root .composer .ph-ccfrom > .grow {
+    display: block;
+    flex: 1;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    line-height: 47px;
+    align-self: center;
+  }
   .composer .editor {
     flex: 1 0 auto !important;
     min-height: 180px;
-    padding: 14px 0 20px;
+    padding: 18px 0 calc(env(safe-area-inset-bottom, 0px) + 24px);
     overflow-x: auto;
     overflow-y: hidden;
   }
@@ -1969,9 +2059,28 @@
   }
   /* An iPhone's keyboard has a clear strip on top (the arrows and the tick): the page behind must not show through it. */
   :root.keyboard .composer:not(.going *) {
-    box-shadow: 0 60vh 0 0 var(--content);
+    box-shadow: 0 30vh 0 0 var(--content), 0 60vh 0 0 var(--content);
   }
-  /* The formatting bar sits on the keyboard. */
+  .keyboard .composer .editor {
+    padding-bottom: 24px;
+  }
+  /* A dark phone: written on the dark sheet itself, not in a white box. The colours are only turned over as they are shown (pictures
+     turned back), never changed: a light letter colour set here could be written into the mail by the phone's own editing. */
+  :root[data-theme='dark'] .composer .editor {
+    margin: 0;
+    padding-inline: 0;
+    border-radius: 0;
+    background: none;
+    caret-color: #3b82f6;
+    filter: invert(0.92) hue-rotate(180deg);
+  }
+  :root[data-theme='dark'] .composer .editor :is(img, video, [style*='background-image']) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+  /* The formatting bar sits on the keyboard, when it was asked for ("…", Text format). */
+  .composer:not(.ph-format) .format-bar {
+    display: none !important;
+  }
   :root .composer .format-bar {
     order: 99;
     position: sticky;
@@ -1980,7 +2089,7 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    margin: auto -16px 0;
+    margin: auto -18px 0;
     padding: 4px 10px calc(env(safe-area-inset-bottom, 0px) + 4px);
     overflow-x: auto;
     scrollbar-width: none;

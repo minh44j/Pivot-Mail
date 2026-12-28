@@ -718,6 +718,22 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   }, [phone])
   const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'templates' | 'signature'>(null)
   useBack(phone, () => close())
+  // On the phone the page is as calm as Apple's own Mail (Minhaj, 2026-12-28): Cc, Bcc and From are one line until it is tapped, and the
+  // formatting bar shows only when asked for under "…".
+  const [phoneAll, setPhoneAll] = useState(false)
+  const [phoneFormat, setPhoneFormat] = useState(false)
+  const fromField = (
+    <label className="field">
+      <span>From</span>
+      <select value={d.accountId} onChange={(e) => changeAccount(e.target.value)}>
+        {accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {phone ? a.email : `${a.name} <${a.email}>`}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   useEffect(() => (phone && ed.current ? fitQuote(ed.current) : undefined), [phone, d.accountId, d.plainText])
   const measure = () => setRect(readerBox())
   /** Folded to its title at the foot of the window, to read other mail while writing. */
@@ -796,7 +812,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
 
   return (
     <div
-      className={`composer${d.plainText ? ' plain' : ''}${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}${small ? ' mini' : ''}`}
+      className={`composer${d.plainText ? ' plain' : ''}${dragging ? ` drag drag-${dragging.zone}` : ''}${expanded && rect ? ' expanded' : ''}${small ? ' mini' : ''}${phoneFormat ? ' ph-format' : ''}`}
       style={expanded && rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height, right: 'auto', bottom: 'auto' } : undefined}
       role="dialog"
       aria-label="New message"
@@ -890,12 +906,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           <button type="button" className="ph-ic" onClick={close} aria-label="Close and keep draft">
             <Icon name="close" size={24} />
           </button>
-          <span className="ph-title">
-            <strong>{init.reply || /^(re|fwd?):/i.test(d.subject) ? (/^fwd?:/i.test(d.subject) ? 'Forward' : 'Reply') : 'New mail'}</strong>
-            <small key={saved} className={saved === 'failed' || saved === 'nopics' ? 'save-warn' : undefined}>
-              {saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : (accounts.find((a) => a.id === d.accountId)?.email ?? '')}
-            </small>
-          </span>
+          <span className="grow" />
           <button type="button" className="ph-ic" aria-label="Attach files" onClick={() => fileInput.current?.click()}>
             <Icon name="clip" size={20} />
           </button>
@@ -903,7 +914,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
             <Icon name="more" size={24} />
           </button>
           <button type="button" className="ph-send" aria-label="Send" disabled={!canSend} onClick={() => send()}>
-            <Icon name="send" size={20} />
+            <Icon name="arrowUp" size={24} />
           </button>
         </header>
       )}
@@ -1054,23 +1065,22 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         </button>
       </div>
       <div className="composer-body">
-        <label className="field">
-          <span>From</span>
-          <select value={d.accountId} onChange={(e) => changeAccount(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} &lt;{a.email}&gt;
-              </option>
-            ))}
-          </select>
-        </label>
+        {phone && (
+          <div className="ph-writehead">
+            <h2>{init.reply || /^(re|fwd?):/i.test(d.subject) ? (/^fwd?:/i.test(d.subject) ? 'Forward' : 'Reply') : 'New mail'}</h2>
+            <small key={saved} className={saved === 'failed' || saved === 'nopics' ? 'save-warn' : undefined}>
+              {saved === 'saving' ? 'Saving…' : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : ''}
+            </small>
+          </div>
+        )}
+        {!phone && fromField}
         <RecipientField
           label="To"
           value={d.to}
           onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, to: v }))}
           autoFocus={!d.to}
           rightSlot={
-            !showCc || !showBcc ? (
+            !phone && (!showCc || !showBcc) ? (
               <span className="field-links">
                 {!showCc && (
                   <button type="button" className="link" onClick={() => setShowCc(true)}>
@@ -1087,7 +1097,13 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           }
         />
         {showCc && <RecipientField label="Cc" value={d.cc} onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, cc: v }))} autoFocus={!d.cc && !opened.current.cc} />}
-        {showBcc && <RecipientField label="Bcc" value={d.bcc} onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, bcc: v }))} autoFocus={!d.bcc && !opened.current.bcc} />}
+        {showBcc && <RecipientField label="Bcc" value={d.bcc} onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, bcc: v }))} autoFocus={!phone && !d.bcc && !opened.current.bcc} />}
+        {phone && (phoneAll ? fromField : (
+          <button type="button" className="field ph-ccfrom" aria-label="Show Cc, Bcc and From" onClick={() => { setShowCc(true); setShowBcc(true); setPhoneAll(true) }}>
+            <span>{[!showCc && 'Cc', !showBcc && 'Bcc'].filter(Boolean).join('/')}{(!showCc || !showBcc) && ', '}From</span>
+            <span className="grow ellipsis">{accounts.find((a) => a.id === d.accountId)?.email}</span>
+          </button>
+        ))}
         {showReplyTo && <RecipientField label="Reply to" value={d.replyTo ?? ''} onChange={(v) => setD((p) => ({ ...p, replyTo: v }))} autoFocus={!d.replyTo} />}
         {(tips.length > 0 || d.readReceipt || d.followUpDays) && (
           <div className="mailtips" role="status">
@@ -1398,6 +1414,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
                     ...(mailsToAttach && mailAsFile ? [{ type: 'item', label: 'Attach an email…', icon: 'inbox', onSelect: () => setPickMail('') } as MenuEntry] : []),
                     ...(templates.length > 0 ? [{ type: 'item', label: 'Use a template…', icon: 'template', onSelect: () => window.setTimeout(() => setPhoneMenu('templates'), 0) } as MenuEntry] : []),
                     ...(mySigs.length > 0 ? [{ type: 'item', label: 'Signature…', icon: 'signature', onSelect: () => window.setTimeout(() => setPhoneMenu('signature'), 0) } as MenuEntry] : []),
+                    ...(d.plainText ? [] : [{ type: 'item', label: 'Text format', icon: phoneFormat ? 'check' : 'textColor', onSelect: () => setPhoneFormat((v) => !v) } as MenuEntry]),
                     { type: 'sep' },
                     { type: 'item', label: 'High importance', icon: d.importance === 'high' ? 'check' : 'importance', onSelect: () => setD((p) => ({ ...p, importance: p.importance === 'high' ? undefined : 'high' })) },
                     { type: 'item', label: 'Request a read receipt', icon: d.readReceipt ? 'check' : 'eye', onSelect: () => setD((p) => ({ ...p, readReceipt: !p.readReceipt })) },
