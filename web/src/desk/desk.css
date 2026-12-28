@@ -285,11 +285,14 @@
   :root .side-title .brand-word span {
     font-weight: var(--fw-strong);
   }
+  /* New mail: one pill, the words in the middle (his choice "A" of four, 2026-12-28) */
   :root .side-head .newsplit {
-    height: 42px;
-    border-radius: 13px;
+    height: 44px;
+    border-radius: var(--r-pill);
   }
   :root .side-head .nm-btn {
+    justify-content: center;
+    gap: 9px;
     font-size: var(--fs-read);
     font-weight: var(--fw-strong);
   }

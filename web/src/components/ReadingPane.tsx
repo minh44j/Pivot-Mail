@@ -261,7 +261,8 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   }
 
   // Gmail emoji reactions are small mails of their own: shown as chips on the mail they answer, not as mails.
-  const shown = messages.filter((m) => !m.reaction)
+  // The newest mail is on top, the oldest at the bottom (Minhaj, 2026-12-28). `messages` itself stays oldest first: replies and reactions count on it.
+  const shown = messages.filter((m) => !m.reaction).reverse()
   const reactionsOf = new Map<string, Reaction[]>()
   messages.forEach((r, i) => {
     if (!r.reaction) return

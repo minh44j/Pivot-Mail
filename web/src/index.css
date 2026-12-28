@@ -4074,17 +4074,6 @@ a.btn.google.real:hover {
   font-weight: var(--fw-strong);
 }
 .nm-btn:hover { background: #096a4f; }
-.newsplit-more {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  border: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 0 var(--r-md) var(--r-md) 0;
-  background: var(--brand-green-dark);
-  color: #fff;
-}
-.newsplit-more:hover { background: #096a4f; }
 .tp-icon {
   position: relative;
   display: grid;
@@ -4923,8 +4912,8 @@ a.btn.google.real:hover {
 .topbar .tb-search { border-color: var(--separator); background: var(--toolbar); }
 .topbar .tb-search:focus-within { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px rgba(0, 114, 198, 0.2); }
 .topbar .tp-avatar { border-color: var(--separator); }
-.nm-btn, .newsplit-more { background: var(--accent-fill); }
-.nm-btn:hover, .newsplit-more:hover { background: var(--accent-fill-hover); }
+.nm-btn { background: var(--accent-fill); }
+.nm-btn:hover { background: var(--accent-fill-hover); }
 .folder.active { background: var(--selection); color: var(--label); font-weight: var(--fw-strong); }
 :root[data-theme='dark'] .folder.active { color: #fff; }
 .row:hover:not([class*='tint-']) { background: var(--sel-bg); }
@@ -4952,13 +4941,12 @@ a.btn.google.real:hover {
   .tp-avatar-icon { width: 28px; height: 28px; }
   .cb { height: 32px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--fs-body); }
   .nm-btn { height: 32px; padding: 0 12px; font-size: var(--fs-read); gap: 6px; border-radius: var(--r-sm) 0 0 var(--r-sm); }
-  .newsplit-more { width: 28px; border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 }
 @media (max-width: 899px) {
   .topbar { background: linear-gradient(var(--ob) 0, var(--ob) calc(48px + env(safe-area-inset-top)), var(--toolbar) calc(48px + env(safe-area-inset-top))); }
 }
-:root[data-theme='dark'] .nm-btn, :root[data-theme='dark'] .newsplit-more { background: #1f6fb2; }
-:root[data-theme='dark'] .nm-btn:hover, :root[data-theme='dark'] .newsplit-more:hover { background: #1a5f9a; }
+:root[data-theme='dark'] .nm-btn { background: #1f6fb2; }
+:root[data-theme='dark'] .nm-btn:hover { background: #1a5f9a; }
 
 /* ---- ribbon row, smaller: New mail and every command button are 28px on one centre line ---- */
 @media (min-width: 900px) {
@@ -4967,7 +4955,6 @@ a.btn.google.real:hover {
   .cb svg { flex: none; }
   .cb-hamburger { height: 28px; }
   .nm-btn { height: 28px; padding: 0 10px; font-size: var(--fs-body); line-height: 1; gap: 5px; border-radius: var(--r-sm) 0 0 var(--r-sm); }
-  .newsplit-more { width: 24px; height: 28px; border-radius: 0 var(--r-sm) var(--r-sm) 0; }
   .newsplit { height: 28px; align-items: stretch; }
 }
 
@@ -5027,11 +5014,9 @@ a.btn.google.real:hover {
 
 /* pill shapes, like the name bar: New mail (with its arrow) and the Ref No. / Templates group */
 @media (min-width: 900px) {
-  .nm-btn { border-radius: var(--r-pill) 0 0 var(--r-pill); padding: 0 12px 0 15px; }
-  .newsplit-more { border-radius: 0 var(--r-pill) var(--r-pill) 0; width: 30px; padding-right: 3px; }
+  .nm-btn { border-radius: var(--r-pill); padding: 0 15px; }
 }
-.nm-btn { border-radius: var(--r-pill) 0 0 var(--r-pill); }
-.newsplit-more { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
+.nm-btn { border-radius: var(--r-pill); }
 
 /* room under the ribbon buttons */
 @media (min-width: 900px) {
@@ -5057,7 +5042,6 @@ a.btn.google.real:hover {
   .tp-main { grid-area: 1 / 2; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 8px; min-height: 40px; }
   .tp-main .newsplit { height: 32px; }
   .tp-main .nm-btn { height: 32px; padding: 0 14px 0 15px; font-size: var(--fs-body); }
-  .tp-main .newsplit-more { height: 32px; }
   .tp-ref { height: 32px; border: 1px solid var(--separator); border-radius: var(--r-pill); padding: 0 12px; }
 }
 @media (max-width: 899px) {
@@ -5065,7 +5049,6 @@ a.btn.google.real:hover {
   .tp-brand { grid-area: 1 / 1; }
   .tp-main > .newsplit { grid-area: 1 / 2; justify-self: end; height: 36px; }
   .tp-main > .newsplit .nm-btn { height: 36px; }
-  .tp-main > .newsplit .newsplit-more { height: 36px; }
   .tp-right { grid-area: 1 / 3; }
   .topbar .tb-search { grid-area: 2 / 1 / 3 / 4; }
   .tp-ref { display: none; }

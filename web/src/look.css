@@ -107,7 +107,7 @@
 }
 
 /* Black buttons: the label turns dark when the button turns light (dark theme). */
-:root :is(.btn.primary:not(.danger), .nm-btn, .newsplit-more, .composer-bar .primary, .badge) {
+:root :is(.btn.primary:not(.danger), .nm-btn, .composer-bar .primary, .badge) {
   color: var(--on-fill);
 }
 :root :is(.btn.primary:not(.danger), .composer-bar .primary) :is(svg, .ic) {
@@ -344,14 +344,14 @@
   border-radius: var(--r-md);
   background: var(--accent-fill);
 }
-:root .side-head :is(.nm-btn, .newsplit-more) {
+:root .side-head .nm-btn {
   height: 100%;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-:root .side-head :is(.nm-btn, .newsplit-more):hover {
+:root .side-head .nm-btn:hover {
   background: var(--accent-fill-hover);
 }
 :root .side-head .nm-btn {

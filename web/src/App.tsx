@@ -3070,7 +3070,7 @@ export default function App() {
   const [confirmEmpty, setConfirmEmpty] = useState(false)
   const [original, setOriginal] = useState<Message | null>(null)
   const threadOf = (m: Message): Message[] =>
-    (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort(oldestFirst)
+    (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort(newestFirst)
   const printThread = (m: Message) => {
     platform.printHtml(buildMessageDoc(threadOf(m), m.subject))
     showToast('Opening the print dialog. Choose "Save as PDF" to make a PDF.')
@@ -3259,7 +3259,7 @@ export default function App() {
   const copyEmail = async (target?: Message) => {
     const m = target ?? selectedRow?.msg
     if (!m) return
-    const msgs = (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort(oldestFirst)
+    const msgs = (threaded ? messages.filter((x) => x.accountId === m.accountId && x.threadId === m.threadId) : [m]).sort(newestFirst)
     const html = `<div data-pm-email="1">${msgs.map((x) => quote(x)).join('')}</div>`
     const text = msgs.map(plainEmail).join('\n________________________________\n')
     rememberCopiedEmail(text, html)

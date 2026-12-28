@@ -28,7 +28,8 @@ Nothing open: `DeskHome.tsx` (icon, greeting, unread / flagged / drafts) on WHIT
 Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/src/motion.ts`, `MOTION_DESIGN_SYSTEM.md`; other empty places keep their pictures (`EmptyScene.tsx`). No Hyperbox code or logo is used (GPL).
 
 - **Opening on a computer** shows the screen itself with grey shapes, then the mails (`DeskStart.tsx`, his wish 2026-12-24, as on the phone); never "nothing here" in between (`looked` in App.tsx). Check: `audit/tools/start.cjs`.
-- **New mail** is one button without a menu beside it (his wish 2026-12-28; the menu only said "New mail" again).
+- **New mail** is one button without a menu beside it (his wish 2026-12-28; the menu only said "New mail" again): a pill, the words in the middle (his choice "A" of four).
+- **A conversation reads from the newest down** (his wish 2026-12-28: "the newest always should be on top and the oldest at bottom"): on screen, in print, in its own window and when copied. `ReadingPane` turns the order round only for drawing.
 - **First page of a new person** (signed in, no mailbox yet; his wish 2026-12-28, "pictorial guide"): `Welcome.tsx`, one Connect button and drawn pictures of what Google shows
   next (`ConnectGuide.tsx`, also in Add account). A failed try says why there and stays. Check: `audit/tools/welcome.cjs` (it was once a strip 12px high and nobody noticed: we all have mailboxes).
 - **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). PLAIN WHITE, black words and buttons, no blue and no arc (his word, 2026-12-27: "website should be plain white"); so are the first loading page and the sign-in page (`data-out` on the page). Its pictures show the app in Pearl. The app on a Home Screen
