@@ -894,6 +894,7 @@
 :root .folder.all-inboxes:first-child { margin-top: 0; }
 :root .fold-collapse > .folder-list { margin: 0; padding: 0; border: 0; }
 :root .folder-list .folder { padding-left: 28px; }
+:root .folder-list .custom .folder { padding-left: calc(28px + var(--deep, 0) * var(--step)); }
 :root .mailbox-head { gap: 8px; padding: 0 8px 0 12px; border-radius: var(--r-md); }
 :root .mailbox-head .acc-dot { margin: 0; }
 :root .side-cap { margin: 16px 0 4px; padding: 0 12px; opacity: 1; }

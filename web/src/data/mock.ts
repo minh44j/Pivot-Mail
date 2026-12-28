@@ -8,7 +8,7 @@ export const ACCOUNTS: Account[] = [
   { id: 'ticketing', name: 'Ticketing', email: 'ticketing@pivot.example', shared: true, signature: 'Ticketing Desk\nPivot Travel Management' },
 ]
 
-export const LABELS = ['Clients', 'Vendors', 'Finance']
+export const LABELS = ['Clients', 'Clients/Acme Trading', 'Clients/Gulf Cargo', 'Clients/Gulf Cargo/Delivery orders', 'Vendors', 'Finance']
 
 const NOW = Date.now()
 const minutesAgo = (m: number): string => new Date(NOW - m * 60_000).toISOString()

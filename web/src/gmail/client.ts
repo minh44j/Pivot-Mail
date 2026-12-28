@@ -1,3 +1,4 @@
+import { isInside, movedPath } from '../folderTree'
 import { fetchGmailAccess } from '../auth'
 import { b64urlToBytes } from './mime'
 import type { GMessage } from './mime'
@@ -451,6 +452,53 @@ export const createLabel = (accountId: string, name: string) =>
   greq<GLabel>(accountId, '/labels', { method: 'POST', body: { name, labelListVisibility: 'labelShow', messageListVisibility: 'show' }, idempotent: false })
 export const renameLabel = (accountId: string, id: string, name: string) => greq<GLabel>(accountId, `/labels/${enc(id)}`, { method: 'PATCH', body: { name }, idempotent: true })
 export const deleteLabel = (accountId: string, id: string) => greq(accountId, `/labels/${enc(id)}`, { method: 'DELETE', idempotent: true })
+
+/**
+ * Renames or moves a folder together with the ones inside it. In Gmail their names carry the folder's own ("FLEXY/HAFEDH"), so each one is
+ * renamed; left alone they would fall out of it. All or nothing: when Gmail refuses one, those already done get their old name back.
+ */
+export async function renameFolder(accountId: string, labels: GLabel[], from: string, to: string): Promise<GLabel[]> {
+  const todo = labels.filter((l) => l.type === 'user' && (l.name === from || isInside(l.name, from))).sort((a, b) => a.name.length - b.name.length)
+  const done: GLabel[] = []
+  try {
+    for (const l of todo) {
+      const name = movedPath(l.name, from, to)
+      try {
+        await renameLabel(accountId, l.id, name)
+      } catch (e) {
+        // Should Gmail have taken it along by itself, it says the name is taken: by this very folder.
+        const there = done.length > 0 && e instanceof GmailError && (e.status === 409 || e.status === 400) && (await listLabels(accountId)).some((x) => x.id === l.id && x.name === name)
+        if (!there) throw e
+      }
+      done.push(l)
+    }
+  } catch (e) {
+    for (const l of done) await renameLabel(accountId, l.id, l.name).catch(() => undefined)
+    throw e
+  }
+  return labels.map((l) => (l.type === 'user' ? { ...l, name: movedPath(l.name, from, to) } : l))
+}
+
+/** Deletes a folder and the ones inside it (the innermost first). No mail is deleted. Gives back what is left. */
+export async function deleteFolder(accountId: string, labels: GLabel[], name: string): Promise<GLabel[]> {
+  const todo = labels.filter((l) => l.type === 'user' && (l.name === name || isInside(l.name, name))).sort((a, b) => b.name.length - a.name.length)
+  const gone = new Set<string>()
+  let failed: unknown
+  for (const l of todo) {
+    try {
+      await deleteLabel(accountId, l.id)
+      gone.add(l.id)
+    } catch (e) {
+      if (e instanceof GmailError && e.status === 404) gone.add(l.id)
+      else {
+        failed = e
+        break
+      }
+    }
+  }
+  if (failed && gone.size === 0) throw failed
+  return labels.filter((l) => !gone.has(l.id))
+}
 
 /** A message exactly as Gmail holds it (its .eml source), for "Forward as attachment". */
 export async function getRawMessage(accountId: string, id: string): Promise<Uint8Array> {

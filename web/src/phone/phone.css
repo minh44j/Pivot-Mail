@@ -1398,10 +1398,40 @@
 .ph-panel .folder .count {
   font-size: 13px;
 }
+/* folders inside folders: the arrow has a finger's width; "…" is always there, as nothing hovers on a phone */
+.ph-panel .folder-list .folder-list {
+  padding: 0 !important;
+}
+.ph-panel .custom {
+  --step: 18px;
+  --fold-at: 0px;
+}
+/* every folder's icon on one line, its name under the mailbox's name; the arrows stand before that line */
+:root .ph-panel .mailbox .folder {
+  padding-left: 34px;
+  gap: 10px;
+}
+:root .ph-panel .custom .folder {
+  padding: 0 44px 0 calc(34px + var(--deep, 0) * var(--step));
+  gap: 10px;
+}
+.ph-panel .folder-fold {
+  width: 36px;
+}
 .ph-panel .folder-more {
   opacity: 1;
   width: 40px;
   height: 44px;
+}
+.ph-panel .custom .folder-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  right: 0;
+  width: 42px;
+  padding: 0;
+  background: none;
+  color: var(--label-3);
 }
 /* Add account: under the mailboxes, its plus in the same place as their initials */
 :root .ph-panel .folders-scroll > .add-account {

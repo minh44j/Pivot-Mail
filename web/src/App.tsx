@@ -35,7 +35,7 @@ import { addBlocked, isBlockedSender, isOwnDomain, removeBlocked, setKnownFrom }
 import { loadIgnored, loadMeta, saveIgnored, saveMeta, setMeta, withMeta } from './localMeta'
 import type { MetaMap } from './localMeta'
 import type { OutJob } from './outbox'
-import { createLabel, createDraft, deleteDraft, deleteLabel, findDrafts, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameLabel, sendRaw, updateDraft } from './gmail/client'
+import { createLabel, createDraft, deleteDraft, deleteFolder, findDrafts, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameFolder, sendRaw, updateDraft } from './gmail/client'
 import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } from './gmail/compose'
 import { inlineImageUri } from './gmail/inline'
 import type { OutAttachment } from './gmail/compose'
@@ -124,6 +124,7 @@ import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
 import type { EmptyKind } from './components/EmptyState'
 import type { SceneKind } from './components/EmptyScene'
+import { foldersMoved, isInside, movedPath, parentOf, setFolderOpen } from './folderTree'
 import { firstLook, applyLook, isLook, isShade } from './themes'
 import type { Look, Shade } from './themes'
 
@@ -173,7 +174,7 @@ function restartClean(): void {
 async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
-  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me']) platform.storage.remove(k)
+  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.folders.open']) platform.storage.remove(k)
 }
 
 const bareId = (s: string): string => s.replace(/[<>\s]/g, '')
@@ -186,6 +187,8 @@ const keptAway = (): AwaySend[] => {
   }
 }
 
+/** A label shows everything filed under it, as Gmail does: also what is archived or sent, but nothing thrown away. */
+const inLabel = (m: Message): boolean => m.folder !== 'deleted' && m.folder !== 'junk'
 const EMPTY_SET: ReadonlySet<string> = new Set<string>()
 const EMPTY_PERF = { staff: [] as StaffMember[], days: new Map<string, DayStat[]>() }
 
@@ -801,31 +804,53 @@ export default function App() {
     })
   }, [mineNow])
 
+  /** A mailbox's folders, as Gmail has them now or as they were just changed here. A renamed one, here or in Gmail, keeps its mail, stays open and stays on screen. */
+  const takeLabels = useCallback((accountId: string, list: GLabel[]): GLabel[] => {
+    const old = labelsRef.current[accountId]
+    if (JSON.stringify(old) === JSON.stringify(list)) return list
+    labelsRef.current = { ...labelsRef.current, [accountId]: list }
+    setLabelsByAccount(labelsRef.current)
+    void platform.cache.setMeta(`labels:${accountId}`, JSON.stringify(list))
+    const now = new Map(list.map((l) => [l.id, l.name]))
+    const moved = new Map<string, string>()
+    const gone = new Set<string>()
+    for (const l of old ?? []) {
+      const name = now.get(l.id)
+      if (name === undefined) gone.add(l.name)
+      else if (name !== l.name) moved.set(l.name, name)
+    }
+    if (moved.size + gone.size > 0) {
+      setMessages((prev) => prev.map((m) => (m.accountId === accountId && m.labels.some((n) => moved.has(n) || gone.has(n)) ? { ...m, labels: m.labels.filter((n) => !gone.has(n)).map((n) => moved.get(n) ?? n) } : m)))
+      foldersMoved(accountId, moved)
+      setSel((s) => (s.kind !== 'label' || s.accountId !== accountId ? s : gone.has(s.id) ? { accountId, kind: 'folder', id: 'inbox' } : moved.has(s.id) ? { ...s, id: moved.get(s.id) ?? s.id } : s))
+    }
+    return list
+  }, [])
+  const labelsAt = useRef<Record<string, number>>({})
+  /** Asks Gmail for the folders again: made, renamed or deleted there, they change here too. */
+  const askLabels = useCallback(
+    (accountId: string): Promise<GLabel[]> => {
+      labelsAt.current[accountId] = Date.now()
+      return (labelsAsked.current[accountId] ??= listLabels(accountId)
+        .then((list) => takeLabels(accountId, list))
+        .finally(() => delete labelsAsked.current[accountId]))
+    },
+    [takeLabels],
+  )
   const ensureLabels = useCallback(async (accountId: string): Promise<GLabel[]> => {
     const have = labelsRef.current[accountId]
     if (have) return have
-    const put = (list: GLabel[]) => {
-      if (JSON.stringify(labelsRef.current[accountId]) === JSON.stringify(list)) return list
-      labelsRef.current = { ...labelsRef.current, [accountId]: list }
-      setLabelsByAccount(labelsRef.current)
-      return list
-    }
-    const ask = (labelsAsked.current[accountId] ??= listLabels(accountId)
-      .then((list) => {
-        void platform.cache.setMeta(`labels:${accountId}`, JSON.stringify(list))
-        return put(list)
-      })
-      .finally(() => delete labelsAsked.current[accountId]))
+    const ask = askLabels(accountId)
     // The folders of the last visit are used at once; Gmail's list takes their place a moment later.
     ask.catch(() => undefined)
     try {
       const v: unknown = JSON.parse((await platform.cache.getMeta(`labels:${accountId}`)) || 'null')
-      if (Array.isArray(v) && v.length > 0) return labelsRef.current[accountId] ?? put(v as GLabel[])
+      if (Array.isArray(v) && v.length > 0) return labelsRef.current[accountId] ?? takeLabels(accountId, v as GLabel[])
     } catch {
       /* nothing kept */
     }
     return ask
-  }, [])
+  }, [askLabels, takeLabels])
 
   const markReconnect = useCallback((accountId: string) => {
     setRealAccounts((list) => (list ?? []).map((x) => (x.id === accountId ? { ...x, status: 'needs_reconnect' } : x)))
@@ -876,6 +901,11 @@ export default function App() {
           // A folder view also checks that nothing is listed here which Gmail has moved or deleted.
           reconcile: t.kind === 'folder' && ['inbox', 'sent', 'drafts', 'deleted', 'archive'].includes(t.id) ? { folder: t.id as Message['folder'], windowDays: t.id === 'drafts' ? 0 : acc.syncWindowDays } : undefined,
           onGone: dropGone,
+          // A folder holds what Gmail says it holds, also mail whose copy here still carries the folder's earlier name.
+          onIds: t.kind === 'label' ? (ids) => {
+            const here = new Set(ids)
+            setMessages((prev) => (prev.some((m) => here.has(m.id) && !m.labels.includes(t.id)) ? prev.map((m) => (here.has(m.id) && !m.labels.includes(t.id) ? { ...m, labels: [...m.labels, t.id] } : m)) : prev))
+          } : undefined,
         })
         if (runId.current === my) {
           lastSynced.current.set(key, stamp())
@@ -1365,6 +1395,11 @@ export default function App() {
         return
       }
       const changed = r.added.size + r.deleted.size + r.labels.size > 0
+      // The folders themselves: every five minutes, or at once when a mail carries one that is not known here yet.
+      const names = new Set((labelsRef.current[a.id] ?? []).map((l) => l.id))
+      const strange = [...r.labels.values()].some((v) => v.labelIds.some((i) => i.startsWith('Label_') && !names.has(i)))
+      if (strange) await askLabels(a.id).catch(() => undefined)
+      else if (Date.now() - (labelsAt.current[a.id] ?? 0) > 300_000) void askLabels(a.id).catch(() => undefined)
       if (changed) await applyChanges(a.id, r)
       if (r.latestId !== start) setHistory(a.id, r.latestId)
       if (changed || inboxUnreadStale.current) {
@@ -1372,7 +1407,7 @@ export default function App() {
         setInboxUnread((u) => ({ ...u, [a.id]: l.messagesUnread ?? 0 }))
       }
     },
-    [applyChanges, setHistory, syncTarget],
+    [applyChanges, askLabels, setHistory, syncTarget],
   )
   const pollAll = useCallback(async () => {
     if (polling.current) return
@@ -1483,7 +1518,7 @@ export default function App() {
       if (searchIn === 'all') return m.folder !== 'deleted'
       if (searchIn !== 'here') return m.folder === searchIn
       if (sel.kind === 'case') return m.folder !== 'deleted' && m.subject.includes(sel.id)
-      if (sel.kind === 'label') return m.labels.includes(sel.id)
+      if (sel.kind === 'label') return inLabel(m) && m.labels.includes(sel.id)
       return m.folder === sel.id
     },
     [searchIn, sel],
@@ -1659,56 +1694,44 @@ export default function App() {
   const caseNames = useMemo(() => (realMode ? Object.fromEntries((casesDb ?? []).map((c) => [c.ref, c.client])) : undefined), [realMode, casesDb])
   /** Real mailboxes show their Gmail labels as folders; the preview keeps its own list. */
   const foldersView = useMemo<Record<string, string[]>>(
-    () => (realMode ? Object.fromEntries(Object.entries(labelsByAccount).map(([id, ls]) => [id, ls.filter((l) => l.type === 'user').map((l) => l.name).sort((x, y) => x.localeCompare(y))])) : folders),
+    () => (realMode ? Object.fromEntries(Object.entries(labelsByAccount).map(([id, ls]) => [id, ls.filter((l) => l.type === 'user').map((l) => l.name)])) : folders),
     [realMode, labelsByAccount, folders],
   )
   const [folderDlg, setFolderDlg] = useState<FolderDialogState | null>(null)
+  /** `name`: the folder it is about; for a new one, the folder it goes into. */
   const folderAction = (accountId: string, action: 'new' | 'rename' | 'delete', name?: string) =>
-    setFolderDlg(action === 'new' ? { mode: 'new', accountId } : { mode: action, accountId, name: name ?? '' })
-  const reorderFolder = (accountId: string, name: string, before: string | null) => {
-    if (realMode) {
-      showToast('Gmail lists folders alphabetically, so they cannot be reordered.')
-      return
-    }
-    const list = (folders[accountId] ?? []).filter((x) => x !== name)
-    const at = before === null ? list.length : list.indexOf(before)
-    list.splice(at < 0 ? list.length : at, 0, name)
-    setFolders({ ...folders, [accountId]: list })
+    setFolderDlg(action === 'new' ? { mode: 'new', accountId, inside: name } : { mode: action, accountId, name: name ?? '' })
+  const lastName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+  /** A folder just made or moved is in sight: the ones it stands in are open. */
+  const opened = (acc: string, path: string) => {
+    for (let i = path.indexOf('/'); i > 0; i = path.indexOf('/', i + 1)) setFolderOpen(acc, path.slice(0, i), true)
   }
   /** Real mailboxes: folders are Gmail labels. */
   const submitFolderReal = async (value: string) => {
     const dlg = folderDlg
     if (!dlg) return
     setFolderDlg(null)
-    const labels = labelsRef.current[dlg.accountId] ?? []
-    const setLabels = (next: GLabel[]) => {
-      labelsRef.current = { ...labelsRef.current, [dlg.accountId]: next }
-      setLabelsByAccount(labelsRef.current)
-    }
+    const acc = dlg.accountId
+    const labels = labelsRef.current[acc] ?? []
     try {
       if (dlg.mode === 'new') {
-        const l = await createLabel(dlg.accountId, value)
-        setLabels([...labels, { ...l, type: l.type ?? 'user' }])
-        showToast(`Folder “${value}” created`)
+        const l = await createLabel(acc, value)
+        takeLabels(acc, [...(labelsRef.current[acc] ?? labels), { id: l.id, name: l.name ?? value, type: 'user' }])
+        opened(acc, value)
+        showToast(`Folder “${lastName(value)}” created`)
       } else if (dlg.mode === 'rename') {
-        const l = labels.find((x) => x.name === dlg.name)
-        if (!l || value === dlg.name) return
-        await renameLabel(dlg.accountId, l.id, value)
-        setLabels(labels.map((x) => (x.id === l.id ? { ...x, name: value } : x)))
-        setMessages((prev) => prev.map((m) => (m.accountId === dlg.accountId && m.labels.includes(dlg.name) ? { ...m, labels: m.labels.map((n) => (n === dlg.name ? value : n)) } : m)))
-        if (sel.kind === 'label' && sel.accountId === dlg.accountId && sel.id === dlg.name) setSel({ ...sel, id: value })
-        showToast(`Renamed to “${value}”`)
+        if (value === dlg.name) return
+        const many = labels.filter((l) => isInside(l.name, dlg.name)).length
+        if (many > 5) showToast(`Renaming ${many + 1} folders…`)
+        takeLabels(acc, await renameFolder(acc, labels, dlg.name, value))
+        opened(acc, value)
+        showToast(lastName(value) === lastName(dlg.name) ? `“${lastName(value)}” moved` : `Renamed to “${lastName(value)}”`)
       } else {
-        const l = labels.find((x) => x.name === dlg.name)
-        if (!l) return
-        await deleteLabel(dlg.accountId, l.id)
-        setLabels(labels.filter((x) => x.id !== l.id))
-        setMessages((prev) => prev.map((m) => (m.accountId === dlg.accountId && m.labels.includes(dlg.name) ? { ...m, labels: m.labels.filter((n) => n !== dlg.name) } : m)))
-        if (sel.kind === 'label' && sel.accountId === dlg.accountId && sel.id === dlg.name) {
-          setSel({ accountId: dlg.accountId, kind: 'folder', id: 'inbox' })
-          setSelectedId(null)
-        }
-        showToast(`Folder “${dlg.name}” deleted. No mail was deleted.`)
+        const left = await deleteFolder(acc, labels, dlg.name)
+        const here = sel.kind === 'label' && sel.accountId === acc && movedPath(sel.id, dlg.name, '') !== sel.id
+        takeLabels(acc, left)
+        if (here) setSelectedId(null)
+        showToast(left.some((l) => movedPath(l.name, dlg.name, '') !== l.name) ? 'Gmail did not delete every folder. Please try again.' : `Folder “${lastName(dlg.name)}” deleted. No mail was deleted.`)
       }
     } catch {
       showToast('Gmail did not accept that change. Please try again.')
@@ -1724,22 +1747,27 @@ export default function App() {
     const list = folders[dlg.accountId] ?? []
     if (dlg.mode === 'new') {
       setFolders({ ...folders, [dlg.accountId]: [...list, value] })
-      showToast(`Folder “${value}” created`)
+      opened(dlg.accountId, value)
+      showToast(`Folder “${lastName(value)}” created`)
     } else if (dlg.mode === 'rename') {
       if (value !== dlg.name) {
-        setFolders({ ...folders, [dlg.accountId]: list.map((x) => (x === dlg.name ? value : x)) })
-        setMessages((prev) => prev.map((m) => (m.accountId === dlg.accountId && m.labels.includes(dlg.name) ? { ...m, labels: m.labels.map((l) => (l === dlg.name ? value : l)) } : m)))
-        if (sel.kind === 'label' && sel.accountId === dlg.accountId && sel.id === dlg.name) setSel({ ...sel, id: value })
-        showToast(`Renamed to “${value}”`)
+        const to = (x: string) => movedPath(x, dlg.name, value)
+        setFolders({ ...folders, [dlg.accountId]: list.map(to) })
+        setMessages((prev) => prev.map((m) => (m.accountId === dlg.accountId && m.labels.some((l) => to(l) !== l) ? { ...m, labels: m.labels.map(to) } : m)))
+        foldersMoved(dlg.accountId, new Map(list.map((x) => [x, to(x)])))
+        opened(dlg.accountId, value)
+        if (sel.kind === 'label' && sel.accountId === dlg.accountId) setSel({ ...sel, id: to(sel.id) })
+        showToast(lastName(value) === lastName(dlg.name) ? `“${lastName(value)}” moved` : `Renamed to “${lastName(value)}”`)
       }
     } else {
-      setFolders({ ...folders, [dlg.accountId]: list.filter((x) => x !== dlg.name) })
-      setMessages((prev) => prev.map((m) => (m.accountId === dlg.accountId && m.labels.includes(dlg.name) ? { ...m, labels: m.labels.filter((l) => l !== dlg.name) } : m)))
-      if (sel.kind === 'label' && sel.accountId === dlg.accountId && sel.id === dlg.name) {
+      const stays = (x: string) => x !== dlg.name && !isInside(x, dlg.name)
+      setFolders({ ...folders, [dlg.accountId]: list.filter(stays) })
+      setMessages((prev) => prev.map((m) => (m.accountId === dlg.accountId && !m.labels.every(stays) ? { ...m, labels: m.labels.filter(stays) } : m)))
+      if (sel.kind === 'label' && sel.accountId === dlg.accountId && !stays(sel.id)) {
         setSel({ accountId: dlg.accountId, kind: 'folder', id: 'inbox' })
         setSelectedId(null)
       }
-      showToast(`Folder “${dlg.name}” deleted. No mail was deleted.`)
+      showToast(`Folder “${lastName(dlg.name)}” deleted. No mail was deleted.`)
     }
     setFolderDlg(null)
   }
@@ -1869,14 +1897,14 @@ export default function App() {
     const local = (m: Message): boolean => {
       // Real mail: a folder shows the indexed window only; older mail is reached by search. A search also shows older mail
       // already on this computer (it used to be hidden until Gmail answered).
-      if (realMode && !searching && sel.kind !== 'case' && m.folder !== 'drafts') {
+      if (realMode && !searching && sel.kind !== 'case' && sel.kind !== 'label' && m.folder !== 'drafts') {
         if (m.date < (windowStart.get(m.accountId) ?? usual)) return false
       }
       if (sel.kind === 'all') return searching ? inSearchScope(m) : m.folder === sel.id
       if (m.accountId !== accountId) return false
       if (searching) return inSearchScope(m)
       if (sel.kind === 'case') return m.folder !== 'deleted' && m.subject.includes(sel.id)
-      return sel.kind === 'folder' ? m.folder === sel.id : m.folder === 'inbox' && m.labels.includes(sel.id)
+      return sel.kind === 'folder' ? m.folder === sel.id : inLabel(m) && m.labels.includes(sel.id)
     }
     return messages.filter((m) => {
       // Gmail's matches, plus what matches here: part of a word ("PS26007") matches here but not in Gmail, and those
@@ -3530,7 +3558,7 @@ export default function App() {
         if (op.kind === 'move' && op.target.kind === 'label') {
           const tid = labelsRef.current[op.target.accountId]?.find((l) => l.name === (op.target as { id: string }).id)?.id
           if (!tid) return showToast('That folder is not a Gmail label.')
-          label = `Added to ${op.target.id}`
+          label = `Added to ${lastName(op.target.id)}`
           patchLocal((m) => ({ labels: m.labels.includes((op.target as { id: string }).id) ? m.labels : [...m.labels, (op.target as { id: string }).id] }))
           remote = () => forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [tid], []))
           inverse = async () => void (await forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], [tid])))
@@ -4087,7 +4115,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const title = sel.kind === 'folder' ? (FOLDER_TITLES[sel.id] ?? sel.id) : sel.kind === 'case' ? `Case ${sel.id}` : sel.kind === 'all' ? ({ inbox: 'All inboxes', sent: 'All sent', drafts: 'All drafts' } as const)[sel.id] : sel.id
+  const labelUp = sel.kind === 'label' ? parentOf(sel.id, new Set(foldersView[sel.accountId] ?? [])) : ''
+  const labelTitle = labelUp ? sel.id.slice(labelUp.length + 1) : sel.id
+  const title = sel.kind === 'folder' ? (FOLDER_TITLES[sel.id] ?? sel.id) : sel.kind === 'case' ? `Case ${sel.id}` : sel.kind === 'all' ? ({ inbox: 'All inboxes', sent: 'All sent', drafts: 'All drafts' } as const)[sel.id] : labelTitle
   const showReader = pane !== 'off'
   const paneStyle = { '--folders-w': panes.folders ? `${panes.folders}px` : undefined, '--list-w': panes.list ? `${panes.list}px` : undefined, '--list-h': panes.height ? `${panes.height}px` : undefined } as CSSProperties
 
@@ -4207,6 +4237,8 @@ export default function App() {
           ? `No email carries ${sel.id} yet. Put it in the subject and the email joins this case.`
         : realAccounts?.find((x) => x.id === accountId)?.status === 'needs_reconnect'
           ? 'This mailbox needs to be reconnected. Use the ⋯ menu next to its name.'
+          : sel.kind === 'label'
+          ? 'No mail in this folder.'
           : `Nothing here from the last ${windowDays} days.${gi && gi !== 'error' ? ` Search to look further back: Gmail holds ${gi.total.toLocaleString()} messages in total.` : ''}`
   const searchingDeep = realMode && deepFor !== null && deepFor === liveKey && liveQuery !== ''
   const emptyText = searchingDeep ? 'Searching all your mail…' : realMode && (!query.trim() || syncing) ? realEmpty : query.trim() ? `No results for “${query.trim()}”` : smart.length > 0 ? 'No messages match these filters' : 'Nothing in this folder'
@@ -4350,7 +4382,6 @@ export default function App() {
           selection={sel}
           folders={foldersView}
           onFolderAction={folderAction}
-          onReorder={reorderFolder}
           onSelect={pickFolder}
           onDropMessage={dropMessages}
           folded={!wide}
@@ -4710,7 +4741,8 @@ export default function App() {
           state={folderDlg}
           accountName={accountList.find((x) => x.id === folderDlg.accountId)?.name ?? ''}
           existing={foldersView[folderDlg.accountId] ?? []}
-          count={folderDlg.mode === 'delete' ? messages.filter((m) => m.accountId === folderDlg.accountId && m.labels.includes(folderDlg.name)).length : 0}
+          count={folderDlg.mode === 'delete' ? messages.filter((m) => m.accountId === folderDlg.accountId && m.labels.some((l) => l === folderDlg.name || isInside(l, folderDlg.name))).length : 0}
+          gmail={realMode}
           onSubmit={submitFolder}
           onClose={() => setFolderDlg(null)}
         />

@@ -2,6 +2,7 @@ import { usePhoneBack } from '../phone/back'
 import { useWide } from '../wide'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Account, FolderId } from '../types'
+import { flat, folderTree } from '../folderTree'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 import type { FolderSel } from './FolderPane'
@@ -54,7 +55,10 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
     for (const a of accounts) {
       if (mode === 'move' && a.id !== accountId) continue
       for (const f of FOLDERS.filter((x) => mode === 'go' || (x.id !== 'snoozed' && x.id !== 'scheduled'))) out.push({ sel: { accountId: a.id, kind: 'folder', id: f.id }, label: f.label, sub: a.email, icon: f.icon, tone: f.tone })
-      for (const l of folders[a.id] ?? []) out.push({ sel: { accountId: a.id, kind: 'label', id: l }, label: l, sub: a.email, icon: 'folder', tone: 'gray' })
+      for (const n of flat(folderTree(folders[a.id] ?? []))) {
+        const up = n.path.slice(0, n.path.length - n.name.length - 1)
+        out.push({ sel: { accountId: a.id, kind: 'label', id: n.path }, label: n.name, sub: up ? `in ${up.split('/').join(' › ')}${mode === 'go' && accounts.length > 1 ? ` · ${a.email}` : ''}` : a.email, icon: 'folder', tone: 'gray' })
+      }
       if (mode === 'go') for (const c of cases[a.id] ?? []) out.push({ sel: { accountId: a.id, kind: 'case', id: c }, label: caseNames?.[c] ? `${c} · ${caseNames[c]}` : c, sub: `Case · ${a.email}`, icon: 'hash', tone: c.startsWith('PT') ? 'teal' : 'purple' })
     }
     return out

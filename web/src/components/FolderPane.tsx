@@ -7,6 +7,8 @@ import { accountStyle } from '../accountColour'
 import { Arc } from '../phone/Arc'
 import { fromStart } from '../phone/PhoneStart'
 import { initials } from '../util'
+import { folderTree, isInside, setFolderOpen, useOpenFolders } from '../folderTree'
+import type { FolderNode } from '../folderTree'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 
@@ -52,7 +54,6 @@ interface Props {
   selection: FolderSel
   folders: Record<string, string[]>
   onFolderAction: (accountId: string, action: 'new' | 'rename' | 'delete', name?: string) => void
-  onReorder: (accountId: string, name: string, before: string | null) => void
   onSelect: (s: FolderSel) => void
   onDropMessage: (messageIds: string[], target: FolderSel) => void
   /** Phone: only the mailbox being read is unfolded at the start */
@@ -61,13 +62,13 @@ interface Props {
 
 /** All mailboxes stay visible and expandable, Outlook-style: compact rows, counts on the right. */
 // The per-mailbox Cases section was removed (Minhaj 2026-11-22): cases open from Ref No. and the folder jump (G).
-export function FolderPane({ head, accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onReorder, onSelect, onDropMessage, folded }: Props) {
+export function FolderPane({ head, accounts, sample = true, unreadOverride, onAddAccount, onReconnect, onRemoveAccount, onMoveAccount, messages, selection, folders, onFolderAction, onSelect, onDropMessage, folded }: Props) {
   const [begun] = useState(fromStart) // the opening screen drew this card already: only the names come in
 
   const [accMenu, setAccMenu] = useState<{ x: number; y: number; id: string } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; accountId: string; name: string } | null>(null)
-  const [drag, setDrag] = useState<{ accountId: string; name: string } | null>(null)
-  const [slot, setSlot] = useState<string | null>(null)
+  const isOpen = useOpenFolders()
+  const trees = useMemo(() => Object.fromEntries(Object.entries(folders).map(([id, names]) => [id, folderTree(names)])), [folders])
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => (folded && accounts.length > 1 ? Object.fromEntries(accounts.map((a) => [a.id, selection.kind === 'all' || a.id !== selection.accountId])) : {}))
   const [over, setOver] = useState<string | null>(null)
   /** The folder that has just been given mail: it pulses once (the mail itself slides out of the list). */
@@ -84,6 +85,13 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
       document.removeEventListener('keydown', clear, true)
     }
   }, [overNow])
+  // A mail held over a closed folder for a moment opens it, so it can be dropped into one inside.
+  useEffect(() => {
+    const [, acc, path] = over?.match(/^([^/]+)\/label:(.+)$/s) ?? []
+    if (!acc || !path) return
+    const t = window.setTimeout(() => (folders[acc] ?? []).some((x) => isInside(x, path)) && setFolderOpen(acc, path, true), 700)
+    return () => window.clearTimeout(t)
+  }, [over, folders])
   // Mailboxes in the person's own order: drag one by its name (Minhaj 2026-11-22). `accSlot` is the mailbox it would land before.
   const [accDrag, setAccDrag] = useState<string | null>(null)
   const [accSlot, setAccSlot] = useState<string | null>(null)
@@ -135,17 +143,87 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
       add(`${m.accountId}/${m.folder}`)
       if (!m.unread) continue
       add(`${m.accountId}/${m.folder}/unread`)
-      if (m.folder === 'inbox') for (const l of m.labels) add(`${m.accountId}/label/${l}`)
+      if (m.labels.length === 0 || m.folder === 'deleted' || m.folder === 'junk') continue
+      // `within`: in the folder or in one inside it, each mail once. That is what a closed folder shows.
+      const up = new Set<string>()
+      for (const l of m.labels) {
+        add(`${m.accountId}/label/${l}`)
+        for (let i = l.length; i > 0; i = l.lastIndexOf('/', i - 1)) up.add(l.slice(0, i))
+      }
+      for (const l of up) add(`${m.accountId}/within/${l}`)
     }
     return n
   }, [messages])
   const holds = (accountId: string, folder: FolderId): number => tally.get(`${accountId}/${folder}`) ?? 0
   const unread = (accountId: string, folder: FolderId): number => (folder === 'inbox' ? unreadOverride?.[accountId] : undefined) ?? tally.get(`${accountId}/${folder}/unread`) ?? 0
   const allUnread = accounts.reduce((s, x) => s + (unreadOverride ? (unreadOverride[x.id] ?? 0) : unread(x.id, 'inbox')), 0)
-  const unreadLabel = (accountId: string, label: string): number => tally.get(`${accountId}/label/${label}`) ?? 0
   const drafts = (accountId: string): number => holds(accountId, 'drafts')
 
   const isActive = (accountId: string, kind: 'folder' | 'label', id: string): boolean => selection.accountId === accountId && selection.kind === kind && selection.id === id
+
+  /** Folders, and the ones inside them, as deep as Gmail has them. */
+  const branch = (acc: string, nodes: FolderNode[]): ReactElement[] =>
+    nodes.map((f) => {
+      const key = `${acc}/label:${f.path}`
+      const on = isActive(acc, 'label', f.path)
+      const parent = f.kids.length > 0
+      const open = parent && isOpen(acc, f.path)
+      const count = tally.get(`${acc}/${parent && !open ? 'within' : 'label'}/${f.path}`) ?? 0
+      return (
+        <li key={f.path}>
+          <div
+            className="custom"
+            style={{ ['--deep' as string]: Math.min(f.depth, 8) }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setMenu({ x: e.clientX, y: e.clientY, accountId: acc, name: f.path })
+            }}
+          >
+            <button
+              type="button"
+              className={`folder${on ? ' active' : ''}${over === key ? ' drop' : ''}${got === key ? ' received' : ''}`}
+              aria-current={on}
+              title={f.name.length + f.depth * 2 > 18 ? f.name : undefined}
+              onClick={() => onSelect({ accountId: acc, kind: 'label', id: f.path })}
+              onKeyDown={(e) => {
+                if (!parent || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return
+                e.preventDefault()
+                setFolderOpen(acc, f.path, e.key === 'ArrowRight')
+              }}
+              {...dropProps(key, { accountId: acc, kind: 'label', id: f.path })}
+            >
+              <FolderIcon name="folder" tone="orange" />
+              <span className="grow" dir="auto">{f.name}</span>
+              {count > 0 && <span className="count">{count}</span>}
+            </button>
+            {parent && (
+              <button type="button" className="folder-fold" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${f.name}`} onClick={() => setFolderOpen(acc, f.path, !open)}>
+                <span className={`chev${open ? ' open' : ''}`}>
+                  <Icon name="chevron" size={12} />
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="folder-more"
+              aria-label={`Folder options: ${f.name}`}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setMenu({ x: r.left, y: r.bottom + 2, accountId: acc, name: f.path })
+              }}
+            >
+              <Icon name="more" size={14} />
+            </button>
+          </div>
+          {parent && (
+            <div className={`fold-collapse${open ? ' open' : ''}`} aria-hidden={!open || undefined} inert={!open || undefined}>
+              <ul className="folder-list">{branch(acc, f.kids)}</ul>
+            </div>
+          )}
+        </li>
+      )
+    })
 
   const addAccount = (
     <button type="button" className="folder add add-account" onClick={onAddAccount}>
@@ -258,74 +336,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
                     </li>
                   )
                 })}
-                {(folders[a.id] ?? []).map((l) => {
-                  const count = unreadLabel(a.id, l)
-                  const on = isActive(a.id, 'label', l)
-                  const mine = drag?.accountId === a.id
-                  return (
-                    <li
-                      key={l}
-                      className={`custom${mine && slot === l ? ' slot' : ''}${drag?.name === l && mine ? ' dragging' : ''}`}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('application/x-pivot-folder', l)
-                        e.dataTransfer.effectAllowed = 'move'
-                        setDrag({ accountId: a.id, name: l })
-                      }}
-                      onDragEnd={() => {
-                        setDrag(null)
-                        setSlot(null)
-                      }}
-                      onDragOver={(e) => {
-                        if (mine && e.dataTransfer.types.includes('application/x-pivot-folder')) {
-                          e.preventDefault()
-                          setSlot(l)
-                        }
-                      }}
-                      onDrop={(e) => {
-                        if (mine && drag && e.dataTransfer.types.includes('application/x-pivot-folder')) {
-                          e.preventDefault()
-                          onReorder(a.id, drag.name, l)
-                          setDrag(null)
-                          setSlot(null)
-                        }
-                      }}
-                      onContextMenu={(e) => {
-                        e.preventDefault()
-                        setMenu({ x: e.clientX, y: e.clientY, accountId: a.id, name: l })
-                      }}
-                    >
-                      <button type="button" className={`folder${on ? ' active' : ''}${over === `${a.id}/label:${l}` ? ' drop' : ''}${got === `${a.id}/label:${l}` ? ' received' : ''}`} aria-current={on} onClick={() => onSelect({ accountId: a.id, kind: 'label', id: l })} {...dropProps(`${a.id}/label:${l}`, { accountId: a.id, kind: 'label', id: l })}>
-                        <FolderIcon name="folder" tone="orange" />
-                        <span className="grow">{l}</span>
-                        {count > 0 && <span className="count">{count}</span>}
-                      </button>
-                      <button type="button" className="folder-more" aria-label={`Folder options: ${l}`} aria-haspopup="menu" onClick={(e) => {
-                        const r = e.currentTarget.getBoundingClientRect()
-                        setMenu({ x: r.left, y: r.bottom + 2, accountId: a.id, name: l })
-                      }}>
-                        <Icon name="more" size={14} />
-                      </button>
-                    </li>
-                  )
-                })}
-                {drag?.accountId === a.id && (
-                  <li
-                    className={`slot-end${slot === '\u0000end' ? ' slot' : ''}`}
-                    onDragOver={(e) => {
-                      if (e.dataTransfer.types.includes('application/x-pivot-folder')) {
-                        e.preventDefault()
-                        setSlot('\u0000end')
-                      }
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault()
-                      onReorder(a.id, drag.name, null)
-                      setDrag(null)
-                      setSlot(null)
-                    }}
-                  />
-                )}
+                {branch(a.id, trees[a.id] ?? [])}
                 <li>
                   <button type="button" className="folder add" onClick={() => onFolderAction(a.id, 'new')}>
                     <FolderIcon name="plus" tone="green" />
@@ -363,9 +374,8 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
           y={menu.y}
           onClose={() => setMenu(null)}
           entries={[
-            { type: 'item', label: 'Rename…', icon: 'draft', tone: 'blue', onSelect: () => onFolderAction(menu.accountId, 'rename', menu.name) },
-            { type: 'item', label: 'Move up', icon: 'chevron', disabled: (folders[menu.accountId] ?? [])[0] === menu.name, onSelect: () => { const l = folders[menu.accountId] ?? []; const i = l.indexOf(menu.name); onReorder(menu.accountId, menu.name, l[i - 1] ?? null) } },
-            { type: 'item', label: 'Move down', icon: 'chevron', disabled: (folders[menu.accountId] ?? []).at(-1) === menu.name, onSelect: () => { const l = folders[menu.accountId] ?? []; const i = l.indexOf(menu.name); onReorder(menu.accountId, menu.name, l[i + 2] ?? null) } },
+            { type: 'item', label: 'New folder inside…', icon: 'plus', tone: 'green', onSelect: () => onFolderAction(menu.accountId, 'new', menu.name) },
+            { type: 'item', label: 'Rename or move…', icon: 'draft', tone: 'blue', onSelect: () => onFolderAction(menu.accountId, 'rename', menu.name) },
             { type: 'sep' },
             { type: 'item', label: 'Delete folder…', icon: 'trash', tone: 'red', danger: true, onSelect: () => onFolderAction(menu.accountId, 'delete', menu.name) },
           ]}

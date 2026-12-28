@@ -1599,7 +1599,7 @@ small {
   font-weight: var(--fw-strong);
   color: var(--label-2);
 }
-.fld input {
+.fld :is(input, select) {
   min-height: 44px;
   padding: 0 12px;
   border: 0;
@@ -1623,7 +1623,7 @@ small {
   .fld-row {
     grid-template-columns: 1fr 1fr;
   }
-  .fld input,
+  .fld :is(input, select),
   .btn {
     min-height: 36px;
   }
@@ -3136,12 +3136,35 @@ kbd {
 }
 
 /* Folder management */
-.folder-list li.custom {
-  position: relative;
+.folder-list li {
   list-style: none;
 }
-.folder-list li.custom .folder {
+.folder-list .custom {
+  position: relative;
+  --step: 16px;
+}
+.folder-list .custom .folder {
   width: 100%;
+}
+/* The arrow of a folder with folders inside: in front of its icon, one step further in with every level (as in Gmail) */
+.folder-fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--fold-at, 8px) + var(--deep, 0) * var(--step));
+  display: grid;
+  place-items: center;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.folder-fold:hover {
+  opacity: 1;
 }
 .folder-more {
   position: absolute;
@@ -3156,18 +3179,12 @@ kbd {
   color: var(--label-2);
   cursor: pointer;
 }
-li.custom:hover .folder-more,
+.custom:hover .folder-more,
 .folder-more:focus-visible {
   display: inline-flex;
 }
-li.custom:hover .count {
+.custom:hover .count {
   visibility: hidden;
-}
-li.custom.dragging {
-  opacity: 0.45;
-}
-li.custom.slot {
-  box-shadow: 0 -2px 0 var(--ic-blue);
 }
 /* Mailboxes dragged into the person's own order */
 .mailbox-row[draggable='true'] {
@@ -3190,12 +3207,6 @@ li.custom.slot {
 }
 @media (prefers-reduced-motion: reduce) {
   .mailbox { transition: none; }
-}
-li.slot-end {
-  height: 6px;
-}
-li.slot-end.slot {
-  box-shadow: 0 -2px 0 var(--ic-blue);
 }
 .folder.add {
   color: var(--label-2);

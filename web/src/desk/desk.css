@@ -322,6 +322,17 @@
   :root .folders .folder-list .folder {
     padding-left: 32px;
   }
+  :root .folders .folder-list .custom .folder {
+    padding-left: calc(32px + var(--deep, 0) * var(--step));
+  }
+  /* a long name makes room for the "…" */
+  :root .folders .folder-list .custom:hover .folder {
+    padding-right: 34px;
+  }
+  .folders .custom {
+    --fold-at: 9px;
+  }
+  :root .folders .fold-collapse .fold-collapse > .folder-list > li:first-child,
   :root .folders .folder-list > li + li,
   :root .folders .folder.all-inboxes + .folder.all-inboxes {
     margin-top: 2px;

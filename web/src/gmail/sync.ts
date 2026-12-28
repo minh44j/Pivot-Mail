@@ -17,7 +17,7 @@ export function queryFor(t: Target, windowDays: number, labels: GLabel[]): ListQ
   if (t.kind === 'case') return { q: t.id, includeSpamTrash: false }
   if (t.kind === 'label') {
     const l = labels.find((x) => x.name === t.id)
-    return l ? { labelIds: [l.id], q: win } : null
+    return l ? { labelIds: [l.id] } : null // as in Gmail: everything filed there, however old
   }
   switch (t.id) {
     case 'inbox':
