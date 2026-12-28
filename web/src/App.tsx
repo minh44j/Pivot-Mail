@@ -40,7 +40,7 @@ import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } 
 import { inlineImageUri } from './gmail/inline'
 import type { OutAttachment } from './gmail/compose'
 import { playSound, soundPrefs } from './sounds'
-import { forThreads, gid, labelsOn, moveThread, threadsOf } from './gmail/ops'
+import { filed, filingOf, forThreads, gid, labelsOn, moveThread, threadsOf } from './gmail/ops'
 import { ensureBytes, mockBytes } from './data/mockfile'
 import type { Target } from './gmail/sync'
 import type { CompanyId } from './data/companies'
@@ -3558,11 +3558,25 @@ export default function App() {
         if (op.kind === 'move' && op.target.kind === 'label') {
           const tid = labelsRef.current[op.target.accountId]?.find((l) => l.name === (op.target as { id: string }).id)?.id
           if (!tid) return showToast('That folder is not a Gmail label.')
-          label = `Added to ${lastName(op.target.id)}`
-          patchLocal((m) => ({ labels: m.labels.includes((op.target as { id: string }).id) ? m.labels : [...m.labels, (op.target as { id: string }).id] }))
-          remote = () => forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [tid], []))
-          inverse = async () => void (await forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], [tid])))
-          finish = () => showToast(`${label}${many}`)
+          const { id: name, accountId: acc } = op.target
+          if (group.some((m) => m.accountId !== acc)) return showToast("Mail can't be moved between mailboxes")
+          const fromName = sel.kind === 'label' && sel.accountId === acc && sel.id !== name ? sel.id : null
+          const fromId = fromName && labelsRef.current[acc]?.find((l) => l.name === fromName)?.id
+          const f = filingOf(group, name, fromName && fromId ? { id: fromId, name: fromName } : null)
+          if (f.off.length === 0 && f.fresh.length === 0) return showToast(`Already in ${lastName(name)}`)
+          label = `${f.off.length > 0 ? 'Moved' : 'Added'} to ${lastName(name)}`
+          const mine = accountList.find((x) => x.id === acc)?.email ?? ''
+          patchLocal((m) => filed(m, name, fromName, mine))
+          // Conversations as one row move whole, with mail not loaded here; single mails move alone, as in Gmail.
+          remote = () => (threaded ? forThreads(threads, (t) => modifyThread(acc, t.threadId, [tid], f.off)) : labelsOn(acc, group.map(gid), [tid], f.off))
+          inverse = async () => {
+            for (const [l, gids] of f.had) await labelsOn(acc, gids, [l], [])
+            const whole = threaded ? threads.filter((t) => t.gids.every((g) => f.fresh.includes(g))) : []
+            await forThreads(whole, (t) => modifyThread(acc, t.threadId, [], [tid]))
+            const done = new Set(whole.flatMap((t) => t.gids))
+            await labelsOn(acc, f.fresh.filter((g) => !done.has(g)), [], [tid])
+          }
+          if (f.off.length > 0) finish = () => leave(label)
           break
         }
         const to: FolderId = op.kind === 'delete' ? 'deleted' : op.kind === 'archive' ? 'archive' : op.target.kind === 'folder' ? op.target.id : 'inbox'
@@ -3767,10 +3781,15 @@ export default function App() {
           patch(mids, { folder: t.id })
           leave(`Moved to ${FOLDER_TITLES[t.id] ?? t.id}`)
         } else {
+          const fromName = sel.kind === 'label' && sel.id !== t.id ? sel.id : null
+          const f = filingOf(group, t.id, fromName ? { id: fromName, name: fromName } : null)
+          if (f.off.length === 0 && f.fresh.length === 0) return showToast(`Already in ${lastName(t.id)}`)
           const set = new Set(mids)
+          const mine = accountList.find((x) => x.id === t.accountId)?.email ?? ''
           pushUndo(group)
-          setMessages((prev) => prev.map((x) => (set.has(x.id) && !x.labels.includes(t.id) ? { ...x, labels: [...x.labels, t.id] } : x)))
-          showToast(`Added to ${t.id}${many}`)
+          setMessages((prev) => prev.map((x) => (set.has(x.id) ? { ...x, ...filed(x, t.id, fromName, mine) } : x)))
+          if (f.off.length > 0) leave(`Moved to ${lastName(t.id)}`)
+          else doneToast(`Added to ${lastName(t.id)}${many}`)
         }
         break
       }

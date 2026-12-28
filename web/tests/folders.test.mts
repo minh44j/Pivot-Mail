@@ -2,6 +2,8 @@
 import { flat, folderTree, movedPath, parentOf } from '../src/folderTree'
 import { deleteFolder, renameFolder, resetBudgets } from '../src/gmail/client'
 import type { GLabel } from '../src/gmail/client'
+import { filed, filingOf } from '../src/gmail/ops'
+import type { Message } from '../src/types'
 
 let pass = 0, fail = 0
 const ok = (n: string, c: boolean) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + n) }
@@ -62,6 +64,19 @@ start()
 refuse = (id) => (id === '2' ? 400 : 0)
 left = await deleteFolder('acc', list(), 'FLEXY')
 ok('deleting stops halfway: what is left is what Gmail still has', left.filter((l) => l.type === 'user').map((l) => l.name).join('|') === now() && now() === 'FLEXY|FLEXY/HAFEDH|JERAISY|FLEXY-OLD')
+
+// ---- a mail put into a folder leaves the place it was in (his wish the same day: "Move like Gmail")
+const mail = (g: string, folder: string, labels: string[] = [], from = 'c@x.example') => ({ id: `acc:${g}`, accountId: 'acc', threadId: 'T', folder, labels, from: { email: from } }) as unknown as Message
+const A = { id: 'Label_1', name: 'A' }
+let f = filingOf([mail('1', 'inbox')], 'B', null)
+ok('from the Inbox: out of the Inbox', f.off.join() === 'INBOX' && f.fresh.join() === '1')
+f = filingOf([mail('1', 'inbox', ['A', 'C']), mail('2', 'archive', ['A'])], 'B', A)
+ok('from folder A: out of A and the Inbox, not out of C', f.off.join() === 'INBOX,Label_1' && JSON.stringify(f.had) === '[["INBOX",["1"]],["Label_1",["1","2"]]]')
+f = filingOf([mail('1', 'sent')], 'B', null)
+ok('a sent mail stays in Sent', f.off.length === 0 && filed(mail('1', 'sent'), 'B', null, 'me@x').folder === undefined)
+f = filingOf([mail('1', 'archive', ['A'])], 'A', A)
+ok('dropped where it is: nothing to do', f.off.length + f.fresh.length === 0)
+ok('on screen: Inbox to the archive, my own to Sent; labels right', filed(mail('1', 'inbox', ['A', 'C']), 'B', 'A', 'me@x').folder === 'archive' && filed(mail('1', 'inbox', ['A', 'C']), 'B', 'A', 'me@x').labels?.join() === 'C,B' && filed(mail('1', 'inbox', [], 'Me@x'), 'B', null, 'me@x').folder === 'sent')
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

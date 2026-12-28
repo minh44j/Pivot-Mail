@@ -37,6 +37,9 @@ class Gmail {
       const l = [...this.msgs.values()].filter((m) => L.every((a) => m.labelIds.includes(a)) && (L.includes('TRASH') || !m.labelIds.includes('TRASH')) && Date.now() - m.at < days * 86400000 && !/has:attachment/.test(s) && (L.length || !/in:|is:/.test(s)))
       return J(r, { messages: l.map((m) => ({ id: m.id, threadId: m.threadId })) })
     }
+    if (p === '/messages/batchModify') { const b = JSON.parse(q.postData()); for (const id of b.ids) { const m = this.msgs.get(id); m.labelIds = [...new Set([...m.labelIds, ...b.addLabelIds])].filter((x) => !b.removeLabelIds.includes(x)) } this.log.push(`one ${b.ids} +${b.addLabelIds.map((x) => this.labels.get(x) ?? x)} -${b.removeLabelIds.map((x) => this.labels.get(x) ?? x)}`); return r.fulfill({ status: 204, headers: H }) }
+    const trash = /^\/threads\/(t\w+)\/trash$/.exec(p)?.[1]
+    if (trash) { this.log.push(`trash whole ${trash}`); return J(r, { id: trash }) }
     const mod = /^\/threads\/t(m\d+)\/modify$/.exec(p)?.[1]
     if (mod) { const b = JSON.parse(q.postData()); const m = this.msgs.get(mod); this.log.push(`file ${mod} ${(b.addLabelIds ?? []).map((x) => this.labels.get(x) ?? x)}`); m.labelIds = [...new Set([...m.labelIds, ...(b.addLabelIds ?? [])])].filter((x) => !(b.removeLabelIds ?? []).includes(x)); return J(r, { id: `t${mod}` }) }
     const t = /^\/threads\/t(m\d+)$/.exec(p)?.[1], one = /^\/messages\/(m\d+)$/.exec(p)?.[1]
@@ -113,7 +116,28 @@ const T = {
     const from = await p.locator('.list .row', { hasText: 'Unfiled' }).boundingBox(); await p.mouse.move(from.x + 90, from.y + 20); await p.mouse.down(); await p.mouse.move(from.x + 70, from.y + 25, { steps: 4 })
     const over = async (n) => { const b = await row(p, n).boundingBox(); for (let i = 0; i < 3; i++) await p.mouse.move(b.x + 60 + i, b.y + 14, { steps: 3 }) }
     await over('JERAISY'); await p.waitForTimeout(1300); ok((await tree(p)).includes(' PVT675-SHA'), 'did not open'); await over('PVT675-SHA'); await p.waitForTimeout(200); await p.mouse.up()
-    await until(() => g.log.includes('file m6 JERAISY/PVT675-SHA'), `Gmail was asked: ${g.log}`)
+    await until(() => g.log.includes('one m6 +JERAISY/PVT675-SHA -INBOX'), `Gmail was asked: ${g.log}`)
+    await p.getByText('Moved to PVT675-SHA').waitFor(); await until(async () => !(await mails(p)).includes('Unfiled'), 'still in the Inbox')
+    await row(p, 'PVT675-SHA').locator('.folder').click(); await until(async () => (await mails(p)) === 'Unfiled', `the folder holds ${await mails(p)}`)
+  },
+  'moved from the Inbox, then Undo: back in the Inbox and out of the folder, also in Gmail': async (p, g) => {
+    await p.locator('.list .row', { hasText: 'Unfiled' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await until(() => g.msgs.get('m6').labelIds.join() === 'Label_4', `has ${g.msgs.get('m6').labelIds}`); await p.getByRole('button', { name: 'Undo' }).click()
+    await until(() => g.msgs.get('m6').labelIds.join() === 'INBOX', `after Undo: ${g.msgs.get('m6').labelIds}`); await until(async () => (await mails(p)).includes('Unfiled'), 'not back in the Inbox')
+  },
+  'from one folder to another: out of the first; Undo puts it back': async (p, g) => {
+    await fold(p, 'FLEXY'); await fold(p, 'HAFEDH'); await row(p, 'PVT642-2X40HC').locator('.folder').click(); await until(async () => (await mails(p)).includes('Archived one'), 'not there')
+    await p.locator('.list .row', { hasText: 'Archived one' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await until(() => g.msgs.get('m2').labelIds.join() === 'Label_4', `has ${g.msgs.get('m2').labelIds}`); await until(async () => (await mails(p)) === 'A year old,In the inbox', `still shows ${await mails(p)}`)
+    await p.getByRole('button', { name: 'Undo' }).click(); await until(() => g.msgs.get('m2').labelIds.join() === 'Label_3', `after Undo: ${g.msgs.get('m2').labelIds}`); await until(async () => (await mails(p)).includes('Archived one'), 'not back')
+  },
+  'Gmail refuses: it is back in the Inbox': async (p, g) => {
+    await p.route('**/messages/batchModify', (r) => J(r, { error: { code: 400 } }, 400)); await p.locator('.list .row', { hasText: 'Unfiled' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await p.getByText('it was put back').waitFor(); ok((await mails(p)).includes('Unfiled') && g.msgs.get('m6').labelIds.join() === 'INBOX', 'lost')
+  },
+  'conversations as one row: the whole one moves': async (p, g) => {
+    await p.evaluate(() => localStorage.setItem('pm.threaded', 'true')); await p.reload(); await p.locator('.list .row', { hasText: 'Unfiled' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await until(() => g.msgs.get('m6').labelIds.join() === 'Label_4', `has ${g.msgs.get('m6').labelIds}; ${g.log}`); ok(g.log.some((x) => x.startsWith('file m6')), g.log.join())
   },
   'Go to folder finds one by its short name and says where it is': async (p) => { await p.keyboard.press('Control+y'); await p.keyboard.type('pvt642'); await p.waitForTimeout(250); const t = await p.locator('[role=option]').first().innerText(); ok(/PVT642-2X40HC/.test(t) && /in FLEXY › HAFEDH/.test(t), t); await p.keyboard.press('Enter'); await until(async () => (await mails(p)).includes('Archived one'), 'not opened') },
   'phone: the same tree, wide enough for a finger': async (p) => {

@@ -53,4 +53,37 @@ export function threadsOf(msgs: Message[]): ThreadRef[] {
 
 export const forThreads = <T>(ts: ThreadRef[], fn: (t: ThreadRef) => Promise<T>): Promise<T[]> => pool(ts, 4, fn)
 
+/** Where a mail is, as a Gmail label that is taken off when it moves. Sent mail, drafts and the archive are not places it can leave. */
+const PLACE: Partial<Record<FolderId, string>> = { inbox: 'INBOX', junk: 'SPAM', deleted: 'TRASH' }
+
+export interface Filing {
+  /** Gmail labels to take off; none when the mail is only added to the folder (a sent mail stays in Sent) */
+  off: string[]
+  /** For undo: which mails had each of those labels */
+  had: [string, string[]][]
+  /** The mails that were not in the folder before */
+  fresh: string[]
+}
+
+/**
+ * Mail of one mailbox put into a folder, as Gmail does it when it is dragged there (Minhaj, 2026-12-28): it gets the folder's label and
+ * leaves the place it was in, the Inbox or the folder being looked at.
+ */
+export function filingOf(msgs: Message[], to: string, from: { id: string; name: string } | null): Filing {
+  const had = new Map<string, string[]>()
+  const note = (label: string, m: Message) => had.set(label, [...(had.get(label) ?? []), gid(m)])
+  for (const m of msgs) {
+    const place = PLACE[m.folder]
+    if (place) note(place, m)
+    if (from && from.name !== to && m.labels.includes(from.name)) note(from.id, m)
+  }
+  return { off: [...had.keys()], had: [...had], fresh: msgs.filter((m) => !m.labels.includes(to)).map(gid) }
+}
+
+/** The same mail on screen afterwards. `mine`: the mailbox's own address (its sent mail goes back to Sent, not to the archive). */
+export function filed(m: Message, to: string, from: string | null, mine: string): Partial<Message> {
+  const labels = m.labels.filter((l) => l !== from || from === to)
+  return { labels: labels.includes(to) ? labels : [...labels, to], ...(PLACE[m.folder] ? { folder: m.from.email.toLowerCase() === mine.toLowerCase() ? 'sent' as const : 'archive' as const } : {}) }
+}
+
 export const labelsOn = async (accountId: string, ids: string[], add: string[], remove: string[]): Promise<void> => (ids.length ? modifyMessages(accountId, ids, add, remove) : undefined)
