@@ -331,7 +331,7 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 12px;
+  border-radius: 50%;
   background: var(--ac, var(--accent-fill));
   color: #fff;
   font-size: 14px;
@@ -1348,7 +1348,7 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 13px;
+  border-radius: 50%;
   background: color-mix(in srgb, var(--ac) 15%, var(--content));
   color: color-mix(in srgb, var(--ac) 82%, var(--label));
   font-size: 14px;
@@ -1420,7 +1420,7 @@
   width: 40px;
   height: 40px;
   padding: 11px;
-  border-radius: 13px;
+  border-radius: 50%;
   background: var(--ph-card);
 }
 .ph-panel .preview-note {

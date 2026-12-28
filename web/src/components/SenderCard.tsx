@@ -23,16 +23,17 @@ interface Props {
   onCopy: (text: string) => void
   onEnter: () => void
   onLeave: () => void
+  onClose: () => void
 }
 
 /**
- * The sender card (Outlook's contact card; Minhaj 2026-12-08): shown when the pointer rests on a sender in the reading pane.
+ * The sender card (Outlook's contact card; Minhaj 2026-12-08): shown while the pointer is on a sender in the reading pane.
  * Who they are, their company, how much mail there is with them, the reference numbers that mail is about, and quick actions.
  */
-export function SenderCard({ person, anchor, info, onMail, onSearch, onRef, onCopy, onEnter, onLeave }: Props) {
+export function SenderCard({ person, anchor, info, onMail, onSearch, onRef, onCopy, onEnter, onLeave, onClose }: Props) {
   useTrust()
   const box = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number }>({ left: anchor.left, top: anchor.bottom + 6 })
+  const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 6, above: false })
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -40,14 +41,14 @@ export function SenderCard({ person, anchor, info, onMail, onSearch, onRef, onCo
     const h = el.offsetHeight
     const left = Math.max(8, Math.min(anchor.left, window.innerWidth - w - 8))
     const below = anchor.bottom + 6
-    const top = below + h > window.innerHeight - 8 ? Math.max(8, anchor.top - h - 6) : below
-    setPos({ left, top })
+    const above = below + h > window.innerHeight - 8
+    setPos({ left, top: above ? Math.max(8, anchor.top - h - 6) : below, above })
   }, [anchor])
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onLeave()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
-  }, [onLeave])
+  }, [onClose])
 
   const e = person.email
   const domain = e.split('@')[1] ?? ''
@@ -55,7 +56,9 @@ export function SenderCard({ person, anchor, info, onMail, onSearch, onRef, onCo
   const blocked = isBlockedSender(e)
   const safe = isSafeSender(e)
   return createPortal(
-    <div ref={box} className="sender-card" role="dialog" aria-label={`Contact card: ${person.name || e}`} style={{ left: pos.left, top: pos.top }} onMouseEnter={onEnter} onMouseLeave={onLeave}>
+    <div ref={box} className="sender-card" role="dialog" aria-label={`Contact card: ${person.name || e}`} style={{ left: pos.left, top: pos.top, transformOrigin: `${anchor.left - pos.left + 20}px ${pos.above ? '100%' : '0'}` }} onMouseEnter={onEnter} onMouseLeave={onLeave}>
+      {/* the few pixels between the name and the card: the pointer crosses them without losing the card */}
+      <i className="sc-bridge" style={{ left: anchor.left - pos.left, width: Math.min(anchor.width, 340), [pos.above ? 'top' : 'bottom']: '100%' }} />
       <div className="sc-top">
         <SenderAvatar email={e} name={person.name} size={48} />
         <div className="sc-who">

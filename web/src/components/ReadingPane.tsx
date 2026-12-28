@@ -122,18 +122,19 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       nothing.current = null
     }
   })
-  // The sender card: opens when the pointer rests on a sender a moment, stays while the pointer is on the card.
+  // The sender card: there as soon as the pointer is on a person, gone as soon as it is not (Minhaj, 2026-12-28). It stays while the
+  // pointer is on the card. The moment in between only keeps it quiet when the pointer flies past, and lets it cross to the card.
   const [card, setCard] = useState<{ name: string; email: string; anchor: DOMRect } | null>(null)
   const cardTimer = useRef(0)
   const hoverOn = (p: { name: string; email: string }) => (e: React.MouseEvent) => {
     if (!personInfo || !p.email || phone) return // (a finger does not rest on things: a tap would open it)
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     window.clearTimeout(cardTimer.current)
-    cardTimer.current = window.setTimeout(() => setCard({ ...p, anchor: r }), 380)
+    cardTimer.current = window.setTimeout(() => setCard({ ...p, anchor: r }), 60)
   }
   const hoverOff = () => {
     window.clearTimeout(cardTimer.current)
-    cardTimer.current = window.setTimeout(() => setCard(null), 220)
+    cardTimer.current = window.setTimeout(() => setCard(null), 60)
   }
   useEffect(() => () => window.clearTimeout(cardTimer.current), [])
   // Dark background for mail (Outlook's sun / moon), remembered on this computer.
@@ -381,11 +382,13 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       )}
       {card && personInfo && (
         <SenderCard
+          key={`${card.email} ${card.anchor.left} ${card.anchor.top}`}
           person={card}
           anchor={card.anchor}
           info={personInfo(card.email)}
           onEnter={() => window.clearTimeout(cardTimer.current)}
-          onLeave={() => setCard(null)}
+          onLeave={hoverOff}
+          onClose={() => setCard(null)}
           onCopy={(t) => copy(t)}
           onMail={(e) => {
             setCard(null)

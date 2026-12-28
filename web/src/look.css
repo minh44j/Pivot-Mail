@@ -1079,7 +1079,9 @@
 .going { pointer-events: none; }
 .going .modal-backdrop { animation: go-fade var(--t-open) ease-in-out forwards; }
 .going .modal { animation: go-down var(--t-open) ease-in-out forwards; }
-.going > :is(.mctx, .sender-card) { animation: go-up var(--t-hover) ease-in-out forwards; }
+.going > .mctx { animation: go-up var(--t-hover) ease-in-out forwards; }
+.going > .sender-card { animation: go-card 120ms ease-out forwards; }
+@keyframes go-card { to { opacity: 0; transform: scale(0.97); } }
 .going > .status-card { animation: toast-out 340ms ease-in-out forwards; margin: 0; }
 .going > .status-card .draw { animation: none; }
 @keyframes go-fade { to { opacity: 0; } }

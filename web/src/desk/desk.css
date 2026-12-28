@@ -437,6 +437,9 @@
     min-width: 0;
     margin: 0;
   }
+  :root .reader-actions button {
+    border-radius: var(--r-pill);
+  }
   .ra-where {
     flex: 1 1 0;
     min-width: 0;
@@ -463,7 +466,7 @@
     width: 40px;
     min-width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: 50%;
     background: var(--fill);
     color: var(--label);
   }
@@ -479,9 +482,6 @@
   }
   :root .reader-scroll {
     padding: 4px calc(28px - min(28px, var(--scrollbar, 0px))) 28px 28px;
-  }
-  :root .reader .sav {
-    border-radius: 32%;
   }
   .reader-foot {
     display: flex;
