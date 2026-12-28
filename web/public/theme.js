@@ -1,4 +1,4 @@
-// The theme (Settings, Theme) before the page is drawn, so there is no flash of the wrong one: Night unless the person chose another.
+// The theme (Settings, Theme) before the page is drawn, so there is no flash of the wrong one: Pearl unless the person chose another (or had dark mail in Night).
 // The themes: src/themes.ts (keep the two the same). [ground, ground with dark mail, what it starts as when it remembers its own choice] A separate file (not inline) so the site's
 // security policy can forbid inline scripts entirely.
 try {
@@ -10,7 +10,7 @@ try {
   var out = !home && !/PivotMailDesktop/.test(navigator.userAgent) // nobody signed in: the homepage and the sign-in page are plain white
   if (out) root.setAttribute('data-out', '')
   var look = home ? localStorage.getItem('pm.look') : null
-  if (!Object.prototype.hasOwnProperty.call(known, look)) look = 'night'
+  if (!Object.prototype.hasOwnProperty.call(known, look)) look = home && localStorage.getItem('pm.theme') === 'dark' ? 'night' : 'pearl'
   root.dataset.look = look
   var own = known[look][2]
   var shade = localStorage.getItem(own ? 'pm.theme.' + look : 'pm.theme')

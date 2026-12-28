@@ -88,7 +88,7 @@ contextBridge.exposeInMainWorld('pivotDesktop', {
     return ipcRenderer.invoke('pm:paste') as Promise<boolean>
   },
   setTheme(theme: 'light' | 'dark', look?: string) {
-    ipcRenderer.send('pm:theme', theme === 'dark' ? 'dark' : 'light', typeof look === 'string' ? look : 'night')
+    ipcRenderer.send('pm:theme', theme === 'dark' ? 'dark' : 'light', typeof look === 'string' ? look : 'pearl')
   },
   retry() {
     ipcRenderer.send('pm:retry')

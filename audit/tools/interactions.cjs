@@ -15,6 +15,8 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
 const caret = (p) => p.locator('.editor').evaluate((e) => { e.focus(); const r = document.createRange(); r.setStart(e.firstElementChild ?? e, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r) })
 const clip = (p) => p.evaluate(() => navigator.clipboard.readText())
 
+// the grouped view (off until a person chooses it, 2026-12-28)
+const grouped = async (p) => { await p.evaluate(() => localStorage.setItem('pm.threaded', 'true')); await p.reload(); await p.locator('.row').first().waitFor() }
 const T = {
   // --- reading
   'R toolbar reply, one row at 1180 and 390': async (p) => { for (const w of [1440, 1180, 1000, 390]) { await p.setViewportSize({ width: w, height: 850 }); await p.waitForTimeout(200); if (w === 1440) await open(p); const h = await p.locator(w < 900 ? '.ph-readtop' : '.reader-actions').evaluate((e) => [e.offsetHeight, e.scrollWidth - e.clientWidth]); ok(h[0] < 56 && h[1] <= 1, `width ${w}: ${h}`) } },
@@ -23,8 +25,8 @@ const T = {
   'resting on a recipient shows the card': async (p) => { await open(p); await p.locator('.rcpt-name', { hasText: 'Accounts' }).hover(); await p.locator('.sender-card:not(.going *)').waitFor(); await p.keyboard.press('Escape'); await p.waitForTimeout(100); eq(await p.locator('.sender-card:not(.going *)').count(), 0, 'card') },
   'new mail to a recipient': async (p) => { await open(p); await p.locator('.rcpt-name', { hasText: 'Accounts' }).click(); await p.getByRole('menuitem', { name: 'New mail to this person' }).click(); await p.waitForTimeout(300); eq((await chips(p)).length, 1, 'chips') },
   'person menu with the keyboard only': async (p) => { await open(p); await p.locator('.rcpt-name').last().focus(); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); eq(await clip(p), 'accounts@pivot.example', 'clipboard') },
-  'the arrow folds and opens a mail, also with the keyboard': async (p) => { await open(p); const c = p.locator('.msg-chev').first(); await c.focus(); await p.keyboard.press('Enter'); eq(await c.getAttribute('aria-expanded'), 'true', 'open'); await c.click(); eq(await c.getAttribute('aria-expanded'), 'false', 'fold') },
-  'clicking the header line still folds': async (p) => { await open(p); await p.locator('.msg-head').first().click({ position: { x: 300, y: 12 } }); eq(await p.locator('.msg').first().evaluate((e) => e.classList.contains('open')), true, 'open') },
+  'the arrow folds and opens a mail, also with the keyboard': async (p) => { await grouped(p); await open(p); const c = p.locator('.msg-chev').first(); await c.focus(); await p.keyboard.press('Enter'); eq(await c.getAttribute('aria-expanded'), 'true', 'open'); await c.click(); eq(await c.getAttribute('aria-expanded'), 'false', 'fold') },
+  'clicking the header line still folds': async (p) => { await grouped(p); await open(p); await p.locator('.msg-head').first().click({ position: { x: 300, y: 12 } }); eq(await p.locator('.msg').first().evaluate((e) => e.classList.contains('open')), true, 'open') },
   'Ctrl+A while reading selects only the conversation': async (p) => { await open(p); await p.locator('.msg-body, .msg iframe').last().click(); await p.locator('.reader-scroll').focus(); await p.keyboard.press('Control+a'); const t = await p.evaluate(() => getSelection().toString()); ok(!t.includes('All inboxes') && t.includes('Sara'), t.slice(0, 80)); eq(await p.locator('.row.picked').count(), 0, 'rows picked') },
   'find in mail from the menu': async (p) => { await open(p); await p.getByLabel('More actions', { exact: true }).click(); await p.getByRole('menuitem', { name: /Find in this mail/ }).click(); await p.locator('.reader-find input').waitFor() },
   // --- keys

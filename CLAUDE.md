@@ -28,6 +28,7 @@ Nothing open: `DeskHome.tsx` (icon, greeting, unread / flagged / drafts) on WHIT
 Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/src/motion.ts`, `MOTION_DESIGN_SYSTEM.md`; other empty places keep their pictures (`EmptyScene.tsx`). No Hyperbox code or logo is used (GPL).
 
 - **Opening on a computer** shows the screen itself with grey shapes, then the mails (`DeskStart.tsx`, his wish 2026-12-24, as on the phone); never "nothing here" in between (`looked` in App.tsx). Check: `audit/tools/start.cjs`.
+- **New mail** is one button without a menu beside it (his wish 2026-12-28; the menu only said "New mail" again).
 - **First page of a new person** (signed in, no mailbox yet; his wish 2026-12-28, "pictorial guide"): `Welcome.tsx`, one Connect button and drawn pictures of what Google shows
   next (`ConnectGuide.tsx`, also in Add account). A failed try says why there and stays. Check: `audit/tools/welcome.cjs` (it was once a strip 12px high and nobody noticed: we all have mailboxes).
 - **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). PLAIN WHITE, black words and buttons, no blue and no arc (his word, 2026-12-27: "website should be plain white"); so are the first loading page and the sign-in page (`data-out` on the page). Its pictures show the app in Pearl. The app on a Home Screen
@@ -35,7 +36,10 @@ Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/s
 
 ## Themes (Minhaj, 2026-12-27: "different type of themes, to change the purple", drawn first in Claude Design, "Build all three")
 
-Night (today's deep blue, what everyone has until they choose), Graphite (black, silver light), Pearl (pale; with dark mail its own slate-blue ground), Emerald (deep green). Chosen
+**What everyone has until they choose (his wish 2026-12-28): Pearl, light, and every mail on its own row ("non conversation view").** `firstLook` in themes.ts,
+the same in theme.js; whoever had switched to dark mail before there were themes keeps Night, dark. Grouping is a switch in Settings and the "…" menu (`pm.threaded`).
+
+Night (deep blue, the first look), Graphite (black, silver light), Pearl (pale; with dark mail its own slate-blue ground), Emerald (deep green). Chosen
 under Settings, Theme (also the picture menu) on a computer and under You on a phone: `ThemePick.tsx`; every theme has Light / Dark (his wish the same day). Kept on the
 device (`pm.look`; `pm.theme` for Night and Emerald, `pm.theme.graphite` starting dark, `pm.theme.pearl` starting light). A theme is ONLY the values in `web/src/themes.css` (`--night…`, `--arc…`, `--glow…`): never write a colour of the ground
 in desk.css, phone.css or an arc again. The list of themes stands in four places that must agree (`web/tests/themes.test.mts` checks it and the contrast):

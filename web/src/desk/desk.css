@@ -824,11 +824,11 @@
 }
 
 /* the logo page: only for somebody this device does not know yet; in a browser it is plain white, as the homepage that follows */
-:root .splash { background: #0b0c24; color: #fff; }
-:root .splash p { color: #c9ccea; }
-.splash .brand-word { color: #fff; }
-.splash .splash-bar { background: rgb(255 255 255 / 0.18); }
-.splash .splash-bar span { background: #8fc0ff; }
+:root .splash { background: var(--night); color: var(--night-1); }
+:root .splash p { color: var(--night-2); }
+.splash .brand-word { color: var(--night-1); }
+.splash .splash-bar { background: rgb(var(--on-night) / 0.18); }
+.splash .splash-bar span { background: var(--night-1); }
 :root[data-out] .splash { background: #fff; color: #0b0b0d; }
 :root[data-out] .splash p { color: #55555e; }
 :root[data-out] .splash .brand-word { color: #0b0b0d; }

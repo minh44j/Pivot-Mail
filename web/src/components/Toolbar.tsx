@@ -162,47 +162,15 @@ const ago = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', min
 
 type Part = { p: BarProps; side?: boolean }
 
-/** New mail, with its small menu. */
+/** New mail: one button, no menu beside it (Minhaj, 2026-12-28). */
 function NewMail({ p }: Part) {
   return (
     <div className="newsplit">
-        <button type="button" className="nm-btn" onClick={p.onNew} aria-label="New mail">
-          <Icon name="plus" size={16} />
-          <span>New mail</span>
-        </button>
-        <Menu label="More ways to start a message" className="newsplit-more" trigger={() => <Icon name="chevron" size={14} />}>
-          {(close) => (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                className="menu-item"
-                onClick={() => {
-                  p.onNew()
-                  close()
-                }}
-              >
-                <span className="ph" />
-                New mail
-              </button>
-              {refGeneratorOn() && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    p.onRef()
-                    close()
-                  }}
-                >
-                  <span className="ph" />
-                  New mail with a reference number
-                </button>
-              )}
-            </>
-          )}
-        </Menu>
-      </div>
+      <button type="button" className="nm-btn" onClick={p.onNew} aria-label="New mail">
+        <Icon name="compose" size={16} />
+        <span>New mail</span>
+      </button>
+    </div>
   )
 }
 

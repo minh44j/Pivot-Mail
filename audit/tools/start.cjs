@@ -20,7 +20,7 @@ const watch = () => {
     if (r0 && soft.snap === null) soft.snap = shown(r0) > 0.6 // the mails were there in one blow
     const q = (s) => document.querySelector(s), top = q('.ph-mail .ph-logo, .side-logo')?.getBoundingClientRect(), list = q('.ph-listbox, .workspace > .list')?.getBoundingClientRect()
     const bg = document.body ? getComputedStyle(document.body).backgroundColor : ''
-    const now = [q('.splash') ? 'logo page' : q('.pr, .row') ? 'mails' : /inbox|folder/.test(q('.scene')?.dataset.kind) && q('.skel-row') ? 'EMPTY-PICTURE' : q('.ph-empty, .list .empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(11, 12, 36)' ? 'ON-WHITE' : q('.ph-skel, .skel-row') ? 'shapes' : q('.hp') ? 'homepage' : q('#root') && !q('#root').children.length ? (bg === 'rgb(11, 12, 36)' ? 'blue' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
+    const now = [q('.splash') ? 'logo page' : q('.pr, .row') ? 'mails' : /inbox|folder/.test(q('.scene')?.dataset.kind) && q('.skel-row') ? 'EMPTY-PICTURE' : q('.ph-empty, .list .empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(228, 233, 240)' ? 'ON-WHITE' : q('.ph-skel, .skel-row') ? 'shapes' : q('.hp') ? 'homepage' : q('#root') && !q('#root').children.length ? (bg === 'rgb(228, 233, 240)' ? 'ground' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
     if (q('#root') && now !== was) seen.push([Math.round(performance.now()), (was = now)]); requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
@@ -56,15 +56,15 @@ const watch = () => {
     await c.close()
   }
   await Promise.all([
-    open('1 signed in before, slow', { home: 'many', want: /^(blue>)?shapes>mails$/ }),
-    open('2 one mailbox', { home: 'one', boxes: 1, want: /^(blue>)?shapes>mails$/ }),
-    open('3 the second time, mails kept on the phone', { times: 2, want: /^(blue>)?shapes>mails$/ }),
-    open('4 an empty inbox', { home: 'many', mails: false, want: /^(blue>)?shapes>NOTHING$/ }),
+    open('1 signed in before, slow', { home: 'many', want: /^(ground>)?shapes>mails$/ }),
+    open('2 one mailbox', { home: 'one', boxes: 1, want: /^(ground>)?shapes>mails$/ }),
+    open('3 the second time, mails kept on the phone', { times: 2, want: /^(ground>)?shapes>mails$/ }),
+    open('4 an empty inbox', { home: 'many', mails: false, want: /^(ground>)?shapes>NOTHING$/ }),
     open('5 never signed in', { signed: false, want: /logo>(->)?homepage$/ }),
-    open('7 first time after this update', { home: '', want: /^(blue>)?shapes>mails$/ }),
-    open('8 on a computer', { wide: true, home: 'many', want: /^(blue>|-\>)?shapes>mails$/ }),
-    open('9 on a computer, an empty inbox', { wide: true, home: 'many', mails: false, want: /^(blue>)?shapes>NOTHING$/ }),
-    open('6 signed out elsewhere', { home: 'many', signed: false, want: /^(blue>)?shapes>/ }),
+    open('7 first time after this update', { home: '', want: /^(ground>)?shapes>mails$/ }),
+    open('8 on a computer', { wide: true, home: 'many', want: /^(ground>|-\>)?shapes>mails$/ }),
+    open('9 on a computer, an empty inbox', { wide: true, home: 'many', mails: false, want: /^(ground>)?shapes>NOTHING$/ }),
+    open('6 signed out elsewhere', { home: 'many', signed: false, want: /^(ground>)?shapes>/ }),
   ])
   await b.close(); console.log(bad ? `${bad} fail` : 'all pass'); process.exitCode = bad ? 1 : 0
 })()

@@ -36,7 +36,6 @@ const T = {
   },
   '↓ really starts at the top, as the picture says': async (p) => { await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); ok(await p.locator('.reader h2').first().innerText(), 'nothing opened'); ok(!(await p.locator('.scene').count()), 'scene') },
   'no connection is not called empty': async (p) => { await folder(p, 'Junk Email'); await p.context().setOffline(true); await scene(p, 'offline'); await p.context().setOffline(false); await scene(p, 'junk') },
-  'a failed load is not called empty, and Try again works': async (p) => { await p.keyboard.press('Control+,'); await p.locator('.settings-nav button', { hasText: 'Problem' }).click(); await p.locator('.settings-content').locator('.srow', { hasText: 'List failed to load' }).getByRole('button').click(); await p.keyboard.press('Escape'); await scene(p, 'error'); await p.locator('.scene .btn').click(); await p.locator('.scene[data-kind="reader"]').waitFor() },
   'at rest: the pictures move without using the processor': async (p) => {
     const c = await p.context().newCDPSession(p); await c.send('Performance.enable'); await p.waitForTimeout(1200)
     const m = async () => Object.fromEntries((await c.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]))

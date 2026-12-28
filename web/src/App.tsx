@@ -124,7 +124,7 @@ import { ShortcutHelp } from './components/ShortcutHelp'
 import { BulkPanel } from './components/BulkPanel'
 import type { EmptyKind } from './components/EmptyState'
 import type { SceneKind } from './components/EmptyScene'
-import { applyLook, isLook, isShade } from './themes'
+import { firstLook, applyLook, isLook, isShade } from './themes'
 import type { Look, Shade } from './themes'
 
 /** Wall-clock milliseconds; used by event handlers only (kept out of render logic). */
@@ -269,7 +269,8 @@ export default function App() {
   const [saved, setSaved] = useStored<string[]>('pm.saved', [], isStrings)
   const [smart, setSmart] = useState<SmartKey[]>([])
   const [showSmart, setShowSmart] = usePersisted<boolean>('pm.smart', true, (v) => v === 'true' || v === 'false')
-  const [threaded, setThreaded] = usePersisted<boolean>('pm.threaded', true, (v) => v === 'true' || v === 'false')
+  // Every mail on its own row until the person groups them (Minhaj, 2026-12-28).
+  const [threaded, setThreaded] = usePersisted<boolean>('pm.threaded', false, (v) => v === 'true' || v === 'false')
   // Light unless the person switched to dark in the avatar menu (their choice is remembered). Applied to the page itself, so every screen follows.
   const [theme, setTheme, showTheme] = usePersisted<'light' | 'dark'>('pm.theme', 'light', (v) => v === 'light' || v === 'dark')
   // Graphite and Pearl remember their own light or dark; Night and Emerald share the one above.
@@ -277,7 +278,7 @@ export default function App() {
   const [pearl, setPearl, showPearl] = usePersisted<Shade>('pm.theme.pearl', 'light', isShade)
   const shades: Record<Look, Shade> = { night: theme, graphite, pearl, emerald: theme }
   // The theme (Settings, Theme): Night, Graphite, Pearl or Emerald.
-  const [look, setLook, showLook] = usePersisted<Look>('pm.look', 'night', isLook)
+  const [look, setLook, showLook] = usePersisted<Look>('pm.look', firstLook(platform.storage.get('pm.theme')), isLook)
   const [pane, setPane] = usePersisted<PaneLayout>('pm.pane', 'right', (v) => ['right', 'bottom', 'off'].includes(v))
   const [density, setDensity] = usePersisted<Density>('pm.density', 'comfortable', (v) => v === 'comfortable' || v === 'compact')
   /** 'density' or 'layout' for a moment after the person changes it: the list then glides to its new size / the panes fade into place. Marked in the same render as the change. */
@@ -372,7 +373,7 @@ export default function App() {
   const [accountsTried, setAccountsTried] = useState(kept !== null)
   // Nobody signed in: the homepage and the sign-in page are plain white, whatever was chosen here (the app on a computer has its own window for that).
   const out = !(entered || authUser || (!sessionChecked && homeKnown())) && !desktop()
-  const lookNow: Look = entered || authUser || (!sessionChecked && homeKnown()) ? look : 'night'
+  const lookNow: Look = entered || authUser || (!sessionChecked && homeKnown()) ? look : 'pearl'
   const shade = out ? 'light' : shades[lookNow]
   const onDark = (v: boolean) => ({ night: setTheme, emerald: setTheme, graphite: setGraphite, pearl: setPearl })[lookNow](v ? 'dark' : 'light')
   // The app on a computer remembers it, so its window opens in the right colour next time (no flash).

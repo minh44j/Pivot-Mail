@@ -43,7 +43,9 @@ const ground = (dark?: boolean): string => (dark ? '#0f0f12' : '#e9eaee')
 /** The mail window: the ground of the theme the person chose (--night in web/src/themes.css). */
 const GROUNDS: Record<string, string> = { night: '#0b0c24', graphite: '#0d0e10', pearl: '#e4e9f0', emerald: '#04201c' }
 const PEARL_DARK = '#222a37'
-const mailGround = (): string => (settings.look === 'pearl' && settings.dark ? PEARL_DARK : (GROUNDS[settings.look ?? 'night'] ?? GROUNDS.night))
+/** Before the page has said which: Pearl, or Night for someone who had dark mail before there were themes. */
+const firstLook = (): string => (settings.dark ? 'night' : 'pearl')
+const mailGround = (): string => (settings.look === 'pearl' && settings.dark ? PEARL_DARK : (GROUNDS[settings.look ?? firstLook()] ?? GROUNDS.pearl))
 
 interface Settings {
   company?: Company
@@ -56,7 +58,7 @@ interface Settings {
   resumeMinimized?: boolean
   /** The person chose dark mode in Pivot Mail: the window opens dark too (no white flash). */
   dark?: boolean
-  /** The theme they chose (Night when none): the mail window opens on its colour. */
+  /** The theme they chose (Pearl when none): the mail window opens on its colour. */
   look?: string
   /** Mac: the one-time welcome alert was shown (it makes macOS ask for alert permission at once, not at the first mail). */
   macAlertsIntro?: boolean
@@ -957,8 +959,8 @@ function bridge(): void {
   ipcMain.on('pm:theme', (e, theme: unknown, look: unknown) => {
     if (!win || !fromApp(e) || (theme !== 'light' && theme !== 'dark')) return
     const dark = theme === 'dark'
-    const chosen = typeof look === 'string' && Object.hasOwn(GROUNDS, look) ? look : 'night'
-    if (!!settings.dark !== dark || (settings.look ?? 'night') !== chosen) {
+    const chosen = typeof look === 'string' && Object.hasOwn(GROUNDS, look) ? look : 'pearl'
+    if (!!settings.dark !== dark || settings.look !== chosen) {
       settings.dark = dark
       settings.look = chosen
       saveSettings()

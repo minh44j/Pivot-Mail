@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { groundOf, LOOKS } from '../src/themes.ts'
+import { firstLook, groundOf, LOOKS } from '../src/themes.ts'
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
 const css = read('../src/themes.css')
@@ -43,7 +43,11 @@ test('the page before it is drawn, the app and the computer app know the same th
   assert.ok(desktop.includes(`PEARL_DARK = '${groundOf('pearl', 'dark')}'`))
   // chosen before each had its own switch: Graphite stays dark, whatever Night was left at
   assert.equal(start({ 'pm.home': 'many', 'pm.look': 'graphite', 'pm.theme': 'light' })[1], 'dark')
-  assert.deepEqual(start({ 'pm.home': '0', 'pm.look': 'graphite', 'pm.theme': 'dark' }), ['night', 'light', '#ffffff']) // signed out: the homepage is plain white
-  assert.deepEqual(start({ 'pm.home': 'one', 'pm.look': 'toString' }), ['night', 'light', '#0b0c24'])
-  assert.deepEqual(start({}), ['night', 'light', '#ffffff'])
+  assert.deepEqual(start({ 'pm.home': '0', 'pm.look': 'graphite', 'pm.theme': 'dark' }), ['pearl', 'light', '#ffffff']) // signed out: the homepage is plain white
+  // nothing chosen: Pearl, light; whoever had switched to dark mail before there were themes stays in Night, dark
+  assert.deepEqual(start({ 'pm.home': 'one', 'pm.look': 'toString' }), ['pearl', 'light', '#e4e9f0'])
+  assert.deepEqual(start({ 'pm.home': 'one', 'pm.theme': 'light' }), ['pearl', 'light', '#e4e9f0'])
+  assert.deepEqual(start({ 'pm.home': 'one', 'pm.theme': 'dark' }), ['night', 'dark', '#0b0c24'])
+  assert.deepEqual([firstLook(null), firstLook('light'), firstLook('dark')], ['pearl', 'pearl', 'night'])
+  assert.deepEqual(start({}), ['pearl', 'light', '#ffffff'])
 })

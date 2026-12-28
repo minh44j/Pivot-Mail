@@ -37,7 +37,7 @@ export function DeskStart({ many, folders, pane, style }: { many: boolean; folde
               <i className="side-logo" />
               <h1 className="logo-h1"><BrandLogo tile={false} /><i className="ds-shape ds-name" /></h1>
             </div>
-            <div className="newsplit"><span className="nm-btn"><Icon name="plus" size={16} /><span>New mail</span></span></div>
+            <div className="newsplit"><span className="nm-btn"><Icon name="compose" size={16} /><span>New mail</span></span></div>
           </div>
           <div className="folders-scroll">
             {shapes(11).map((n) => (
