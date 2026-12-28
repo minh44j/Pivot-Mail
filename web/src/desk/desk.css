@@ -302,13 +302,26 @@
     -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
     mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
   }
+  /* pills like New mail, with a little air between them, all starting and ending on the same lines (Minhaj, 2026-12-28) */
   :root .folders .folder,
   :root .folders .mailbox-head {
-    min-height: 31px;
-    border-radius: 10px;
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: var(--r-pill);
     font-weight: var(--fw-label);
   }
+  :root .folders .folder-list .folder {
+    padding-left: 32px;
+  }
+  :root .folders .folder-list > li + li,
+  :root .folders .folder.all-inboxes + .folder.all-inboxes {
+    margin-top: 2px;
+  }
+  :root .folders .side-cap {
+    padding: 0 14px;
+  }
   .folders .folder-more {
+    border-radius: 50%;
     min-width: 24px;
     min-height: 24px;
     align-items: center;
@@ -335,12 +348,25 @@
   }
   :root nav.folders > .add-account {
     width: auto;
-    min-height: 46px;
-    margin: 0 10px;
-    padding: 0 12px;
-    border-radius: 0;
+    position: relative;
+    min-height: 38px;
+    margin: 17px 10px 10px;
+    padding: 0 14px;
+    border-radius: var(--r-pill);
     background: none;
-    border-top: 1px solid var(--separator);
+    box-shadow: none;
+  }
+  /* pointing at a row is a breath of colour; the open one is the full colour */
+  :root .folders :is(.folder, .mailbox-head):hover:not(:disabled, .active, .drop) {
+    background: color-mix(in srgb, var(--hover-bg) 65%, transparent);
+  }
+  :root nav.folders > .add-account::before {
+    content: '';
+    position: absolute;
+    inset: -9px 4px auto;
+    height: 1px;
+    background: var(--separator);
+    pointer-events: none;
   }
 
   /* ---------- search, above the list and as wide as it (Minhaj, 2026-12-24) ---------- */
