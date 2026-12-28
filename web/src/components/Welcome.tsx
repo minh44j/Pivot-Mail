@@ -1,5 +1,5 @@
 import { connectClick, connectUrl } from '../auth'
-import { BrandLogo } from './BrandLogo'
+import { ConnectGuide } from './ConnectGuide'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 import { GoogleG } from './SignIn'
@@ -9,89 +9,56 @@ interface Props {
   name: string
   email: string
   company: 'scl' | 'tmc'
+  /** Why the last try did not work, in plain words; it stays here until the mailbox is connected */
+  problem?: { text: string; boxes: boolean } | null
   onOther: () => void
 }
 
-const hello = (d = new Date()): string => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 17 ? 'Good afternoon' : 'Good evening')
-
-const TRUST: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'lock', title: 'Private to you', text: 'Nobody else can open your mailbox, not even an administrator.' },
-  { icon: 'send', title: 'Works like Gmail', text: 'You read, send and organise mail here. Everything stays in your Gmail.' },
-  { icon: 'close', title: 'Disconnect any time', text: 'Use the ⋯ menu next to your mailbox. Your mail is never touched.' },
+const TRUST: { icon: IconName; text: string }[] = [
+  { icon: 'lock', text: 'Private to you. Not even an administrator can open your mailbox.' },
+  { icon: 'send', text: 'Everything stays in your Gmail.' },
 ]
 
 /**
  * What a signed-in person sees in the main area until their first mailbox is connected.
  * It sits inside the normal app frame (top bar, folder list), so it reads as the same place,
  * not a different page. Signing in proves who they are; connecting is a separate permission
- * Google asks for, so this explains it in three steps and offers one big button.
+ * Google asks for: one big button, and pictures of what Google shows next.
  */
-export function Welcome({ name, email, company, onOther }: Props) {
+export function Welcome({ name, email, company, problem, onOther }: Props) {
   const first = name.trim().split(/\s+/)[0] || 'there'
   return (
     <section className="welcome-main" aria-labelledby="wl-title">
-      <div className="wl-card">
-        <div className="wl-top">
-          <BrandLogo size="lg" word={false} />
-          <div>
-            <p className="wl-hello">{hello()}</p>
-            <h1 id="wl-title">Welcome, {first}</h1>
-          </div>
-        </div>
-        <p className="wl-lead">One more step and your mail is here. It takes about 20 seconds.</p>
-        <div className="wl-body">
-          <ol className="wl-steps">
-            <li className="done">
-              <span className="wl-dot" aria-hidden="true">
-                <Icon name="check" size={14} />
-              </span>
-              <span>
-                <strong>Signed in</strong>
-                <small>{email}</small>
-              </span>
-            </li>
-            <li className="now" aria-current="step">
-              <span className="wl-dot" aria-hidden="true">
-                2
-              </span>
-              <span>
-                <strong>Connect your mailbox</strong>
-                <small>Google asks once for permission to show your mail here.</small>
-              </span>
-            </li>
-            <li>
-              <span className="wl-dot" aria-hidden="true">
-                3
-              </span>
-              <span>
-                <strong>Your inbox opens</strong>
-                <small>Your latest mail loads first, older mail follows.</small>
-              </span>
-            </li>
-          </ol>
-
-          <a className="wl-go" href={connectUrl(company, 'personal')} onClick={connectClick(company, 'personal')}>
+      <div className="wl-in">
+        <h1 id="wl-title">Welcome, {first}</h1>
+        <p className="wl-lead">Connect your mailbox and your mail opens here. It takes less than a minute, and only once.</p>
+        {problem && (
+          <p className="wl-problem" role="alert">
+            <Icon name="warn" size={16} />
+            {problem.text}
+          </p>
+        )}
+        <a className="wl-go" href={connectUrl(company, 'personal')} onClick={connectClick(company, 'personal')}>
+          <span className="wl-g" aria-hidden="true">
             <GoogleG />
-            Connect {email}
-          </a>
-          <button type="button" className="wl-link" onClick={onOther}>
-            Connect a different or shared mailbox
-          </button>
+          </span>
+          <span className="wl-addr">Connect {email}</span>
+        </a>
+        <button type="button" className="wl-link" onClick={onOther}>
+          Connect a different or shared mailbox
+        </button>
 
-          <ul className="wl-trust" aria-label="What to expect">
-            {TRUST.map((t) => (
-              <li key={t.title}>
-                <span className="wl-ti" aria-hidden="true">
-                  <Icon name={t.icon} size={16} />
-                </span>
-                <span>
-                  <strong>{t.title}</strong>
-                  <small>{t.text}</small>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <h2>What you will see next</h2>
+        <ConnectGuide email={email} name={name} inbox missed={problem?.boxes} />
+
+        <ul className="wl-trust">
+          {TRUST.map((t) => (
+            <li key={t.text}>
+              <Icon name={t.icon} size={16} />
+              {t.text}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   )

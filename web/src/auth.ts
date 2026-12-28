@@ -180,7 +180,7 @@ export const CONNECT_ERRORS: Record<string, string> = {
   session: 'Please sign in again, then add the mailbox.',
   forbidden: 'Only administrators can add a shared mailbox.',
   domain: 'That account does not belong to the company you chose.',
-  scope: 'Mail access was not allowed. Tick every permission on Google\'s screen and try again.',
+  scope: 'Google did not allow the mail. Try again and tick every box on Google\'s screen.',
   norefresh: 'Google did not give lasting access. Remove Pivot Mail from your Google account\'s connected apps and try again.',
   company: 'Choose which company the mailbox belongs to.',
   config: 'Mailbox connection is not set up yet. Ask your administrator.',

@@ -88,7 +88,7 @@
   :root .workspace[data-folders='off'] > .folders {
     margin-right: 0;
   }
-  :root .workspace > :is(.list, .reader, .welcome) {
+  :root .workspace > :is(.list, .reader, .welcome-main) {
     grid-row: 2;
     border-radius: 0;
   }
@@ -102,7 +102,7 @@
     border-radius: 0 var(--r-sheet) var(--r-sheet) 0;
     box-shadow: inset 1px 0 0 var(--separator);
   }
-  :root .workspace > .welcome,
+  :root .workspace > .welcome-main,
   :root .workspace[data-pane='off'] > .list {
     grid-column: 2;
     border-radius: var(--r-sheet);

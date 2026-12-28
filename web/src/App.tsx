@@ -606,6 +606,7 @@ export default function App() {
     return () => window.clearTimeout(t)
   }, [looked, boxesKnown, syncing])
   const [gmailInfo, setGmailInfo] = useState<Record<string, { total: number } | 'error'>>({})
+  const [connectProblem, setConnectProblem] = useState<{ text: string; boxes: boolean } | null>(null)
   const [connectDlg, setConnectDlg] = useState<{ company: CompanyId; kind: 'personal' | 'shared' } | 'new' | null>(null)
   const [confirmRemove, setConfirmRemove] = useState<AuthAccount | null>(null)
   // The mailboxes in the order the person dragged them into (kept on this computer).
@@ -1106,7 +1107,12 @@ export default function App() {
       void loadAccounts(connected || connectError ? undefined : early).then((list) => {
         if (list) keepHere(u, list)
         if (connected) showToast(`${connected} connected`)
-        else if (connectError) showToast(CONNECT_ERRORS[connectError] ?? 'The mailbox could not be connected.')
+        else if (connectError) {
+          const text = CONNECT_ERRORS[connectError] ?? 'The mailbox could not be connected.'
+          // Nothing connected yet: the welcome page says it, and keeps saying it. Otherwise a short notice.
+          if (list && !list.length) setConnectProblem({ text, boxes: connectError === 'scope' })
+          else showToast(text)
+        }
       })
     }
     void fetchSession().then(settle)
@@ -4487,6 +4493,7 @@ export default function App() {
             name={authUser.name || authUser.email.split('@')[0] || ''}
             email={authUser.email}
             company={authUser.company === 'tmc' ? 'tmc' : 'scl'}
+            problem={connectProblem}
             onOther={() => setConnectDlg('new')}
           />
         ) : (

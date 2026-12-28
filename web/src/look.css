@@ -148,7 +148,7 @@
     padding: 6px 6px 6px 0;
     background: var(--ground);
   }
-  .workspace > :is(.folders, .list, .reader, .welcome) {
+  .workspace > :is(.folders, .list, .reader, .welcome-main) {
     border: 0;
     border-radius: 8px;
     overflow: hidden;

@@ -4,6 +4,7 @@ import { COMPANIES } from '../data/companies'
 import type { CompanyId } from '../data/companies'
 import { connectClick, connectUrl } from '../auth'
 import { BrandLogo } from './BrandLogo'
+import { ConnectGuide } from './ConnectGuide'
 import { Icon } from './Icon'
 import { GoogleG } from './SignIn'
 
@@ -81,8 +82,9 @@ export function ConnectDialog({ isAdmin, initial, onClose }: Props) {
                 {!isAdmin && <small>Only administrators can add a shared mailbox.</small>}
               </div>
               <p className="muted">
-                Google will ask you to sign in to a <strong>@{co.domain}</strong> account and allow Pivot Mail to read and manage its mail. {kind === 'personal' ? 'It stays private to you. This can be a second account of your own in the other company.' : 'Sign in as the shared mailbox itself.'} You can remove it at any time.
+                Google asks you to sign in to a <strong>@{co.domain}</strong> account. {kind === 'personal' ? 'It stays private to you.' : 'Sign in as the shared mailbox itself.'} You can remove it at any time.
               </p>
+              <ConnectGuide email={kind === 'shared' ? `desk@${co.domain}` : `you@${co.domain}`} />
               <div className="modal-actions">
                 {!initial && (
                   <button type="button" className="btn" onClick={() => setCompany(null)}>
