@@ -40,7 +40,7 @@ import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } 
 import { inlineImageUri } from './gmail/inline'
 import type { OutAttachment } from './gmail/compose'
 import { playSound, soundPrefs } from './sounds'
-import { filed, filingOf, forThreads, gid, labelsOn, moveThread, threadsOf } from './gmail/ops'
+import { filed, filingOf, forThreads, gid, labelsOn, moveRows, moveThread, threadsOf } from './gmail/ops'
 import { ensureBytes, mockBytes } from './data/mockfile'
 import type { Target } from './gmail/sync'
 import type { CompanyId } from './data/companies'
@@ -3418,22 +3418,22 @@ export default function App() {
       const ids = due.map(([id]) => id)
       updateMeta(ids, { snoozedUntil: undefined })
       setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, folder: 'inbox', unread: true, snoozedUntil: undefined } : m)))
-      // One Gmail call pair per conversation; the id is "<account>:<gmail id>".
-      const ts = [...new Map(due.map(([id, e]) => { const at = id.indexOf(':'); return [`${id.slice(0, at)}/${e.thread}`, { accountId: id.slice(0, at), threadId: e.thread as string, gid: id.slice(at + 1) }] })).values()]
+      // One Gmail call pair per conversation (or per mail, when each has its own row); the id is "<account>:<gmail id>".
+      const ts = [...new Map(due.map(([id, e]) => { const at = id.indexOf(':'); return [threaded ? `${id.slice(0, at)}/${e.thread}` : id, { accountId: id.slice(0, at), threadId: e.thread as string, gid: id.slice(at + 1) }] })).values()]
       void Promise.all(
         ts.map(async (t) => {
-          await moveThread(t.accountId, t.threadId, 'archive', 'inbox')
-          await labelsOn(t.accountId, [t.gid], ['UNREAD'], [])
+          if (threaded) await moveThread(t.accountId, t.threadId, 'archive', 'inbox')
+          await labelsOn(t.accountId, [t.gid], threaded ? ['UNREAD'] : ['INBOX', 'UNREAD'], [])
         }),
       )
         .catch(() => undefined)
         .then(() => pollAll())
-      if (ts.length > 0) showToast(`${ts.length} snoozed conversation${ts.length === 1 ? '' : 's'} back in the Inbox`)
+      if (ts.length > 0) showToast(`${ts.length} snoozed ${threaded ? 'conversation' : 'mail'}${ts.length === 1 ? '' : 's'} back in the Inbox`)
     }
     tick()
     const t = window.setInterval(tick, 15_000)
     return () => window.clearInterval(t)
-  }, [meta, realMode, updateMeta, showToast, pollAll])
+  }, [meta, realMode, threaded, updateMeta, showToast, pollAll])
 
   const syncNow = () => {
     if (!online || syncing) return
@@ -3529,8 +3529,9 @@ export default function App() {
       }
     }
     touch(mids)
-    const many = rowIds.length > 1 ? ` (${rowIds.length} conversations)` : ''
-    const threads = threadsOf(group)
+    const many = rowIds.length > 1 ? ` (${rowIds.length} ${threaded ? 'conversations' : 'mails'})` : ''
+    // One for every row: the conversation, or the single mail.
+    const threads = threaded ? threadsOf(group) : group.flatMap((m) => threadsOf([m]))
     const leave = (label: string) => {
       if (selectedId && rowIds.includes(selectedId)) {
         const next = wide ? nextRowAfter(rowIds) : undefined
@@ -3585,8 +3586,8 @@ export default function App() {
         if (threads.every((t) => t.folder === to)) return
         label = to === 'deleted' ? 'Moved to Deleted Items' : to === 'archive' ? 'Archived' : to === 'junk' ? 'Reported as junk' : threads.some((t) => t.folder === 'junk') ? 'Not junk · moved to Inbox' : 'Moved to Inbox'
         patchLocal(() => ({ folder: to }))
-        remote = () => forThreads(threads, (t) => moveThread(t.accountId, t.threadId, t.folder, to))
-        inverse = async () => void (await forThreads(threads, (t) => moveThread(t.accountId, t.threadId, to, t.folder)))
+        remote = () => moveRows(threads, threaded, (t) => t.folder, () => to)
+        inverse = () => moveRows(threads, threaded, () => to, (t) => t.folder)
         finish = () => leave(label)
         break
       }
@@ -3597,7 +3598,7 @@ export default function App() {
           const wasUnread = group.filter((m) => m.unread).map((m) => m.id)
           label = 'Marked as read'
           patchLocal(() => ({ unread: false }))
-          remote = () => forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], ['UNREAD']))
+          remote = () => (threaded ? forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], ['UNREAD'])) : byAccount((acc, ts) => labelsOn(acc, ts.flatMap((t) => t.gids), [], ['UNREAD'])))
           inverse = async () => void (await byAccount((acc) => labelsOn(acc, wasUnread.filter((i) => i.startsWith(`${acc}:`)).map((i) => i.slice(acc.length + 1)), ['UNREAD'], [])))
         } else {
           label = 'Marked as unread'
@@ -3615,7 +3616,7 @@ export default function App() {
           label = 'Flag removed'
           updateMeta(mids, { dueAt: undefined })
           patchLocal(() => ({ flagged: false, dueAt: undefined }))
-          remote = () => forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], ['STARRED']))
+          remote = () => (threaded ? forThreads(threads, (t) => modifyThread(t.accountId, t.threadId, [], ['STARRED'])) : byAccount((acc, ts) => labelsOn(acc, ts.flatMap((t) => t.gids), [], ['STARRED'])))
           inverse = async () => void (await byAccount((acc) => labelsOn(acc, was.filter((i) => i.startsWith(`${acc}:`)).map((i) => i.slice(acc.length + 1)), ['STARRED'], [])))
         } else {
           label = 'Flagged'
@@ -3645,13 +3646,13 @@ export default function App() {
         saveIgnored(next)
         label = 'Conversation ignored'
         patchLocal(() => ({ folder: 'deleted' }))
-        remote = () => forThreads(threads, (t) => moveThread(t.accountId, t.threadId, t.folder, 'deleted'))
+        remote = () => forThreads(threadsOf(group), (t) => moveThread(t.accountId, t.threadId, t.folder, 'deleted')) // always the whole conversation
         inverse = async () => {
           const back = { ...loadIgnored() }
           for (const t of threads) delete back[`${t.accountId}/${t.threadId}`]
           setIgnored(back)
           saveIgnored(back)
-          await forThreads(threads, (t) => moveThread(t.accountId, t.threadId, 'deleted', t.folder))
+          await forThreads(threadsOf(group), (t) => moveThread(t.accountId, t.threadId, 'deleted', t.folder))
         }
         finish = () => leave(label)
         break
@@ -3675,10 +3676,10 @@ export default function App() {
         label = `Snoozed until ${fmtWhen(op.until)}`
         for (const t of threads) updateMeta(group.filter((m) => m.accountId === t.accountId && m.threadId === t.threadId).map((m) => m.id), { snoozedUntil: op.until, thread: t.threadId })
         patchLocal(() => ({ folder: 'snoozed', snoozedUntil: op.until }))
-        remote = () => forThreads(threads.filter((t) => t.folder === 'inbox'), (t) => moveThread(t.accountId, t.threadId, 'inbox', 'archive'))
+        remote = () => moveRows(threads.filter((t) => t.folder === 'inbox'), threaded, () => 'inbox', () => 'archive')
         inverse = async () => {
           updateMeta(mids, { snoozedUntil: undefined })
-          await forThreads(threads.filter((t) => t.folder === 'inbox'), (t) => moveThread(t.accountId, t.threadId, 'archive', 'inbox'))
+          await moveRows(threads.filter((t) => t.folder === 'inbox'), threaded, () => 'archive', () => 'inbox')
         }
         finish = () => leave(label)
         break
@@ -3713,7 +3714,7 @@ export default function App() {
     const mids = rowsToMids(rowIds)
     if (mids.length === 0) return
     const group = messages.filter((m) => mids.includes(m.id))
-    const many = rowIds.length > 1 ? ` (${rowIds.length} conversations)` : ''
+    const many = rowIds.length > 1 ? ` (${rowIds.length} ${threaded ? 'conversations' : 'mails'})` : ''
     const leave = (label: string) => {
       if (selectedId && rowIds.includes(selectedId)) {
         const next = wide ? nextRowAfter(rowIds) : undefined

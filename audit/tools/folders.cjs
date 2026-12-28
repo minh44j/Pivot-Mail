@@ -14,7 +14,7 @@ class Gmail {
   constructor() {
     this.labels = new Map(NAMES.map((n, i) => [`Label_${i + 1}`, n])); this.log = []; this.hist = 1000; this.events = []; this.refuse = () => 0; this.asked = 0
     const day = 86400000, add = (id, subject, labelIds, age) => [id, { id, threadId: `t${id}`, labelIds, at: Date.now() - age, subject }]
-    this.msgs = new Map([add('m1', 'In the inbox', ['INBOX', 'Label_3', 'UNREAD'], 1e6), add('m2', 'Archived one', ['Label_3'], 2 * day), add('m3', 'A year old', ['Label_3'], 370 * day), add('m4', 'Thrown away', ['Label_3', 'TRASH'], day), add('m5', 'Of HAFEDH itself', ['INBOX', 'Label_2'], day), add('m6', 'Unfiled', ['INBOX'], 2e6)])
+    this.msgs = new Map([add('m1', 'In the inbox', ['INBOX', 'Label_3', 'UNREAD'], 1e6), add('m2', 'Archived one', ['Label_3'], 2 * day), add('m3', 'A year old', ['Label_3'], 370 * day), add('m4', 'Thrown away', ['Label_3', 'TRASH'], day), add('m5', 'Of HAFEDH itself', ['INBOX', 'Label_2'], day), add('m6', 'Unfiled', ['INBOX'], 2e6), add('m7', 'Re: Unfiled earlier', ['INBOX'], 3e6)]); this.msgs.get('m7').threadId = 'tm6'
   }
   full(m) { return { id: m.id, threadId: m.threadId, labelIds: m.labelIds, snippet: 'x', internalDate: String(m.at), historyId: '1', payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Client <c@x.example>' }, { name: 'To', value: ME }, { name: 'Subject', value: m.subject }, { name: 'Date', value: new Date(m.at).toUTCString() }], body: { size: 5, data: 'SGVsbG8' } } } }
   handle(r) {
@@ -38,12 +38,12 @@ class Gmail {
       return J(r, { messages: l.map((m) => ({ id: m.id, threadId: m.threadId })) })
     }
     if (p === '/messages/batchModify') { const b = JSON.parse(q.postData()); for (const id of b.ids) { const m = this.msgs.get(id); m.labelIds = [...new Set([...m.labelIds, ...b.addLabelIds])].filter((x) => !b.removeLabelIds.includes(x)) } this.log.push(`one ${b.ids} +${b.addLabelIds.map((x) => this.labels.get(x) ?? x)} -${b.removeLabelIds.map((x) => this.labels.get(x) ?? x)}`); return r.fulfill({ status: 204, headers: H }) }
-    const trash = /^\/threads\/(t\w+)\/trash$/.exec(p)?.[1]
-    if (trash) { this.log.push(`trash whole ${trash}`); return J(r, { id: trash }) }
+    const bin = /^\/(threads|messages)\/(\w+)\/(un)?trash$/.exec(p)
+    if (bin) { this.log.push(`${bin[3] ?? ''}trash ${bin[1]} ${bin[2]}`); for (const m of this.msgs.values()) if (bin[1] === 'threads' ? m.threadId === bin[2] : m.id === bin[2]) m.labelIds = bin[3] ? m.labelIds.filter((x) => x !== 'TRASH') : [...m.labelIds.filter((x) => x !== 'INBOX'), 'TRASH']; return J(r, { id: bin[2] }) }
     const mod = /^\/threads\/t(m\d+)\/modify$/.exec(p)?.[1]
-    if (mod) { const b = JSON.parse(q.postData()); const m = this.msgs.get(mod); this.log.push(`file ${mod} ${(b.addLabelIds ?? []).map((x) => this.labels.get(x) ?? x)}`); m.labelIds = [...new Set([...m.labelIds, ...(b.addLabelIds ?? [])])].filter((x) => !(b.removeLabelIds ?? []).includes(x)); return J(r, { id: `t${mod}` }) }
+    if (mod) { const b = JSON.parse(q.postData()); this.log.push(`file ${mod} ${(b.addLabelIds ?? []).map((x) => this.labels.get(x) ?? x)}`); for (const m of this.msgs.values()) if (m.threadId === `t${mod}`) m.labelIds = [...new Set([...m.labelIds, ...(b.addLabelIds ?? [])])].filter((x) => !(b.removeLabelIds ?? []).includes(x)); return J(r, { id: `t${mod}` }) }
     const t = /^\/threads\/t(m\d+)$/.exec(p)?.[1], one = /^\/messages\/(m\d+)$/.exec(p)?.[1]
-    if (t) return J(r, { id: `t${t}`, messages: [this.full(this.msgs.get(t))] })
+    if (t) return J(r, { id: `t${t}`, messages: [...this.msgs.values()].filter((m) => m.threadId === `t${t}`).map((m) => this.full(m)) })
     if (one) return J(r, this.full(this.msgs.get(one)))
     return J(r, {})
   }
@@ -102,7 +102,7 @@ const T = {
   },
   'deleting says how many, and never deletes mail': async (p, g) => {
     await menu(p, 'FLEXY', 'Delete folder'); ok(/3 folders inside it/.test(await p.locator('.modal.small').innerText()), await p.locator('.modal.small').innerText()); await p.locator('.modal.small .primary').click()
-    await until(async () => (await tree(p)) === 'AHMED NABIL/PVT660\nJERAISY', `shows ${await tree(p)}`); ok(g.msgs.size === 6 && !g.log.some((x) => /TRASH/.test(x)), 'mail touched')
+    await until(async () => (await tree(p)) === 'AHMED NABIL/PVT660\nJERAISY', `shows ${await tree(p)}`); ok(g.msgs.size === 7 && !g.log.some((x) => /TRASH/.test(x)), 'mail touched')
   },
   'renamed in Gmail: here too, at the next start, with its mail': async (p, g) => {
     await fold(p, 'JERAISY'); await p.waitForTimeout(400); g.labels.set('Label_5', 'AL JERAISY'); g.labels.set('Label_6', 'AL JERAISY/PVT675-SHA'); await p.reload()
@@ -113,15 +113,15 @@ const T = {
     await fold(p, 'JERAISY'); await until(async () => (await tree(p)).includes(' NEW ONE'), `shows ${await tree(p)}`, 40000); await row(p, 'NEW ONE').locator('.folder').click(); await until(async () => (await mails(p)) === 'Unfiled', `holds ${await mails(p)}`)
   },
   'a mail held over a closed folder opens it, and drops into one inside': async (p, g) => {
-    const from = await p.locator('.list .row', { hasText: 'Unfiled' }).boundingBox(); await p.mouse.move(from.x + 90, from.y + 20); await p.mouse.down(); await p.mouse.move(from.x + 70, from.y + 25, { steps: 4 })
+    const from = await p.locator('.list .row', { hasText: 'Unfiled' }).first().boundingBox(); await p.mouse.move(from.x + 90, from.y + 20); await p.mouse.down(); await p.mouse.move(from.x + 70, from.y + 25, { steps: 4 })
     const over = async (n) => { const b = await row(p, n).boundingBox(); for (let i = 0; i < 3; i++) await p.mouse.move(b.x + 60 + i, b.y + 14, { steps: 3 }) }
     await over('JERAISY'); await p.waitForTimeout(1300); ok((await tree(p)).includes(' PVT675-SHA'), 'did not open'); await over('PVT675-SHA'); await p.waitForTimeout(200); await p.mouse.up()
     await until(() => g.log.includes('one m6 +JERAISY/PVT675-SHA -INBOX'), `Gmail was asked: ${g.log}`)
-    await p.getByText('Moved to PVT675-SHA').waitFor(); await until(async () => !(await mails(p)).includes('Unfiled'), 'still in the Inbox')
+    await p.getByText('Moved to PVT675-SHA').waitFor(); await until(async () => !(await mails(p)).split(',').includes('Unfiled'), 'still in the Inbox')
     await row(p, 'PVT675-SHA').locator('.folder').click(); await until(async () => (await mails(p)) === 'Unfiled', `the folder holds ${await mails(p)}`)
   },
   'moved from the Inbox, then Undo: back in the Inbox and out of the folder, also in Gmail': async (p, g) => {
-    await p.locator('.list .row', { hasText: 'Unfiled' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await p.locator('.list .row', { hasText: 'Unfiled' }).first().click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
     await until(() => g.msgs.get('m6').labelIds.join() === 'Label_4', `has ${g.msgs.get('m6').labelIds}`); await p.getByRole('button', { name: 'Undo' }).click()
     await until(() => g.msgs.get('m6').labelIds.join() === 'INBOX', `after Undo: ${g.msgs.get('m6').labelIds}`); await until(async () => (await mails(p)).includes('Unfiled'), 'not back in the Inbox')
   },
@@ -131,12 +131,24 @@ const T = {
     await until(() => g.msgs.get('m2').labelIds.join() === 'Label_4', `has ${g.msgs.get('m2').labelIds}`); await until(async () => (await mails(p)) === 'A year old,In the inbox', `still shows ${await mails(p)}`)
     await p.getByRole('button', { name: 'Undo' }).click(); await until(() => g.msgs.get('m2').labelIds.join() === 'Label_3', `after Undo: ${g.msgs.get('m2').labelIds}`); await until(async () => (await mails(p)).includes('Archived one'), 'not back')
   },
+  'one mail of a conversation: Delete, Archive, Junk, Snooze and read take only that one': async (p, g) => {
+    const L = (id) => g.msgs.get(id).labelIds.join(), pick = async () => { await until(async () => (await p.locator('.list .row .subject', { hasText: /^Unfiled$/ }).count()) === 1, 'the mail is not in the list'); await p.locator('.list .row', { has: p.locator('.subject', { hasText: /^Unfiled$/ }) }).click(); await p.waitForTimeout(300) }
+    const back = async () => { await p.getByRole('button', { name: 'Undo' }).last().click(); await until(() => L('m6') === 'INBOX', `after Undo ${L('m6')}`); await p.waitForTimeout(500) }
+    await pick(); await p.keyboard.press('Delete'); await until(() => L('m6') === 'TRASH', `Delete: ${L('m6')}`); ok(L('m7') === 'INBOX', `Delete took the other one: ${L('m7')}`); ok((await mails(p)).includes('Re: Unfiled earlier'), 'the other one left the screen'); await back()
+    const act = async (name) => { await p.locator('.list .row', { has: p.locator('.subject', { hasText: /^Unfiled$/ }) }).click({ button: 'right' }); await p.locator('.ctx').getByText(name, { exact: true }).first().click() }
+    await act('Archive'); await until(() => L('m6') === '', `Archive: ${L('m6')}`); ok(L('m7') === 'INBOX', `Archive took the other one: ${L('m7')}`); await back()
+    await act('Report junk'); await until(() => L('m6') === 'SPAM', `Junk: ${L('m6')}`); ok(L('m7') === 'INBOX', `Junk took the other one: ${L('m7')}`); await back()
+    await act('Snooze…'); await p.locator('.modal').getByText(/Tomorrow/).first().click(); await until(() => L('m6') === '', `Snooze: ${L('m6')}`); ok(L('m7') === 'INBOX', `Snooze took the other one: ${L('m7')}`); await back()
+    for (const id of ['m6', 'm7']) g.msgs.get(id).labelIds.push('UNREAD'); await p.reload(); await until(async () => (await p.locator('.list .row.unread').count()) >= 3, 'not unread'); await p.locator('.list .row', { has: p.locator('.subject', { hasText: /^Unfiled$/ }) }).hover(); await p.getByRole('button', { name: 'Mark as read: Unfiled' }).click(); await until(() => L('m6') === 'INBOX', `read: ${L('m6')}`); ok(L('m7') === 'INBOX,UNREAD', `read marked the other one: ${L('m7')}`)
+    ok(!g.log.some((x) => /threads|^file/.test(x)), g.log.join(' | '))
+  },
+  'conversations as one row: Delete takes the whole one': async (p, g) => { await p.evaluate(() => localStorage.setItem('pm.threaded', 'true')); await p.reload(); await p.locator('.list .row', { hasText: 'Unfiled' }).first().click(); await p.keyboard.press('Delete'); await until(() => g.msgs.get('m7').labelIds.join() === 'TRASH' && g.msgs.get('m6').labelIds.join() === 'TRASH', g.log.join()) },
   'Gmail refuses: it is back in the Inbox': async (p, g) => {
-    await p.route('**/messages/batchModify', (r) => J(r, { error: { code: 400 } }, 400)); await p.locator('.list .row', { hasText: 'Unfiled' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await p.route('**/messages/batchModify', (r) => J(r, { error: { code: 400 } }, 400)); await p.locator('.list .row', { hasText: 'Unfiled' }).first().click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
     await p.getByText('it was put back').waitFor(); ok((await mails(p)).includes('Unfiled') && g.msgs.get('m6').labelIds.join() === 'INBOX', 'lost')
   },
   'conversations as one row: the whole one moves': async (p, g) => {
-    await p.evaluate(() => localStorage.setItem('pm.threaded', 'true')); await p.reload(); await p.locator('.list .row', { hasText: 'Unfiled' }).click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
+    await p.evaluate(() => localStorage.setItem('pm.threaded', 'true')); await p.reload(); await p.locator('.list .row', { hasText: 'Unfiled' }).first().click(); await p.keyboard.press('Control+Shift+v'); await p.keyboard.type('pvt647'); await p.waitForTimeout(250); await p.keyboard.press('Enter')
     await until(() => g.msgs.get('m6').labelIds.join() === 'Label_4', `has ${g.msgs.get('m6').labelIds}; ${g.log}`); ok(g.log.some((x) => x.startsWith('file m6')), g.log.join())
   },
   'Go to folder finds one by its short name and says where it is': async (p) => { await p.keyboard.press('Control+y'); await p.keyboard.type('pvt642'); await p.waitForTimeout(250); const t = await p.locator('[role=option]').first().innerText(); ok(/PVT642-2X40HC/.test(t) && /in FLEXY › HAFEDH/.test(t), t); await p.keyboard.press('Enter'); await until(async () => (await mails(p)).includes('Archived one'), 'not opened') },

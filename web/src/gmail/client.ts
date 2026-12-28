@@ -441,6 +441,9 @@ export const modifyThread = (accountId: string, threadId: string, add: string[],
 export const trashThread = (accountId: string, threadId: string) => greq(accountId, `/threads/${enc(threadId)}/trash`, { method: 'POST', idempotent: true })
 export const untrashThread = (accountId: string, threadId: string) => greq(accountId, `/threads/${enc(threadId)}/untrash`, { method: 'POST', idempotent: true })
 
+export const trashMessage = (accountId: string, id: string) => greq(accountId, `/messages/${enc(id)}/trash`, { method: 'POST', idempotent: true })
+export const untrashMessage = (accountId: string, id: string) => greq(accountId, `/messages/${enc(id)}/untrash`, { method: 'POST', idempotent: true })
+
 /** Labels on specific messages (up to 1000 per call). */
 export async function modifyMessages(accountId: string, ids: string[], add: string[], remove: string[]): Promise<void> {
   for (let i = 0; i < ids.length; i += 1000) {

@@ -1,5 +1,5 @@
 import type { FolderId, Message } from '../types'
-import { modifyMessages, modifyThread, pool, trashThread, untrashThread } from './client'
+import { modifyMessages, modifyThread, pool, trashMessage, trashThread, untrashMessage, untrashThread } from './client'
 
 /** Moves a whole conversation between Gmail's views, the way Gmail's own buttons do. */
 export async function moveThread(accountId: string, threadId: string, from: FolderId, to: FolderId): Promise<void> {
@@ -52,6 +52,29 @@ export function threadsOf(msgs: Message[]): ThreadRef[] {
 }
 
 export const forThreads = <T>(ts: ThreadRef[], fn: (t: ThreadRef) => Promise<T>): Promise<T[]> => pool(ts, 4, fn)
+
+/** The same for single mails: the rest of their conversations stays where it is. */
+async function moveMails(accountId: string, ids: string[], from: FolderId, to: FolderId): Promise<void> {
+  if (from === to || ids.length === 0) return
+  if (from === 'deleted') await pool(ids, 4, (id) => untrashMessage(accountId, id))
+  if (to === 'deleted') await pool(ids, 4, (id) => trashMessage(accountId, id))
+  else if (to === 'junk') await modifyMessages(accountId, ids, ['SPAM'], ['INBOX'])
+  else if (to === 'inbox') await modifyMessages(accountId, ids, ['INBOX'], from === 'junk' ? ['SPAM'] : [])
+  else if (to === 'archive') await modifyMessages(accountId, ids, [], from === 'junk' ? ['INBOX', 'SPAM'] : ['INBOX'])
+}
+
+/** What a row of the list stands for: conversations as one row move `whole`, single mails alone, as in Gmail (one deleted mail took its whole conversation along, 2026-12-28). */
+export async function moveRows(refs: ThreadRef[], whole: boolean, from: (t: ThreadRef) => FolderId, to: (t: ThreadRef) => FolderId): Promise<void> {
+  if (whole) return void (await forThreads(refs, (t) => moveThread(t.accountId, t.threadId, from(t), to(t))))
+  const by = new Map<string, { t: ThreadRef; ids: string[] }>()
+  for (const t of refs) {
+    const k = `${t.accountId}/${from(t)}/${to(t)}`
+    const g = by.get(k) ?? { t, ids: [] }
+    g.ids.push(...t.gids)
+    by.set(k, g)
+  }
+  await Promise.all([...by.values()].map(({ t, ids }) => moveMails(t.accountId, ids, from(t), to(t))))
+}
 
 /** Where a mail is, as a Gmail label that is taken off when it moves. Sent mail, drafts and the archive are not places it can leave. */
 const PLACE: Partial<Record<FolderId, string>> = { inbox: 'INBOX', junk: 'SPAM', deleted: 'TRASH' }
