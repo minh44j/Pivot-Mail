@@ -166,10 +166,16 @@
     border-color: rgb(var(--on-night) / 0.18);
   }
   :root .rail :is(.rail-btn, .tp-icon) {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
     color: var(--label-2);
+  }
+  /* open / close the folders: a circle of glass, like "All inboxes" below */
+  :root .rail > .rail-btn:not(.rail-new) {
+    background: var(--glass);
+    box-shadow: var(--glass-edge);
+    color: var(--night-1);
   }
   :root .rail :is(.rail-btn, .tp-icon):is(:hover, [aria-expanded='true']) {
     color: var(--night-1);
@@ -177,6 +183,9 @@
   :root .rail .rail-btn.rail-new {
     background: var(--night-btn);
     color: var(--night-btn-on);
+  }
+  :root .rail .rail-btn.rail-new:hover {
+    background: var(--night-btn-hover);
   }
   :root .rail-acc {
     width: 56px;

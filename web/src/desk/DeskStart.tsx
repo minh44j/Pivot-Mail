@@ -17,7 +17,7 @@ export function DeskStart({ many, folders, pane, style }: { many: boolean; folde
       <DeskArc side live />
       <aside className="rail" aria-hidden="true">
         <span className="rail-btn"><Icon name="sidebar" size={18} /></span>
-        {!folders && <span className="rail-btn rail-new"><Icon name="compose" size={17} /></span>}
+        <span className="rail-btn rail-new"><Icon name="compose" size={17} /></span>
         <hr />
         <div className="rail-accounts">
           {shapes(many ? 5 : 1).map((n) => (

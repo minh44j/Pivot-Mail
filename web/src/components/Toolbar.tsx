@@ -580,11 +580,10 @@ export function Rail(p: BarProps & { accounts: Account[]; unread: (id: string) =
       <button type="button" className="rail-btn" onClick={p.onToggleFolders} aria-label={p.foldersOpen ? 'Hide folders' : 'Show folders'} title={p.foldersOpen ? 'Hide folders' : 'Show folders'} aria-pressed={p.foldersOpen}>
         <Icon name="sidebar" size={18} />
       </button>
-      {!p.foldersOpen && (
-        <button type="button" className="rail-btn rail-new" onClick={p.onNew} aria-label="New mail" title="New mail">
-          <Icon name="compose" size={17} />
-        </button>
-      )}
+      {/* always there, so nothing below it moves when the folders open or close (Minhaj, 2026-12-28) */}
+      <button type="button" className="rail-btn rail-new" onClick={p.onNew} aria-label="New mail" title="New mail">
+        <Icon name="compose" size={17} />
+      </button>
       <hr />
       <div className="rail-accounts">
         {p.accounts.length > 1 && (

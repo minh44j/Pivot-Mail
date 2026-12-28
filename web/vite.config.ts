@@ -27,7 +27,8 @@ const noStickyHover = {
 export default defineConfig({
   base: './',
   plugins: [react()],
-  css: { postcss: { plugins: [noStickyHover] } },
+  // exclude 4 = DirSelector: `:dir(rtl)` stays as written. It was turned into a list of `:lang()`, which no mail ever has, so those rules did nothing.
+  css: { postcss: { plugins: [noStickyHover] }, lightningcss: { exclude: 4 } },
   resolve: {
     // iconv-lite (used by the Outlook .msg reader in the preview page) needs Node's stream module; the browser stand-in
     // decodes with TextDecoder. See src/preview/iconvShim.ts.

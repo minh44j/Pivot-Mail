@@ -70,7 +70,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
   if (!ref) return null
   const who = client?.(ref)
   return (
-    <span className="ref-tag" title={who ? `${ref} · ${who}` : ref}>
+    <span className="ref-tag" dir="ltr" title={who ? `${ref} · ${who}` : ref}>
       <b>{ref}</b>
       {who && <em>{who}</em>}
     </span>
@@ -262,7 +262,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
           <span className={`udot${k.unread ? ' on' : ''}`} aria-hidden="true" />
           <div className="row-main">
             <div className="row-top">
-              <span className="from">{mine ? (k.folder === 'drafts' ? 'Draft' : 'You') : k.from.name}</span>
+              <span className="from" dir="auto">{mine ? (k.folder === 'drafts' ? 'Draft' : 'You') : k.from.name}</span>
               {(k.attachments.length > 0 || k.hasAttachments) && (
                 <span className="icon-inline" role="img" aria-label="Has attachments">
                   <Icon name="clip" size={13} />
@@ -270,7 +270,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
               )}
               <span className="time">{formatListTime(k.date)}</span>
             </div>
-            {density === 'comfortable' && <div className="preview">{k.body.replace(/\s+/g, ' ')}</div>}
+            {density === 'comfortable' && <div className="preview" dir="auto">{k.body.replace(/\s+/g, ' ')}</div>}
           </div>
         </div>
       )
@@ -357,7 +357,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
                 <span>{kids.length}</span>
               </button>
             )}
-            <span className="from">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
+            <span className="from" dir="auto">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
             {!kids && count > 1 && <span className="thread-count">{count}</span>}
             <span className="time">{formatListTime(msg.date)}</span>
           </div>
@@ -388,7 +388,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
             </button>
           </div>
           <div className="row-sub">
-            <span className="subject">{msg.subject}</span>
+            <span className="subject" dir="auto">{msg.subject}</span>
             {density === 'compact' && refTag(msg.subject, refClient)}
             {accountNames && <span className="pill acc">{accountNames[msg.accountId]}</span>}
             {showFolder && FOLDER_TAG[msg.folder] && <span className={`pill folder-tag f-${msg.folder}`}>{FOLDER_TAG[msg.folder]}</span>}
@@ -420,7 +420,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
             )}
           </div>
           {density === 'comfortable' && (
-            <div className="preview">
+            <div className="preview" dir="auto">
               {refTag(msg.subject, refClient)}
               {msg.body.replace(/\s+/g, ' ')}
             </div>

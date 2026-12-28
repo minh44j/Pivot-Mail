@@ -73,7 +73,7 @@
 
   --gutter: 16px;
   --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 12px 32px rgba(0, 0, 0, 0.16);
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif;
+  --font: 'Noto Kufi Arabic', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -5588,6 +5588,9 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 .smart-chip { letter-spacing: 0; }
 .row .from { letter-spacing: -0.005em; }
 .row .subject { letter-spacing: -0.003em; }
+/* Arabic: a long line shows its beginning and loses its end; it still starts beside the picture (Minhaj, 2026-12-28) */
+.row :is(.from, .subject, .preview) { text-align: left; }
+.row .preview:dir(rtl) .ref-tag { margin: 0 0 0 6px; }
 .row .time, .row .count, .count { font-variant-numeric: tabular-nums; }
 .modal-head h2 { letter-spacing: -0.015em; }
 .card-title { letter-spacing: -0.01em; }
