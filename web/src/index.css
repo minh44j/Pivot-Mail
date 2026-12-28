@@ -5974,3 +5974,8 @@ body.compose-only .notices, body.compose-only .modal-backdrop, body.compose-only
 .rchip { cursor: grab; }
 .recip.drop { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: var(--r-md); }
 @media (prefers-reduced-motion: reduce) { .msg-details { animation: none; } .msg-rcpt, .msg-rcpt > svg { transition: none; } }
+
+/* An unfinished answer inside a conversation: marked, with its own way to go on (Minhaj, 2026-12-28) */
+.draft-tag { flex: none; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--c-red) 12%, transparent); color: color-mix(in srgb, var(--c-red) 68%, var(--label)); font-size: var(--fs-small); font-weight: var(--fw-strong); white-space: nowrap; }
+.draft-go { margin: 6px 0 12px; }
+:root .draft-go .btn { display: inline-flex; align-items: center; gap: 7px; border-radius: 99px; padding: 0 16px; }

@@ -36,7 +36,8 @@ interface Props {
   onDelete: () => void
   onFlag: () => void
   flagged: boolean
-  onEditDraft: () => void
+  /** The draft to go on with; without one, the draft that is open */
+  onEditDraft: (m?: Message) => void
   onMore: (x: number, y: number) => void
   onReplyTo: (all: boolean, m: Message) => void
   onForwardMsg: (m: Message) => void
@@ -74,14 +75,17 @@ interface Props {
 export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onArchive, flagged, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, opening, empty, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], where, phone }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
+  // Unfolded at first: the newest mail. When that is an unfinished answer of one's own, also the mail it answers.
+  const lastReal = [...messages].reverse().find((m) => !m.reaction && m.folder !== 'drafts')?.id
+  const first = () => new Set(messages.some((m) => m.id === lastId && m.folder === 'drafts') && lastReal ? [lastId, lastReal] : [lastId])
   // An address in the header can be selected, copied, or right-clicked for a small menu (as in Outlook).
   const [addrMenu, setAddrMenu] = useState<{ x: number; y: number; email: string; name: string } | null>(null)
   // Mails whose full list of people (From, To, Cc, Bcc) is open.
   const [sending, setSending] = useState<{ id: string; emoji: string }[]>([])
   const [details, setDetails] = useState<Set<string>>(new Set())
   // Reset expansion when the conversation changes, derived during render (no effect).
-  const [state, setState] = useState<{ key: string; open: Set<string> }>({ key: lastId, open: new Set([lastId]) })
-  if (state.key !== lastId) setState({ key: lastId, open: new Set([lastId]) })
+  const [state, setState] = useState<{ key: string; open: Set<string> }>(() => ({ key: lastId, open: first() }))
+  if (state.key !== lastId) setState({ key: lastId, open: first() })
   const open = state.open
   // Zoom of the whole pane (text, header and mail), remembered on this computer. Buttons, and pinch / Ctrl or Cmd + scroll over the mail.
   const [zoom, setZoomState] = useState<number>(() => cleanZoom(platform.storage.get('pm.readerZoom')))
@@ -285,7 +289,9 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     if (!(await onReact(m, emoji))) glide(() => parts(m.id), () => setSending((l) => l.filter((x) => x !== it)))
   }
   const subject = messages[messages.length - 1]?.subject ?? ''
-  const isDraft = messages[messages.length - 1]?.folder === 'drafts'
+  // Nothing but a draft: it can only be gone on with. A draft among other mails has its own button, and the others are answered as always
+  // (a draft at the end took Reply and Reply all away from the whole conversation, Minhaj 2026-12-28).
+  const isDraft = messages.length > 0 && messages.every((m) => m.folder === 'drafts')
   return (
     // Keyed by the conversation: opening a different mail fades the pane in (reader-in); a new reply in the same conversation does not.
     <section ref={paneEl} key={messages[0]?.threadId ?? lastId} className="reader reader-in" aria-label="Reading pane">
@@ -417,7 +423,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           <div className="reader-all">
             <span>{shown.length} messages</span>
             {shown.every((m) => open.has(m.id)) ? (
-              <button type="button" className="link" onClick={() => glide(mails, () => setOpen(() => new Set([lastId])))}>
+              <button type="button" className="link" onClick={() => glide(mails, () => setOpen(first))}>
                 Close older mails
               </button>
             ) : (
@@ -449,6 +455,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   <span className="grow msg-who">
                     <span className="msg-line">
                       <strong className="sc-hover" onMouseEnter={hoverOn(m.from)} onMouseLeave={hoverOff}>{m.from.name}</strong>
+                      {m.folder === 'drafts' && !isDraft && <span className="draft-tag">Draft</span>}
                       {m.unsubscribe && onUnsubscribe && (
                         <button type="button" className="unsub-btn" onClick={(e) => { e.stopPropagation(); onUnsubscribe(m) }}>
                           <Icon name="unsubscribe" size={13} /> Unsubscribe
@@ -466,13 +473,14 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
                   /* Folded: one slim line, like a list row: who, the start of what they wrote, when. */
                   <span className="grow msg-who msg-folded">
                     <strong>{m.from.name}</strong>
+                    {m.folder === 'drafts' && !isDraft && <span className="draft-tag">Draft</span>}
                     <span className="msg-snip">{m.body.replace(/\s+/g, ' ').slice(0, 140)}</span>
                     <small className="msg-date">{phone ? formatShortDate(m.date) : formatFullDate(m.date)}</small>
                   </span>
                 )}
                 {!(phone && expanded) && (m.attachments.length > 0 || m.hasAttachments) && <Icon name="clip" size={14} />}
                 {expanded && !isDraft && m.folder !== 'drafts' && onReact && <ReactButton mine={(reactionsOf.get(m.id) ?? []).filter((r) => r.mine).map((r) => r.emoji)} onReact={(e, from) => void react(m, e, from)} />}
-                {phone && expanded && shown.length > 1 && !isDraft && (
+                {phone && expanded && shown.length > 1 && m.folder !== 'drafts' && (
                   <button
                     type="button"
                     className="msg-chev"
@@ -505,7 +513,14 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
               {expanded && (
                 <>
                   {details.has(m.id) && <MailDetails m={m} mine={mine} {...people} onCopyAll={(xs) => copy(xs.map((p) => (p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email)).join('; '))} />}
-                  {shown.length > 1 && !isDraft && !phone && (
+                  {m.folder === 'drafts' && !isDraft && (
+                    <div className="draft-go">
+                      <button type="button" className="btn" onClick={() => onEditDraft(m)}>
+                        <Icon name="draft" size={16} /> Continue editing
+                      </button>
+                    </div>
+                  )}
+                  {shown.length > 1 && m.folder !== 'drafts' && !phone && (
                     <div className="msg-actions" role="toolbar" aria-label={`Actions for the message from ${m.from.name}`}>
                       <button type="button" data-tone="blue" onClick={() => onReplyTo(false, m)} aria-label={`Reply to ${m.from.name}`}>
                         <Icon name="reply" size={15} /> Reply
@@ -580,7 +595,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       {!phone && (
         <div className="reader-foot" role="toolbar" aria-label="Answer">
           {isDraft ? (
-            <button type="button" className="primary" onClick={onEditDraft}>
+            <button type="button" className="primary" onClick={() => onEditDraft()}>
               <Icon name="draft" size={16} /> Continue editing
             </button>
           ) : (
@@ -601,7 +616,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
       {phone && (
         <nav className="ph-reply" aria-label="Answer">
           {isDraft ? (
-            <button type="button" onClick={onEditDraft}>
+            <button type="button" onClick={() => onEditDraft()}>
               <Icon name="draft" size={18} /> Continue editing
             </button>
           ) : (

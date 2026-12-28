@@ -3043,20 +3043,31 @@ export default function App() {
       await new Promise((r) => window.setTimeout(r, 60))
     }
     m = messagesRef.current.find((x) => x.id === newest(clicked.id)) ?? m
-    const msgs = await loadThread(m, m.bcc === undefined)
-    const full = msgs.find((x) => x.id === m.id) ?? m
-    let draftId = full.gmailDraftId
+    let msgs = await loadThread(m, m.bcc === undefined)
+    let draftId = (msgs.find((x) => x.id === m.id) ?? m).gmailDraftId
     if (!draftId) {
       try {
-        draftId = (await listDrafts(m.accountId)).find((d) => d.message.id === gid(m))?.id
+        const all = await listDrafts(m.accountId)
+        const same = all.find((d) => d.message.id === gid(m))
+        // Changed meanwhile on another device: Gmail gives a draft a new number every time it is saved. The newest words are opened.
+        const newer = same ? undefined : all.find((d) => d.message.threadId === m.threadId)
+        if (newer) {
+          msgs = await loadThread(m, true)
+          const now = msgs.find((x) => gid(x) === newer.message.id)
+          if (now) {
+            m = now
+            draftId = newer.id
+          }
+        } else draftId = same?.id
       } catch {
-        draftId = undefined
+        return showToast('Gmail did not answer. Try again.', { kind: 'error' })
       }
     }
     if (!draftId) {
-      showToast('Could not open this draft for editing.')
+      showToast('This draft is no longer in Gmail. It was sent or deleted.')
       return
     }
+    const full = msgs.find((x) => x.id === m.id) ?? m
     // The pictures inside it: without this they went out as empty boxes once the draft was opened again (2026-12-22).
     const pictures = await picturesOf(full, 15_000)
     if (Object.keys(full.inline ?? {}).some((c) => full.html?.toLowerCase().includes(`cid:${c}`) && !pictures?.[c])) {
@@ -3295,8 +3306,8 @@ export default function App() {
     const ok = await platform.copyRich(html, text)
     showToast(ok ? `Email copied. Paste it into a message with ${combo('V')}.` : 'Copy was blocked by the browser')
   }
-  // The mail Reply / Forward answer: the newest one that is not an emoji reaction.
-  const last = [...thread].reverse().find((m) => !m.reaction) ?? thread[thread.length - 1]
+  // The mail Reply / Forward answer: the newest one that is not an emoji reaction, nor an unfinished answer of one's own.
+  const last = [...thread].reverse().find((m) => !m.reaction && m.folder !== 'drafts') ?? thread[thread.length - 1]
   /** Reply to a specific message (default: the last one in the open conversation). Replying to your own message writes to its recipients. */
   const reply = async (all: boolean, target?: Message) => {
     const t = target ?? last
@@ -4445,7 +4456,11 @@ export default function App() {
             phone={!wide}
             onFlag={() => selectedRow && rowAction(selectedRow.msg.id, 'flag')}
             banner={readerBanner}
-            onEditDraft={() => selectedRow && openDraft(selectedRow.msg)}
+            onEditDraft={(m) => {
+              // In a conversation the row stands for the mail received, not for the draft.
+              const d = m ?? [...thread].reverse().find((x) => x.folder === 'drafts')
+              if (d) openDraft(d)
+            }}
             onMore={(x, y) => selectedRow && setCtx({ id: selectedRow.msg.id, x, y })}
             onNotJunk={(m) => runOp(rowsFor(m.id), { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id: 'inbox' } })}
             onUnsubscribe={(m) => setUnsub(m)}
