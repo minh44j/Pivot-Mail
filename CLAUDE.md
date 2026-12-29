@@ -96,6 +96,12 @@ OFF until a person picks 5 / 10 / 20 / 30 seconds in Settings, "Undo send" (`sen
 outbox itself (there after a reload and for a mail written in its own window). Ctrl+Z takes back the LAST thing done, a held mail or a delete / move (`realUndo`, `send`). Sending and taking back are one step of the
 database each (`takeJob`, `updateJob` in `outbox.ts`): a mail goes or opens again, never both. A phone that is put away sends it at once (it would sleep). "Retry now" leaves mail that waits on purpose alone. Check: `sending.cjs`, "undo send".
 
+## Two sizes on a computer (Minhaj, 2026-12-29: "Build two sizes")
+
+**Screen size** = everything (`screenSize.ts`): Ctrl / Cmd with + - 0 and Settings, 80 to 150%. In the apps the window itself is zoomed (`screenSize` in preload, `applyScreen` in main.ts, kept in the app's settings file; a
+small window shows only as much as leaves 1000 px for the page). In a browser it is the browser's own zoom: never catch those keys there. **Mail text size** = only the open mail or the one being written: the − % + buttons,
+Ctrl and the wheel. Mac: Cmd+0 belongs to the size, so "Pivot Mail" in the Window menu is Cmd+1. Checks: `interactions.cjs` ("Ctrl with + - 0"), desktop e2e D76-D80.
+
 ## The phone app (Minhaj, 2026-12-22: "completely usable like a normal app … just like Outlook on mobile")
 
 Under 900px wide Pivot Mail draws its own phone screens, all in `web/src/phone/` (`PhoneMail.tsx` the frame, `PhoneList.tsx` the list and

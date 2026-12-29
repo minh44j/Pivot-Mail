@@ -690,7 +690,8 @@
     display: none;
   }
 }
-@container (max-width: 440px) {
+/* The mail's own text size stays in reach when the screen is made larger and the pane gets narrow (2026-12-29). */
+@container (max-width: 270px) {
   .reader-actions .ra-zoom {
     display: none;
   }

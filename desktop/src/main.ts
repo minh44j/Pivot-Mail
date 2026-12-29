@@ -58,6 +58,8 @@ interface Settings {
   resumeMinimized?: boolean
   /** The person chose dark mode in Pivot Mail: the window opens dark too (no white flash). */
   dark?: boolean
+  /** The size of the whole window in percent (100 when none) */
+  screen?: number
   /** The theme they chose (Pearl when none): the mail window opens on its colour. */
   look?: string
   /** Mac: the one-time welcome alert was shown (it makes macOS ask for alert permission at once, not at the first mail). */
@@ -453,7 +455,7 @@ function guard(contents: WebContents): void {
       if (isSameSite(u) && u.hash.startsWith('#compose=')) {
         return {
           action: 'allow',
-          overrideBrowserWindowOptions: { width: 980, height: 800, minWidth: 560, minHeight: 480, autoHideMenuBar: true, title: 'New message', webPreferences: { preload: asset('dist', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } },
+          overrideBrowserWindowOptions: { width: Math.round(9.8 * Math.max(100, screenFits())), height: 800, minWidth: 560, minHeight: 480, autoHideMenuBar: true, title: 'New message', webPreferences: { preload: asset('dist', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } },
         }
       }
     } catch {
@@ -581,6 +583,16 @@ function closeMain(): void {
   w.destroy()
 }
 
+/** The size the person chose, whatever stands in the settings file. */
+const screenSize = (): number => (typeof settings.screen === 'number' && settings.screen >= 80 && settings.screen <= 150 ? settings.screen : 100)
+/** As large as this window can show it: below 1000 wide the open mail has too little room (below 900 come the phone's screens). */
+const screenFits = (width = win?.getContentSize()[0] ?? 0): number => (win ? Math.max(Math.min(100, screenSize()), Math.min(screenSize(), Math.floor((width / 1000) * 100))) : screenSize())
+function applyScreen(width?: number): void {
+  if (!win || win.isDestroyed()) return
+  const f = screenFits(width) / 100
+  if (Math.abs(win.webContents.getZoomFactor() - f) > 0.001) win.webContents.setZoomFactor(f)
+}
+
 function createWindow(hidden = false, load = true): void {
   const b = settings.bounds
   win = new BrowserWindow({
@@ -605,6 +617,7 @@ function createWindow(hidden = false, load = true): void {
       // Without it the preview showed only a "download" placeholder (2026-11-22); the website now draws the pages itself
       // when no viewer is present, so older installs show them too.
       plugins: true,
+      zoomFactor: screenSize() / 100,
       // Keep checking mail while the window is hidden in the tray.
       backgroundThrottling: false,
     },
@@ -638,6 +651,15 @@ function createWindow(hidden = false, load = true): void {
     win = null
     actionsReady = false
   })
+  // Dragged smaller: the size follows just before the window does, so the phone's screens never flash up in between.
+  win.on('will-resize', (_e, to) => {
+    if (!win) return
+    const edge = win.getBounds().width - win.getContentSize()[0]
+    if (to.width < win.getBounds().width) applyScreen(to.width - edge)
+  })
+  win.on('resize', () => applyScreen())
+  win.webContents.on('did-navigate', () => applyScreen())
+  win.webContents.on('did-finish-load', () => applyScreen())
   win.webContents.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => {
     if (isMainFrame && !isInPlace) actionsReady = false
   })
@@ -809,7 +831,7 @@ function macMenu(): Menu {
     { role: 'editMenu' },
     {
       label: 'Window',
-      submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }, { type: 'separator' }, { label: 'Pivot Mail', accelerator: 'Command+0', click: showWindow }, { role: 'close' }, { type: 'separator' }, { role: 'front' }],
+      submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }, { type: 'separator' }, { label: 'Pivot Mail', accelerator: 'Command+1', click: showWindow }, { role: 'close' }, { type: 'separator' }, { role: 'front' }],
     },
   ])
 }
@@ -966,6 +988,21 @@ function bridge(): void {
       saveSettings()
       win.setBackgroundColor(mailGround())
     }
+  })
+
+  // The size of the whole window, also asked from a mail written in a window of its own (Chromium sizes all windows of the site alike).
+  ipcMain.handle('pm:screen-size', (e, percent: unknown) => {
+    try {
+      if (!win || !isSameSite(new URL(e.senderFrame?.url ?? e.sender.getURL()))) return null
+    } catch {
+      return null
+    }
+    if (typeof percent === 'number' && Number.isFinite(percent)) {
+      settings.screen = Math.round(Math.max(80, Math.min(150, percent)))
+      saveSettings()
+      applyScreen()
+    }
+    return { size: screenSize(), fits: screenFits() }
   })
 
   ipcMain.on('pm:retry', (e) => {

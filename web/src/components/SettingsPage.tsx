@@ -10,7 +10,9 @@ import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeF
 import type { ComposeFont } from '../composeFont'
 import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
 import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
-import { combo } from '../shortcuts'
+import { combo, isMac } from '../shortcuts'
+import { desktop } from '../desktop'
+import { SCREEN_STEPS, canSizeScreen, setScreenSize, useScreenSize } from '../screenSize'
 import { useBack } from '../phone/back'
 import { useWide } from '../wide'
 import type { Look, Shade } from '../themes'
@@ -110,6 +112,19 @@ function SoundSwitches() {
         </label>
       ))}
     </div>
+  )
+}
+
+function ScreenSizePick() {
+  const size = useScreenSize()
+  return (
+    <select className="input" aria-label="Screen size" value={size} onChange={(e) => void setScreenSize(Number(e.target.value))}>
+      {SCREEN_STEPS.map((s) => (
+        <option key={s} value={s}>
+          {s === 100 ? '100% (normal)' : `${s}%`}
+        </option>
+      ))}
+    </select>
   )
 }
 
@@ -380,6 +395,16 @@ export function SettingsPage(p: Props) {
               <Row title="Smart categories" hint="Show one-click filters above the message list: Unread, Important, Follow up, Attachments, Today.">
                 <Switch checked={p.showSmart} onChange={p.onShowSmart} label="Show smart categories" />
               </Row>
+              {!phone && canSizeScreen() && (
+                <Row title="Screen size" hint={`Everything larger or smaller. Also with ${isMac ? '⌘ and + or −' : 'Ctrl and + or −'}. The text of a mail has its own buttons above it.`}>
+                  <ScreenSizePick />
+                </Row>
+              )}
+              {!phone && !desktop() && (
+                <Row title="Screen size" hint="Everything larger or smaller. Your browser remembers it. The text of a mail has its own buttons above it.">
+                  <span className="muted">{isMac ? '⌘ and + or −' : 'Ctrl and + or −'}</span>
+                </Row>
+              )}
               {!phone && <Row title="Reading pane">
                 <Segmented
                   label="Reading pane"

@@ -90,6 +90,10 @@ contextBridge.exposeInMainWorld('pivotDesktop', {
   setTheme(theme: 'light' | 'dark', look?: string) {
     ipcRenderer.send('pm:theme', theme === 'dark' ? 'dark' : 'light', typeof look === 'string' ? look : 'pearl')
   },
+  /** The size of the whole window in percent: without a number it only asks. */
+  screenSize(percent?: number): Promise<{ size: number; fits: number } | null> {
+    return ipcRenderer.invoke('pm:screen-size', typeof percent === 'number' ? percent : null) as Promise<{ size: number; fits: number } | null>
+  },
   retry() {
     ipcRenderer.send('pm:retry')
   },

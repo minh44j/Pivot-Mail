@@ -208,7 +208,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   const [showReplyTo, setShowReplyTo] = useState(() => !!init.replyTo)
   const [a11y, setA11y] = useState<string[] | null>(null)
   const [zoom, setZoom] = useState(100)
-  // Ctrl with + - 0 (zoomkeys.ts)
+  // Ctrl with + - 0 in an older desktop app (zoomkeys.ts)
   useEffect(() => {
     const onZoom = (ev: Event) => {
       const { dir, at } = (ev as ZoomEvent).detail
@@ -935,13 +935,13 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           ) : saved === 'saved' ? 'Draft saved' : saved === 'nopics' ? 'Saved without pictures' : saved === 'failed' ? 'Not saved. Storage full.' : ''}
         </span>
         <span className="cz-zoom only-desktop" role="group" aria-label="Zoom">
-          <button type="button" className="icon-btn" aria-label="Zoom out" title={`Zoom out (${combo('-')})`} disabled={zoom <= 50} onClick={() => setZoom((z) => Math.max(50, z - 10))}>
+          <button type="button" className="icon-btn" aria-label="Zoom out" title="Smaller text (this mail)" disabled={zoom <= 50} onClick={() => setZoom((z) => Math.max(50, z - 10))}>
             −
           </button>
-          <button type="button" className="cz-pct" aria-label="Reset zoom" title={`Reset zoom (${combo('0')})`} onClick={() => setZoom(100)}>
+          <button type="button" className="cz-pct" aria-label="Reset zoom" title="Text at 100%" onClick={() => setZoom(100)}>
             {zoom}%
           </button>
-          <button type="button" className="icon-btn" aria-label="Zoom in" title={`Zoom in (${combo('+')})`} disabled={zoom >= 200} onClick={() => setZoom((z) => Math.min(200, z + 10))}>
+          <button type="button" className="icon-btn" aria-label="Zoom in" title="Larger text (this mail)" disabled={zoom >= 200} onClick={() => setZoom((z) => Math.min(200, z + 10))}>
             +
           </button>
         </span>

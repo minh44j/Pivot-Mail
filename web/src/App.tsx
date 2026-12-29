@@ -467,6 +467,12 @@ export default function App() {
     messagesRef.current = messages
   }, [messages])
 
+  useEffect(() => {
+    const small = () => showToast('Make the window larger to see that size.', { kind: 'info' })
+    window.addEventListener('pm-screen-limit', small)
+    return () => window.removeEventListener('pm-screen-limit', small)
+  }, [showToast])
+
 
   // Optimistic update helper: UI changes instantly; the sync layer will reconcile later.
   // Each tracked change keeps a snapshot so Ctrl+Z can undo it.

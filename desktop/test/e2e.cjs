@@ -56,7 +56,7 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
   macShot('1-mac-sign-in.png')
 
   // ---- the page itself is locked down
-  ok('D1 the page gets only the small bridge: no Node, no require, no process', await si.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined' && JSON.stringify(Object.keys(window.pivotDesktop).sort()) === JSON.stringify(['copyFiles', 'notifyMail', 'onMailAction', 'onSignInState', 'onUpdateReady', 'pasteHere', 'restartToUpdate', 'retry', 'setBadge', 'setTheme', 'show', 'signIn', 'signInBack', 'signInReopen', 'signedOut', 'startDrag', 'store', 'version'])))
+  ok('D1 the page gets only the small bridge: no Node, no require, no process', await si.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined' && JSON.stringify(Object.keys(window.pivotDesktop).sort()) === JSON.stringify(['copyFiles', 'notifyMail', 'onMailAction', 'onSignInState', 'onUpdateReady', 'pasteHere', 'restartToUpdate', 'retry', 'screenSize', 'setBadge', 'setTheme', 'show', 'signIn', 'signInBack', 'signInReopen', 'signedOut', 'startDrag', 'store', 'version'])))
 
   // ---- sign-in goes to the browser, not into the window
   await si.locator('button[data-co="scl"]').click(); await si.waitForTimeout(800)
@@ -115,6 +115,21 @@ async function browserSignIn(startUrl, email = 'ann@pivotscl.com') {
   await app.evaluate(({ app }, link) => app.emit('second-instance', {}, ['pm', link], ''), 'pivotmail://auth?t=' + encodeURIComponent(ticket)); await win.waitForTimeout(1500)
   ok('D60 the same link twice: signed in, and nothing asks to sign in again', !(await app.evaluate(() => global.__dialogs)).some((m) => /sign in/i.test(m)) && (await win.evaluate(async () => (await fetch('/api/auth/session')).status)) === 200 && (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1)
   ok('D44 the small window closes and the full Pivot Mail window opens', after.length === 1 && after[0].visible && after[0].url.startsWith(BASE) && after[0].size[0] >= 900)
+  {
+    const W = (f, a) => app.evaluate(({ BrowserWindow }, [f, a]) => { const w = BrowserWindow.getAllWindows()[0]; if (f === 'size') { w.unmaximize(); w.setContentSize(a[0], a[1]) } return Math.round(w.webContents.getZoomFactor() * 100) }, [f, a])
+    const until = async (want) => { let z; for (let i = 0; i < 40; i++) { z = await W(); if (z === want) break; await win.waitForTimeout(100) } return z }
+    const key = async (k) => { await win.evaluate((key) => window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true })), k) }
+    await W('size', [1300, 800]); await win.waitForTimeout(300)
+    await key('+'); await key('+')
+    ok('D76 Ctrl and + makes the whole window larger, each press one step', (await until(125)) === 125, await W())
+    ok('D77 ...remembered in the settings file, and still so after the page loads again', await (async () => { await win.reload(); await win.waitForTimeout(800); return (await until(125)) === 125 && (await win.evaluate(() => window.pivotDesktop.screenSize())).size === 125 })())
+    await W('size', [1100, 800]); const less = await until(110); await win.waitForTimeout(400); const wide = await win.evaluate(() => innerWidth)
+    await W('size', [1300, 800]); const again = await until(125)
+    ok('D78 a small window shows it as large as fits (never the phone\'s screens), and it grows back with the window', less === 110 && wide >= 990 && again === 125, JSON.stringify([less, wide, again]))
+    await key('-'); await key('-'); await key('-'); await key('-'); await key('-'); await key('-')
+    ok('D79 Ctrl and - down to 80, no further; Ctrl+0 back to 100', (await until(80)) === 80 && (await key('0'), await until(100)) === 100, await W())
+    ok('D80 a wrong size from the page is held within 80 to 150', (await win.evaluate(() => window.pivotDesktop.screenSize(9000))).size === 150 && (await win.evaluate(() => window.pivotDesktop.screenSize(NaN))).size === 150 && (await win.evaluate(() => window.pivotDesktop.screenSize(100))).size === 100)
+  }
   ok('D7 ...showing Pivot Mail (the welcome screen for a person with no mailbox yet)', (await win.getByRole('heading', { name: /Welcome, Ann/ }).count()) === 1)
   macShot('3-mac-main-window.png')
   // Attached PDFs show in the preview inside the app window: a PDF in a frame of the real Pivot Mail page (its security rules

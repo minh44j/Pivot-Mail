@@ -21,7 +21,6 @@ import type { Answer, Invite } from '../ics'
 import type { PersonInfo } from './SenderCard'
 import { platform } from '../platform'
 import { isBlockedSender, looksLikeUs, useTrust } from '../trust'
-import { combo } from '../shortcuts'
 import type { ZoomEvent } from '../zoomkeys'
 import { cleanZoom, stepZoom, DEFAULT_ZOOM } from '../readerZoom'
 
@@ -167,7 +166,7 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   })
-  // Ctrl with + - 0 (zoomkeys.ts). At 100% already, Ctrl+0 is left to the browser, so a page made larger there can be put back.
+  // Ctrl with + - 0 in an older desktop app (zoomkeys.ts); elsewhere those keys size the whole screen.
   useEffect(() => {
     if (messages.length === 0) return
     const onZoom = (ev: Event) => {
@@ -328,13 +327,13 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
         <div className="reader-actions">
           {where && <span className="ra-where">{where}</span>}
           <span className="ra-zoom" role="group" aria-label="Zoom the message">
-            <button type="button" onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= 70} aria-label="Zoom out" title={`Zoom out (${combo('-')})`}>
+            <button type="button" onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= 70} aria-label="Zoom out" title="Smaller text (this mail)">
               −
             </button>
-            <button type="button" className="ra-zoom-now" onClick={() => setZoom(DEFAULT_ZOOM)} aria-label={`Zoom ${zoom} percent. Reset to ${DEFAULT_ZOOM}`} title={`Reset zoom (${combo('0')})`}>
+            <button type="button" className="ra-zoom-now" onClick={() => setZoom(DEFAULT_ZOOM)} aria-label={`Zoom ${zoom} percent. Reset to ${DEFAULT_ZOOM}`} title="Text at 100%">
               {zoom}%
             </button>
-            <button type="button" onClick={() => setZoom(stepZoom(zoom, 1))} disabled={zoom >= 200} aria-label="Zoom in" title={`Zoom in (${combo('+')})`}>
+            <button type="button" onClick={() => setZoom(stepZoom(zoom, 1))} disabled={zoom >= 200} aria-label="Zoom in" title="Larger text (this mail)">
               +
             </button>
           </span>

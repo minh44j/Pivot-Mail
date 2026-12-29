@@ -37,6 +37,8 @@ export interface DesktopBridge {
   pasteHere?(): Promise<boolean>
   /** The theme: the window opens on its colour next time. Light or dark from 0.5.0, `look` from 0.11.48. */
   setTheme?(theme: 'light' | 'dark', look?: string): void
+  /** The size of the whole window in percent: asks for it, or sets it. `fits`: how large this window can show it. From 0.11.61. */
+  screenSize?(percent?: number): Promise<{ size: number; fits: number } | null>
   /** Nobody is signed in: the app shows its own small sign-in window instead of this page. From 0.6.0. */
   signedOut?(): void
   /** A new-mail alert drawn by Windows (sender's initials, subject, preview, mailbox, Open / Mark as read). From 0.9.0. */
