@@ -29,7 +29,7 @@ import type { Changes } from './gmail/history'
 import { applyLabelIds } from './gmail/map'
 import { alertsOn, fetchAway, offerSend, refreshAlerts, seenSend, turnAlertsOff, withdrawSend } from './away'
 import type { AwaySend } from './away'
-import { allJobs, exclusively, putJob, removeJob, retryDelay, clearOutbox, isHeld } from './outbox'
+import { allJobs, canTakeBack, exclusively, putJob, removeJob, retryDelay, clearOutbox, isHeld, takeJob, updateJob } from './outbox'
 import { followUps, setFollowUps, undoSeconds } from './sendPrefs'
 import { addBlocked, isBlockedSender, isOwnDomain, removeBlocked, setKnownFrom } from './trust'
 import { loadIgnored, loadMeta, saveIgnored, saveMeta, setMeta, withMeta } from './localMeta'
@@ -255,6 +255,14 @@ const isTemplates = (v: unknown): v is Template[] =>
 /** Only for someone who is not signed in: fetched then, never part of the mail screen. */
 const Home = lazy(() => import('./home/Home'))
 const FOLDER_TITLES: Record<string, string> = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', deleted: 'Deleted Items', junk: 'Junk Email', scheduled: 'Scheduled', snoozed: 'Snoozed' }
+
+/** A mail sent with Undo send on: what Ctrl+Z takes back. `building`: still being put together, before it is in the outbox. */
+interface HeldSend {
+  id: string
+  d: ComposeInit
+  building: boolean
+  cancelled?: boolean
+}
 
 export default function App() {
   /** Who was signed in here and their mailboxes, as the server last confirmed: the app opens with it (instant.ts) */
@@ -492,10 +500,25 @@ export default function App() {
   /** `at`: that very change (the Undo button on its notice), not simply the last one. */
   const undo = (at?: object) => {
     if (realMode) {
+      // A mail held by Undo send counts as something done, too. One that has gone meanwhile cannot be undone: the change before it is.
+      const still = new Set(outboxRef.current.filter(canTakeBack).map((j) => j.id))
+      realUndo.current = realUndo.current.filter((x) => !x.send || x.send.building || still.has(x.send.id))
+      if (!at) {
+        // Held, but not sent from this window (a mail written in its own window, or before the page was loaded again).
+        const known = new Set(realUndo.current.map((x) => x.send?.id))
+        const other = outboxRef.current.filter((j) => canTakeBack(j) && !known.has(j.id)).at(-1)
+        if (other) return void takeBack(other.id, other.d)
+      }
       const i = at ? realUndo.current.findIndex((x) => x === at || x.before === at) : realUndo.current.length - 1
       const entry = i < 0 ? undefined : realUndo.current.splice(i, 1)[0]
       if (!entry) {
         showToast('Nothing to undo')
+        return
+      }
+      if (entry.send) {
+        const s = entry.send
+        if (s.building) s.cancelled = true // sendNow opens it again as soon as it gets there
+        else void takeBack(s.id, s.d)
         return
       }
       restoreLocal(entry.before)
@@ -2432,6 +2455,8 @@ export default function App() {
   const [outbox, setOutbox] = useState<OutJob[]>([])
   const outboxRef = useRef<OutJob[]>([])
   const [outboxActive, setOutboxActive] = useState(false)
+  /** Mails with Undo send still being put together (reading large files takes a moment) */
+  const [heldBuilding, setHeldBuilding] = useState(0)
   const refreshOutbox = useCallback(async () => {
     const jobs = await allJobs()
     outboxRef.current = jobs
@@ -2546,7 +2571,10 @@ export default function App() {
     // Counted BEFORE the request: if the page closes while it is on its way, the next try asks Gmail first (never twice).
     const tried = job.attempts > 0
     const attempts = job.attempts + 1
-    await putJob({ ...job, attempts, nextAt: Date.now() + retryDelay(attempts) })
+    const started = { ...job, attempts, nextAt: Date.now() + retryDelay(attempts) }
+    // (a full device: kept in memory, as putJob does)
+    const still = await updateJob(job.id, started).catch(() => putJob(started).then(() => true))
+    if (!still) return // taken back this very moment
     try {
       // A large message went through Gmail's upload address, whose answer the browser cannot read: it is looked for longer.
       const sent = (tried ? await findSentByMessageId(acc.id, job.messageId, job.raw.length > 4_000_000 ? 10 : 3, job.raw.length > 4_000_000 ? 3000 : 2000) : null) ?? (await sendRaw(acc.id, job.raw, job.threadId, job.messageId))
@@ -2764,6 +2792,12 @@ export default function App() {
       if (outboxRef.current.length > 0) void drainRef.current()
     }, 5_000)
     const kick = () => void drainRef.current()
+    // A phone puts an app to sleep soon after it is left: a mail still held by Undo send goes then, instead of waiting for the next visit.
+    const away = () => {
+      if (!document.hidden || matchMedia('(min-width: 900px)').matches) return kick()
+      const held = outboxRef.current.filter(canTakeBack)
+      void Promise.all(held.map((j) => updateJob(j.id, { nextAt: 0 }, canTakeBack))).then(kick)
+    }
     const ping = (e: StorageEvent) => {
       if (e.key !== 'pm.outbox.ping') return
       void refreshOutbox().then(() => drainRef.current())
@@ -2771,12 +2805,12 @@ export default function App() {
     }
     window.addEventListener('storage', ping)
     window.addEventListener('online', kick)
-    document.addEventListener('visibilitychange', kick)
+    document.addEventListener('visibilitychange', away)
     return () => {
       window.clearInterval(tick)
       window.removeEventListener('storage', ping)
       window.removeEventListener('online', kick)
-      document.removeEventListener('visibilitychange', kick)
+      document.removeEventListener('visibilitychange', away)
     }
   }, [realMode, realAccounts, refreshOutbox])
   // Real mailboxes: mail waiting to Send later shows in a Scheduled folder (kept only on this device, never in the cache).
@@ -2821,7 +2855,8 @@ export default function App() {
     sendBusy.current = () => preparing.current > 0 || draining.current || outboxRef.current.some((j) => !isHeld(j))
   })
   const retryOutboxNow = async () => {
-    for (const j of await allJobs()) await putJob({ ...j, nextAt: 0 })
+    // Not the ones waiting on purpose: a mail for tomorrow went today (found 2026-12-29).
+    for (const j of await allJobs()) if (!isHeld(j)) await updateJob(j.id, { nextAt: 0 })
     await refreshOutbox()
     void drainOutbox()
   }
@@ -2928,6 +2963,11 @@ export default function App() {
     }
     // Send later waits in the outbox until its time; Undo send (Settings, off by default) holds every send a few seconds.
     const hold = sendAt ? 0 : undoSeconds()
+    const mine: HeldSend = { id: '', d, building: true }
+    if (hold > 0) {
+      realUndo.current.push({ before: [], inverse: async () => undefined, send: mine })
+      setHeldBuilding((n) => n + 1)
+    }
     preparing.current += 1
     setSendingCount((n) => n + 1)
     void (async () => {
@@ -2942,12 +2982,17 @@ export default function App() {
         // (files grow by about a third when a mail is built). This used to compare the built message with 25 MB, so any
         // mail with more than ~18 MB of files was refused (2026-11-26: a 24 MB visa-documents file could not be sent).
         if (Math.floor((raw.length * 3) / 4) > MAX_MESSAGE_BYTES) throw new Error('toolarge')
+        // Ctrl+Z while a large mail was still being put together.
+        if (mine.cancelled) return void reopen(d)
+        mine.id = mid
         const { unsent: _u, ...keep } = d
         const nextAt = sendAt ? Date.parse(sendAt) : hold > 0 ? Date.now() + hold * 1000 : 0
         await putJob({ id: mid, accountId: acc.id, raw, messageId: mid, threadId: d.reply?.threadId, gmailDraftId: d.gmailDraftId, draftAccountId: d.draftAccountId, d: keptDraft(d.key) || saving(d.key) ? { ...keep, draftTried: true } : keep, stage: 'send', attempts: 0, nextAt, createdAt: Date.now(), ...(sendAt ? { scheduledFor: sendAt } : hold > 0 ? { holdUntil: nextAt } : {}) })
         // The copy kept while writing is no longer needed: the outbox holds the message now.
         clearSlot(d.key)
         await refreshOutbox()
+        mine.building = false
+        if (mine.cancelled) return void (await takeBack(mid, d))
         const taken = sendAt ? await handOver(mid) : false
         if (taken) await refreshOutbox()
         // Another Pivot Mail window (the main one, when this mail was written in its own window) picks it up too.
@@ -2957,15 +3002,6 @@ export default function App() {
           /* storage blocked */
         }
         if (sendAt) showToast(taken ? `Scheduled for ${fmtWhen(sendAt)}` : `Scheduled for ${fmtWhen(sendAt)}. Keep Pivot Mail open: it could not be handed to the server yet.`)
-        else if (hold > 0)
-          showToast('Sending…', {
-            kind: 'info',
-            duration: hold * 1000,
-            action: {
-              label: 'Undo',
-              onClick: () => void takeBack(mid, d),
-            },
-          })
         // Sent the moment the Undo seconds are over (the regular check runs only every few seconds).
         if (hold > 0) window.setTimeout(() => void drainRef.current(), hold * 1000 + 150)
         void drainOutbox()
@@ -2973,6 +3009,8 @@ export default function App() {
         showToast(`${sendError(e)} Your message is open again.`)
         reopen(d)
       } finally {
+        mine.building = false
+        if (hold > 0) setHeldBuilding((n) => Math.max(0, n - 1))
         preparing.current -= 1
         setSendingCount((n) => Math.max(0, n - 1))
       }
@@ -2994,11 +3032,20 @@ export default function App() {
         return showToast('Already sent.')
       }
     }
+    if (!(await takeJob(id))) return showToast('Already sent.', { kind: 'info' })
     if (job.away) await deleteDraft(job.accountId, job.away.draftId).catch(() => undefined)
-    await removeJob(id)
     await refreshOutbox()
     setMessages((prev) => prev.filter((m) => m.id !== `outq:${id}`))
     reopen(d)
+  }
+  /** The Undo button on "Sending…": always the newest mail, whatever was done after it. */
+  const undoSend = () => {
+    const building = realUndo.current.filter((x) => x.send?.building && !x.send.cancelled).at(-1)?.send
+    if (building) return void (building.cancelled = true)
+    const j = outboxRef.current.filter(canTakeBack).at(-1)
+    if (!j) return showToast('Already sent.', { kind: 'info' })
+    realUndo.current = realUndo.current.filter((x) => x.send?.id !== j.id)
+    void takeBack(j.id, j.d)
   }
   const scheduleSend = (d: ComposeInit, iso: string) => {
     if (realMode) {
@@ -3510,7 +3557,7 @@ export default function App() {
 
   /** One place for every action on one or many conversations, so keyboard, hover bar, menus and the bulk panel agree. */
   /** One entry per real change, so Ctrl+Z can take it back in Gmail as well as on screen. */
-  const realUndo = useRef<{ before: Message[]; inverse: () => Promise<void> }[]>([])
+  const realUndo = useRef<{ before: Message[]; inverse: () => Promise<void>; send?: HeldSend }[]>([])
 
   const restoreLocal = (before: Message[]) => {
     const byId = new Map(before.map((m) => [m.id, m]))
@@ -4812,6 +4859,20 @@ export default function App() {
       )}
       <Notices notices={notices} onDismiss={dismissNotice} lead={
             (() => {
+              // Undo send: its own card, with the way back in it (Ctrl+Z does the same). Read from the outbox, so it is there after a
+              // reload too, and for a mail written in its own window.
+              const undoable = outbox.filter(canTakeBack).length + heldBuilding
+              if (undoable > 0 && !outboxActive) {
+                return (
+                  <div className="status-card progress" role="status">
+                    <NoticeSign kind="progress" />
+                    <span className="status-card-text">{undoable > 1 ? `Sending ${undoable}…` : 'Sending…'}</span>
+                    <button type="button" className="status-card-action" title={`Undo (${combo('Z')})`} onClick={() => undoSend()}>
+                      Undo
+                    </button>
+                  </div>
+                )
+              }
               const waiting = outbox.filter((j) => j.stage === 'send' && !isHeld(j)).length
               const n = waiting + sendingCount
               if (n === 0) return null

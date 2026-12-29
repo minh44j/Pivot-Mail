@@ -47,6 +47,9 @@ export interface OutJob {
   holdUntil?: number
 }
 
+/** Held for the Undo send seconds and not started: it can still be taken back. */
+export const canTakeBack = (j: OutJob): boolean => j.stage === 'send' && j.attempts === 0 && !!j.holdUntil
+
 /** A job that is waiting on purpose (Send later, or the Undo send seconds), not on its way. */
 export const isHeld = (j: OutJob, now = Date.now()): boolean => j.stage === 'send' && j.attempts === 0 && j.nextAt > now && (!!j.scheduledFor || !!j.holdUntil)
 
@@ -112,6 +115,43 @@ export const removeJob = async (id: string): Promise<void> => {
   memory.delete(id)
   if (!inMemory) await run('readwrite', (s) => s.delete(id)).catch(() => undefined)
 }
+/**
+ * Sending a message and taking it back can meet in the same moment. Each looks and acts in ONE step of the database, so only one of
+ * them gets the message: it is sent, or it is open again, never both.
+ */
+const inOneStep = async (id: string, act: (j: OutJob) => { put?: OutJob; del?: true } | null): Promise<OutJob | null> => {
+  const mem = memory.get(id)
+  if (mem) {
+    const a = act(mem)
+    if (a?.put) memory.set(id, a.put)
+    if (a?.del) memory.delete(id)
+    return a ? mem : null
+  }
+  if (inMemory) return null
+  const db = await open()
+  return new Promise((resolve, reject) => {
+    let got: OutJob | null = null
+    const tx = db.transaction(STORE, 'readwrite')
+    const s = tx.objectStore(STORE)
+    const r = s.get(id) as IDBRequest<OutJob | undefined>
+    r.onsuccess = () => {
+      const a = r.result ? act(r.result) : null
+      if (!a || !r.result) return
+      got = r.result
+      if (a.put) s.put(a.put)
+      if (a.del) s.delete(id)
+    }
+    tx.oncomplete = () => resolve(got)
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+/** Take a message out that has not started: it is given back, or null when it is on its way or gone. */
+export const takeJob = (id: string): Promise<OutJob | null> => inOneStep(id, (j) => (j.stage === 'send' && j.attempts === 0 ? { del: true } : null))
+/** Change a message that is still there. False: it was taken back meanwhile (it must not be sent, nor written again). */
+export const updateJob = async (id: string, change: Partial<OutJob>, when: (j: OutJob) => boolean = () => true): Promise<boolean> =>
+  Boolean(await inOneStep(id, (j) => (when(j) ? { put: { ...j, ...change } } : null)))
+
 export const allJobs = async (): Promise<OutJob[]> => {
   let stored: OutJob[] = []
   if (!inMemory) {

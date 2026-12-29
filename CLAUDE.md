@@ -90,6 +90,12 @@ a change to the mail). What is SENT does not name our font (`arabicFontOff`): a 
 `Notices.tsx`: a slim ink-dark pill in light and dark, only as wide as its words, a thin drawn sign in soft green / coral / grey, Undo behind a hairline (same
 button on computer and phone; Ctrl+Z still works). No badge, no time line. Bottom right on a computer, bottom middle on a phone, where a finger pushes it away.
 
+## Undo send (Minhaj, 2026-12-29: "to undo what we have sent, with CTRL Z … not active as default")
+
+OFF until a person picks 5 / 10 / 20 / 30 seconds in Settings, "Undo send" (`sendPrefs.ts`, kept on the device). On: the mail waits in the outbox (`holdUntil`) and a "Sending… | Undo" pill, read from the
+outbox itself (there after a reload and for a mail written in its own window). Ctrl+Z takes back the LAST thing done, a held mail or a delete / move (`realUndo`, `send`). Sending and taking back are one step of the
+database each (`takeJob`, `updateJob` in `outbox.ts`): a mail goes or opens again, never both. A phone that is put away sends it at once (it would sleep). "Retry now" leaves mail that waits on purpose alone. Check: `sending.cjs`, "undo send".
+
 ## The phone app (Minhaj, 2026-12-22: "completely usable like a normal app … just like Outlook on mobile")
 
 Under 900px wide Pivot Mail draws its own phone screens, all in `web/src/phone/` (`PhoneMail.tsx` the frame, `PhoneList.tsx` the list and

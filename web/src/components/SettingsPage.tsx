@@ -10,6 +10,7 @@ import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeF
 import type { ComposeFont } from '../composeFont'
 import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
 import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
+import { combo } from '../shortcuts'
 import { useBack } from '../phone/back'
 import { useWide } from '../wide'
 import type { Look, Shade } from '../themes'
@@ -408,7 +409,7 @@ export function SettingsPage(p: Props) {
               <Row title="Sounds" hint="Short, soft tones. New mail plays this chime instead of the system sound.">
                 <SoundSwitches />
               </Row>
-              <Row title="Undo send" hint="Hold each mail a few seconds after Send, so you can take it back.">
+              <Row title="Undo send" hint={`Each mail waits a few seconds after Send. Press Undo or ${combo('Z')} and it opens again instead of going.`}>
                 <UndoSendPick />
               </Row>
               <Row title="Pictures in mail" hint="Pictures load at once. Choose 'Ask for new senders' to hold them until you press Show pictures (pictures from the internet tell the sender you opened the mail). Never in Junk Email.">
