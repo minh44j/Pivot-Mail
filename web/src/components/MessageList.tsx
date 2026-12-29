@@ -359,6 +359,17 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
             )}
             <span className="from" dir="auto">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
             {!kids && count > 1 && <span className="thread-count">{count}</span>}
+            {/* Left of the time (Minhaj, 2026-12-29): the clip always beside it, the red mark before the clip. */}
+            {msg.senderHigh && (
+              <span className="icon-inline" role="img" aria-label="High importance">
+                <Icon name="important" size={14} tone="red" />
+              </span>
+            )}
+            {(msg.attachments.length > 0 || msg.hasAttachments) && (
+              <span className="icon-inline" role="img" aria-label="Has attachments">
+                <Icon name="clip" size={14} />
+              </span>
+            )}
             <span className="time">{formatListTime(msg.date)}</span>
           </div>
           <div className="row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -392,16 +403,6 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
             {density === 'compact' && refTag(msg.subject, refClient)}
             {accountNames && <span className="pill acc">{accountNames[msg.accountId]}</span>}
             {showFolder && FOLDER_TAG[msg.folder] && <span className={`pill folder-tag f-${msg.folder}`}>{FOLDER_TAG[msg.folder]}</span>}
-            {(msg.attachments.length > 0 || msg.hasAttachments) && (
-              <span className="icon-inline" role="img" aria-label="Has attachments">
-                <Icon name="clip" size={14} />
-              </span>
-            )}
-            {msg.senderHigh && (
-              <span className="icon-inline" role="img" aria-label="High importance">
-                <Icon name="important" size={14} tone="red" />
-              </span>
-            )}
             {msg.pinned && (
               <span className="icon-inline" role="img" aria-label="Pinned">
                 <Icon name="pin" size={14} tone="blue" />

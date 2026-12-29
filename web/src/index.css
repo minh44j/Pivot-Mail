@@ -2294,6 +2294,8 @@ code {
     opacity: 1;
     pointer-events: auto;
   }
+  .row:not(.kid):hover .row-top .icon-inline,
+  .row:not(.kid):focus-within .row-top .icon-inline,
   .row:hover .time,
   .row:focus-within .time {
     visibility: hidden;
