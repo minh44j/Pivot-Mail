@@ -34,6 +34,7 @@ import { useWide } from '../wide'
 import { Icon } from './Icon'
 import { resizeComposer } from '../motion'
 import { WhenDialog } from './WhenDialog'
+import { AgentsWindow } from './AgentsWindow'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
 import { shownFont, useArabicShown } from '../compose/arabicShown'
 import { cleanPastedHtml, isInlinePicture, pictureHtml, tabTextToTable } from '../compose/paste'
@@ -62,6 +63,8 @@ interface Props {
   /** Whether the window fills the reading pane (true) or floats small (false) */
   onDocked?: (docked: boolean) => void
   onToast: (m: string) => void
+  /** The Agents button (Pivot Shipping): 'live' from Pivot OS, 'sample' in the preview */
+  agents?: 'live' | 'sample'
 }
 
 export const DRAFT_KEY = 'pm.draft'
@@ -152,7 +155,7 @@ function keepLocally(d: ComposeInit): 'saved' | 'nopics' | 'failed' {
   return platform.storage.set(DRAFT_KEY, JSON.stringify(forStorage({ ...d, body }))) ? 'nopics' : 'failed'
 }
 
-export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, onPopOut, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
+export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, onPopOut, onSend, onClose, onDisplaced, onDocked, onToast, agents: mayAsk }: Props) {
   const { font } = useSettings()
   const [initialHtml] = useState(() => initialBody(init, accounts))
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
@@ -491,7 +494,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         typing.current = null
         keepLocally(x)
         const text = x.body.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim()
-        if (x.to.trim() || x.subject.trim() || text || x.attachments.length > 0) displacedRef.current?.(x)
+        if (x.to.trim() || x.cc.trim() || x.bcc.trim() || x.subject.trim() || text || x.attachments.length > 0) displacedRef.current?.(x)
       }
     },
     [],
@@ -621,7 +624,20 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
       if (was.bcc && !latest.current.bcc.trim()) setShowBcc(false)
     }, 0)
   }
-  const canSend = d.to.trim().length > 0
+  // Bcc or Cc alone is enough: agents asked for a rate together must not see each other (Minhaj, 2026-12-30).
+  const canSend = [d.to, d.cc, d.bcc].some((v) => v.trim().length > 0)
+  const [agentsOpen, setAgentsOpen] = useState(false)
+  const addAgents = (found: string[], where: 'to' | 'bcc'): string => {
+    const there = [d.to, d.cc, d.bcc].flatMap((v) => v.split(/[;,\n]/)).map((x) => bareAddress(x.trim()).toLowerCase())
+    const fresh_ = found.filter((a) => !there.includes(a.toLowerCase()))
+    if (fresh_.length > 0) {
+      touched.current = true
+      setD((p) => ({ ...p, [where]: `${asChips(p[where])}${fresh_.join(', ')}, ` }))
+      if (where === 'bcc') setShowBcc(true)
+    }
+    const n = found.length - fresh_.length
+    return fresh_.length === 0 ? (n === 1 ? 'Already in this mail' : 'All already in this mail') : `${fresh_.length === 1 ? 'Agent' : `${fresh_.length} agents`} added to ${where === 'to' ? 'To' : 'Bcc'}`
+  }
   const sigNow = sigInBody(d.body, accounts, d.accountId)
   const mySigs = accounts.find((a) => a.id === d.accountId)?.signatures ?? []
 
@@ -651,6 +667,13 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   }
 
   const phone = !useWide()
+  // Only while the mail goes out from a Pivot Shipping mailbox (Minhaj, 2026-12-30): someone with both kinds does not see it in a Travel mail.
+  const agents = accounts.find((a) => a.id === d.accountId)?.company === 'scl' ? mayAsk : undefined
+  const agentsButton = agents && (
+    <button type="button" className="ag-open" aria-haspopup="dialog" title="Pick agents by country" onClick={() => setAgentsOpen(true)}>
+      <Icon name="globe" size={16} /> Agents
+    </button>
+  )
   // The mail list steps back while a mail is written, and comes forward again as the window leaves.
   useEffect(() => {
     if (!phone) return
@@ -717,7 +740,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     const holder = document.createElement('div')
     holder.innerHTML = x.body
     holder.querySelectorAll('[data-sig]').forEach((n) => n.remove())
-    const has = x.to.trim() !== '' || x.cc.trim() !== '' || x.subject.trim() !== '' || (holder.textContent ?? '').trim() !== '' || x.attachments.length > 0
+    const has = x.to.trim() !== '' || x.cc.trim() !== '' || x.bcc.trim() !== '' || x.subject.trim() !== '' || (holder.textContent ?? '').trim() !== '' || x.attachments.length > 0
     if (touched.current && has) {
       finished.current = true
       keepLocally(x) // until the draft is safe in Gmail (the app empties it then)
@@ -1001,14 +1024,15 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           onDragging={recipDrag} onChange={(v) => setD((p) => ({ ...p, to: v }))}
           autoFocus={!d.to}
           rightSlot={
-            !phone && (!showCc || !showBcc) ? (
+            (phone ? agents : agents || !showCc || !showBcc) ? (
               <span className="field-links">
-                {!showCc && (
+                {agentsButton}
+                {!phone && !showCc && (
                   <button type="button" className="link" onClick={() => setShowCc(true)}>
                     Cc
                   </button>
                 )}
-                {!showBcc && (
+                {!phone && !showBcc && (
                   <button type="button" className="link" onClick={() => setShowBcc(true)}>
                     Bcc
                   </button>
@@ -1316,6 +1340,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           />
         )}
       </div>
+      {agents && agentsOpen && <AgentsWindow sample={agents === 'sample'} blank={![d.to, d.cc, d.bcc].some((v) => v.trim())} onAdd={addAgents} onClose={() => setAgentsOpen(false)} onToast={onToast} />}
       {later && (
         <WhenDialog
           mode="send"

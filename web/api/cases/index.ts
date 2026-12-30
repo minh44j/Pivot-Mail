@@ -107,6 +107,18 @@ export async function GET(req: Request): Promise<Response> {
   if (g instanceof Response) return g
   const q = new URL(req.url).searchParams
   try {
+    // Our agents by country, live from Pivot OS, for the Agents button while a mail is written (Minhaj, 2026-12-30): "all" = the
+    // countries, else one country's agents. For the people of Pivot Shipping only, whatever mailboxes someone else may open.
+    const agents = q.get('agents')
+    if (agents !== null) {
+      if (g.me.company !== 'scl') return err('forbidden', 403)
+      if (agents !== 'all' && !/^[A-Z]{2}$/.test(agents)) return err('invalid', 400)
+      if (!osConfig()) return err('not_linked', 404)
+      const r = await callOs<{ countries?: unknown[]; agents?: unknown[] }>('scl', g.me.email, 'GET', '/api/integrations/pivot-mail/agents', { query: agents === 'all' ? {} : { country: agents } })
+      if (!r.ok) return json({ error: 'os', message: r.message }, 502)
+      const list = agents === 'all' ? r.data.countries : r.data.agents
+      return Array.isArray(list) ? json(agents === 'all' ? { countries: list } : { agents: list }) : err('os', 502)
+    }
     const allowed = await companiesOf(g.me)
     const co = pickCompany(g.me, allowed, q.get('company'))
     const kind = me_kind(co)

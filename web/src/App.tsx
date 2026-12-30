@@ -4716,6 +4716,7 @@ export default function App() {
           mailsToAttach={mailsToAttach}
           mailAsFile={mailAsFile}
           onPopOut={popKey ? undefined : popOutCompose}
+          agents={authUser ? (authUser.company === 'scl' ? 'live' : undefined) : 'sample'}
           onSend={(d, opts) => (opts?.sendAt ? scheduleSend(d, opts.sendAt) : sendNow(d))}
           onClose={(draft, discarded) => {
             const id = compose?.draftId

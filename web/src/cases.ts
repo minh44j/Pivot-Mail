@@ -58,7 +58,8 @@ export interface OsFacts {
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string; message?: string; ref?: string }
 
-async function call<T>(method: string, body?: unknown, qs = ''): Promise<Result<T>> {
+/** One request to /api/cases (also the agents: the free plan has no room for another server function). */
+export async function api<T>(method: string, body?: unknown, qs = ''): Promise<Result<T>> {
   try {
     const res = await fetch('/api/cases' + qs, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
     if (!(res.headers.get('content-type') ?? '').includes('application/json')) return { ok: false, error: 'unavailable' }
@@ -70,26 +71,26 @@ async function call<T>(method: string, body?: unknown, qs = ''): Promise<Result<
 }
 
 export async function fetchCasesInfo(): Promise<{ cases: CaseRecord[]; linked: boolean; companies: ('scl' | 'tmc')[] } | null> {
-  const r = await call<{ cases: CaseRecord[]; linked?: boolean; company?: 'scl' | 'tmc'; companies?: ('scl' | 'tmc')[] }>('GET')
+  const r = await api<{ cases: CaseRecord[]; linked?: boolean; company?: 'scl' | 'tmc'; companies?: ('scl' | 'tmc')[] }>('GET')
   return r.ok ? { cases: r.data.cases, linked: r.data.linked === true, companies: r.data.companies ?? (r.data.company ? [r.data.company] : []) } : null
 }
 
-export const openCase = (c: NewCase) => call<{ case: CaseRecord; subject: string | null }>('POST', c)
+export const openCase = (c: NewCase) => api<{ case: CaseRecord; subject: string | null }>('POST', c)
 
 /** Pivot OS pick-lists, when the link is on. Failures give an empty list (the form still works with typed text). */
 export async function fetchPicks(kind: 'client' | 'port' | 'sales', q: string, clientId?: string | null, company?: 'scl' | 'tmc', mode?: 'sea' | 'air' | 'land'): Promise<OsPick[]> {
   const qs = `?directory=${kind}&q=${encodeURIComponent(q)}${clientId ? `&clientId=${encodeURIComponent(clientId)}` : ''}${company ? `&company=${company}` : ''}${kind === 'port' && mode ? `&mode=${mode}` : ''}`
-  const r = await call<{ results: OsPick[] }>('GET', undefined, qs)
+  const r = await api<{ results: OsPick[] }>('GET', undefined, qs)
   return r.ok ? r.data.results : []
 }
 
 /** What Pivot OS knows about these numbers. */
 export async function fetchOsFacts(refs: string[]): Promise<OsFacts[]> {
   if (refs.length === 0) return []
-  const r = await call<{ results: OsFacts[] }>('GET', undefined, `?lookup=${encodeURIComponent(refs.join(','))}`)
+  const r = await api<{ results: OsFacts[] }>('GET', undefined, `?lookup=${encodeURIComponent(refs.join(','))}`)
   return r.ok ? r.data.results : []
 }
-export const updateCase = (ref: string, change: { notes?: string; status?: 'open' | 'closed' }) => call<{ case: CaseRecord }>('PATCH', { ref, ...change })
+export const updateCase = (ref: string, change: { notes?: string; status?: 'open' | 'closed' }) => api<{ case: CaseRecord }>('PATCH', { ref, ...change })
 
 export const CASE_ERRORS: Record<string, string> = {
   invalid: 'Check the form: the client and the details are required.',

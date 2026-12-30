@@ -138,6 +138,18 @@ r = await call(GET, H, 'GET', ann, undefined, '?lookup=PS2600892,PT2600001,junk'
 // Travel at all. Each number is now asked only in its own company, and only if the person may use that company.
 ok('lookup sends only well-formed numbers, and only the ones this person may ask about', osCalls.at(-1)!.body.refs.join() === 'PS2600892')
 ok('the list says the link is on', (await (await call(GET, H, 'GET', ann)).json()).linked === true)
+// ---- our agents by country (the Agents button while a mail is written)
+osReply = { status: 200, body: { countries: [{ code: 'CN', name: 'China', agents: 2 }] } }
+r = await call(GET, H, 'GET', ann, undefined, '?agents=all')
+ok('agents: the countries come from Pivot OS, signed, for Pivot Shipping', (await r.json()).countries[0].agents === 2 && osCalls.at(-1)!.valid && osCalls.at(-1)!.company === 'PIVS' && osCalls.at(-1)!.path === '/api/integrations/pivot-mail/agents')
+osReply = { status: 200, body: { agents: [{ name: 'A', rating: null, mails: [{ address: 'a@a.example', modes: ['SEA'] }] }] } }
+r = await call(GET, H, 'GET', ann, undefined, '?agents=CN')
+ok('agents: one country at a time, never kept by a browser', (await r.json()).agents[0].name === 'A' && osCalls.at(-1)!.path === '/api/integrations/pivot-mail/agents?country=CN' && /no-store/.test(r.headers.get('cache-control') ?? ''))
+const nA = osCalls.length
+ok('agents: nobody at Travel, an odd country and a signed-out caller are refused here', (await call(GET, TMC, 'GET', maya, undefined, '?agents=CN')).status === 403 && (await call(GET, H, 'GET', ann, undefined, '?agents=china')).status === 400 && (await call(GET, H, 'GET', {}, undefined, '?agents=CN')).status === 401 && osCalls.length === nA)
+osReply = { status: 500, body: { error: 'x' } }
+ok('agents: Pivot OS away is said, never an old list', (await call(GET, H, 'GET', ann, undefined, '?agents=CN')).status === 502)
+osReply = null
 ok('a signed-out caller gets nothing', (await call(GET, H, 'GET', {}, undefined, '?directory=client&q=a')).status === 401)
 
 // ---- link off: unchanged behaviour

@@ -100,6 +100,8 @@ ok('the plain-text part comes first, then the related HTML', raw.indexOf('text/p
 ok('the picture data is in the message as base64', raw.includes(PNG.slice(0, 40)))
 raw = buildMime({ ...base, attachments: [{ name: 'a.pdf', mime: 'application/pdf', bytes: new Uint8Array([1, 2, 3]) }], html: ex.html, inline: ex.images })
 ok('with a file attached too: mixed outside, related inside', raw.indexOf('multipart/mixed') < raw.indexOf('multipart/related') && raw.includes('filename="a.pdf"'))
+raw = buildMime({ ...base, to: [], bcc: [{ name: '', email: 'b@x.example' }] })
+ok('a mail to Bcc only has no To line, and Gmail is told the Bcc', !/^To:/m.test(raw) && /^Bcc: b@x\.example/m.test(raw))
 ok('without pictures nothing changes', !buildMime({ ...base }).includes('multipart/related'))
 
 

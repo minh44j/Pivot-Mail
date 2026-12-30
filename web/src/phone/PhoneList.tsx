@@ -418,7 +418,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                 const { msg } = row
                 const on = picked.includes(msg.id)
                 const out = msg.folder === 'sent' || msg.folder === 'drafts' || msg.folder === 'scheduled'
-                const who = out ? msg.to[0] : msg.from
+                const who = out ? (msg.to[0] ?? msg.cc?.[0] ?? msg.bcc?.[0]) : msg.from
                 const acc = accounts?.[msg.accountId]
                 const name = who?.name || who?.email || (out ? 'No recipient' : 'Unknown sender')
                 return (

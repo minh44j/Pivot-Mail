@@ -357,7 +357,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
                 <span>{kids.length}</span>
               </button>
             )}
-            <span className="from" dir="auto">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${msg.to[0]?.name ?? ''}` : msg.from.name}</span>
+            <span className="from" dir="auto">{msg.folder === 'sent' || msg.folder === 'drafts' ? `To: ${(msg.to[0] ?? msg.cc?.[0] ?? msg.bcc?.[0])?.name ?? ''}` : msg.from.name}</span>
             {!kids && count > 1 && <span className="thread-count">{count}</span>}
             {/* Left of the time (Minhaj, 2026-12-29): the clip always beside it, the red mark before the clip. */}
             {msg.senderHigh && (
