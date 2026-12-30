@@ -266,7 +266,21 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>(kept ? [] : INITIAL_MESSAGES)
   const [sel, setSel] = useState<FolderSel>({ accountId: kept?.accounts[0]?.id ?? 'me', kind: 'all', id: 'inbox' })
   const accountId = sel.accountId
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, pickId] = useState<string | null>(null)
+  /** The open mail stays in the list while a filter or a search is on, computer and phone: "Unread" used to drop it the moment it was read, and the
+   *  reading page closed with it (phone 2026-12-23, computer 2026-12-30). Only for the search it was opened in. */
+  const [stay, setStay] = useState<{ id: string; query: string; was: string | null } | null>(null)
+  const listQueryRef = useRef('')
+  const setSelectedId = useCallback((id: string | null) => {
+    pickId(id)
+    setStay((cur) => (id === null ? null : { id, query: listQueryRef.current, was: cur && cur.id !== id ? cur.id : null }))
+  }, [])
+  // The one read before leaves a moment later: at once, the rows would move up between the two clicks of a double click.
+  useEffect(() => {
+    if (!stay?.was) return
+    const t = window.setTimeout(() => setStay((cur) => (cur?.was ? { ...cur, was: null } : cur)), 600)
+    return () => window.clearTimeout(t)
+  }, [stay])
   /** A single mail opened from under its conversation row (the reading pane then shows only it) */
   const [single, setSingle] = useState<string | null>(null)
   /** Conversations selected together (Ctrl/Shift click, checkboxes, Ctrl+A). Empty when only one is open. */
@@ -1914,6 +1928,9 @@ export default function App() {
    * the keys (useDeferredValue), so the search box never lags on a large mailbox.
    */
   const listQuery = useDeferredValue(query)
+  useEffect(() => {
+    listQueryRef.current = listQuery
+  }, [listQuery])
   const stopWarm = useRef<(() => void) | null>(null)
   const warmSearch = useCallback(() => {
     stopWarm.current?.()
@@ -1957,23 +1974,23 @@ export default function App() {
   }, [messages, accountList, wide])
   // (the phone has no row of filters with numbers)
   const smartCounts = useMemo(() => Object.fromEntries(SMART.map((d) => [d.id, wide ? scope.reduce((n, m) => n + (d.test(m, now) ? 1 : 0), 0) : 0])) as Record<SmartKey, number>, [scope, now, wide])
-  /** On a phone the mail opened while a filter is on stays in the list: "Unread" used to drop it the moment it was read, and the reading area went blank. */
-  const [keptId, setKeptId] = useState<string | null>(null)
   const toggleSmart = (k: SmartKey) => {
-    setKeptId(null)
+    setStay(null)
     setSmart((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
   }
 
   // (only while a filter is on: otherwise opening a mail would sort the whole list again for nothing)
-  const keepRow = !wide && smart.length > 0 ? keptId : null
+  const keepOn = stay !== null && stay.query === listQuery && (smart.length > 0 || listQuery.trim() !== '')
+  const keepRow = keepOn ? stay.id : null
+  const keepWas = keepOn ? stay.was : null
   const rows = useMemo<Row[]>(() => {
     const parsed = parseQuery(listQuery)
     prepareMemo(rowsMemo.current, parsed)
     const active = new Set(smart)
-    const stays = keepRow ? messages.find((m) => m.id === keepRow) : undefined
-    const keep = (m: Message) => stays !== undefined && m.accountId === stays.accountId && (threaded ? m.threadId === stays.threadId : m.id === stays.id)
+    const stays = keepRow ? messages.filter((m) => m.id === keepRow || m.id === keepWas) : []
+    const keep = (m: Message) => stays.some((x) => m.accountId === x.accountId && (threaded ? m.threadId === x.threadId : m.id === x.id))
     const blank = listQuery.trim() === ''
-    const inScope = scope.filter((m) => (liveOn || blank || matchesMemo(m, parsed, rowsMemo.current)) && (smartMatches(m, active, now) || keep(m)))
+    const inScope = scope.filter((m) => ((liveOn || blank || matchesMemo(m, parsed, rowsMemo.current)) && smartMatches(m, active, now)) || keep(m))
     inScope.sort((a, b) => (!!a.pinned === !!b.pinned ? newestFirst(a, b) : a.pinned ? -1 : 1))
     if (!threaded) return inScope.map((msg) => ({ msg, count: 1, unread: msg.unread }))
     // Two steps (mailbox, then conversation) rather than one joined key: joining text for every mail was the slowest part of a change.
@@ -1996,7 +2013,7 @@ export default function App() {
     for (const m of messages) if (m.folder !== 'deleted') boxes.get(m.accountId)?.get(m.threadId)?.all.push(m)
     for (const box of boxes.values()) for (const { row, all } of box.values()) if (all.length > 1) row.kids = all.sort(newestFirst)
     return out
-  }, [scope, listQuery, smart, now, threaded, liveOn, messages, keepRow])
+  }, [scope, listQuery, smart, now, threaded, liveOn, messages, keepRow, keepWas])
 
   // The row's newest message changes when a reply arrives; the conversation stays selected.
   const selectedRow = useMemo(() => {
@@ -2066,7 +2083,6 @@ export default function App() {
       openFromAlert.current = null // something else was picked
       setOpening(null)
       setSelectedId(id)
-      setKeptId(id)
       setSingle(null)
       setPicked([])
       anchorId.current = id
