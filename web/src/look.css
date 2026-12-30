@@ -1013,7 +1013,7 @@
   :root .modal-head .icon-btn { width: var(--h-control); height: var(--h-control); border-radius: var(--r-md); }
 }
 :root .modal-head .icon-btn:hover { background: var(--fill); }
-:root :is(.card, .tile) { box-shadow: var(--card-edge); }
+:root .card { box-shadow: var(--card-edge); }
 
 /* Menus and lists that open: one shadow, corners that follow each other (12 outside, 6 inside). */
 :root :is(.popover, .ctx, .suggest, .recip-pop, .mention-menu, .sender-card) { border: 0; border-radius: var(--r-lg); box-shadow: var(--shadow); }
@@ -1067,9 +1067,6 @@
 :root :is(h1, h2, h3, h4):where(:not(.list *, .editor *, .msg-body *, [contenteditable] *)) { font-weight: var(--fw-strong); }
 /* Nothing jumps under the mouse. */
 :root .att:hover { transform: none; }
-@media (max-width: 599px) {
-  :root .perf-head .head-divider { display: none; }
-}
 :root .side-title h1 { font-weight: var(--fw-text); }
 
 

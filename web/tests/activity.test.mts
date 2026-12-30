@@ -15,17 +15,20 @@ const T: Record<string, Row[]> = {
     { id: 'u-ann', email: 'ann@pivotscl.com', name: 'Ann', company: 'scl', role: 'staff', status: 'active' },
     { id: 'u-boss', email: 'boss@pivotscl.com', name: 'Boss', company: 'scl', role: 'admin', status: 'active' },
   ],
-  activity_minutes: [], daily_mail_stats: [],
+  activity_minutes: [], daily_mail_stats: [], daily_reply_times: [], mail_waiting: [],
   mail_accounts: [{ id: '22222222-2222-4222-8222-222222222222', kind: 'personal' }, { id: '33333333-3333-4333-8333-333333333333', kind: 'shared' }, { id: '44444444-4444-4444-8444-444444444444', kind: 'personal' }],
   mailbox_access: [{ user_id: 'u-ann', account_id: '22222222-2222-4222-8222-222222222222' }, { user_id: 'u-ann', account_id: '33333333-3333-4333-8333-333333333333' }],
 }
 let rpcArgs: any = null
+let osAsked: any = null
+let osAnswer = () => new Response('{}', { status: 500 })
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
   const method = init?.method ?? 'GET'
   const body = init?.body ? JSON.parse(String(init.body)) : undefined
   const res = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s })
-  if (url.pathname.endsWith('/rpc/performance_report')) { rpcArgs = body; return res([{ name: 'Ann', day: body.p_from, sent: 1 }]) }
+  if (url.pathname.endsWith('/rpc/performance_data')) { rpcArgs = body; return res({ now: 'x', people: [{ name: 'Ann' }] }) }
+  if (url.hostname === 'os.example.com') { osAsked = { path: url.pathname, body, signed: Boolean((init?.headers as Record<string, string>)?.['x-pm-signature']) }; return osAnswer() }
   const rows = T[url.pathname.split('/').pop()!]!
   const filters = [...url.searchParams.entries()].filter(([, v]) => v.startsWith('eq.'))
   const match = (r: Row) => filters.every(([k, v]) => String(r[k]) === decodeURIComponent(v.slice(3)))
@@ -73,6 +76,33 @@ ok('an administrator gets the report with the requested range and time zone', g.
 await get('boss@pivotscl.com', `from=2026-11-01&to=2026-11-16&tz=Not/AZone`)
 ok('an unknown time zone falls back to UTC', rpcArgs.p_tz === 'UTC')
 ok('bad or reversed or too-long ranges are refused', (await get('boss@pivotscl.com', 'from=x&to=y')).status === 400 && (await get('boss@pivotscl.com', 'from=2026-11-16&to=2026-11-01')).status === 400 && (await get('boss@pivotscl.com', 'from=2025-01-01&to=2026-11-01')).status === 400)
+
+ok('...in one answer', (await (await get('boss@pivotscl.com', `from=2026-11-01&to=2026-11-16`)).json()).data.people[0].name === 'Ann')
+
+// ---- how long answers take, and what waits for one (2026-12-30): counts and minutes only
+{
+  const rep = (o: object, who = 'ann@pivotscl.com') => post(who, { kind: 'replies', accountId: ACC, days: [{ day: today, minutes: [5, 70, -1, 1.5, 'x', 99999] }, { day: old, minutes: [1] }, { day: '2099-01-01', minutes: [1] }], waiting: 2, oldest: new Date(Date.now() - 3_600_000).toISOString(), ...o })
+  ok('answers and waiting mail are stored', (await rep({})).status === 200 && JSON.stringify(T.daily_reply_times!.map((x) => x.minutes)) === '[[5,70]]' && T.mail_waiting!.length === 1 && T.mail_waiting![0]!.waiting === 2 && T.mail_waiting![0]!.oldest !== null)
+  await rep({ days: [{ day: today, minutes: [5] }], waiting: 0 })
+  ok('counted again: takes the place of the last count', T.daily_reply_times!.length === 1 && T.daily_reply_times![0]!.minutes.length === 1 && T.mail_waiting!.length === 1 && T.mail_waiting![0]!.waiting === 0 && T.mail_waiting![0]!.oldest === null)
+  ok('nothing else is kept', Object.keys(T.mail_waiting![0]!).sort().join() === 'account_id,counted_at,oldest,user_id,waiting')
+  ok('not for a mailbox the person cannot open, nor a wrong number', (await rep({ accountId: '44444444-4444-4444-8444-444444444444' })).status === 400 && (await rep({ waiting: -1 })).status === 400 && (await rep({ waiting: 1.5 })).status === 400 && T.mail_waiting!.length === 1)
+  ok('sign-in needed', (await post(null, { kind: 'replies' })).status === 401)
+}
+
+// ---- the staff photos kept in Pivot OS (2026-12-30)
+{
+  ok('Pivot OS not linked: no photos, no error', JSON.stringify(await (await get('boss@pivotscl.com', 'photos=1')).json()) === '{"photos":{}}')
+  process.env.PIVOT_OS_URL = 'https://os.example.com'
+  process.env.PIVOT_OS_LINK_SECRET = 'k'.repeat(40)
+  osAnswer = () => new Response(JSON.stringify({ photos: ['/staff/a1.jpg', 'https://evil.example/x.jpg'] }))
+  ok('each person\'s photo by their id; anything but a staff photo is refused', JSON.stringify((await (await get('boss@pivotscl.com', 'photos=1')).json()).photos) === '{"u-ann":"https://os.example.com/staff/a1.jpg"}')
+  ok('...asked with a signed call, names and addresses only', osAsked.signed && osAsked.path === '/api/integrations/pivot-mail/photos' && Object.keys(osAsked.body.people[0]).join() === 'email,name')
+  osAnswer = () => new Response('{}', { status: 500 })
+  ok('Pivot OS in trouble: no photos, no error', (await get('boss@pivotscl.com', 'photos=1')).status === 200)
+  osAsked = null
+  ok('administrators only', (await get('ann@pivotscl.com', 'photos=1')).status === 403 && osAsked === null)
+}
 
 // ---- a send problem from a person's browser reaches the server log (audit 2026-11-23: sends go straight to Gmail, so a
 // failure used to be seen by no one). Numbers and short codes only.

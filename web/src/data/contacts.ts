@@ -37,7 +37,7 @@ const poolNow = (): Contact[] => pool ?? CONTACTS
 export const hasContactPool = (): boolean => pool !== null
 
 /** Automatic senders nobody writes to. */
-const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notifications?|alerts?|newsletter|news|marketing|calendar-notification)([+._-]|@)/i
+export const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notifications?|alerts?|newsletter|news|marketing|calendar-notification)([+._-]|@)/i
 
 interface MailLike {
   folder: string

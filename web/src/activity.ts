@@ -1,6 +1,8 @@
 import { listMessageIds } from './gmail/client'
-import type { DayStat, StaffMember } from './data/performance'
+import { daysOf, iso } from './data/performance'
+import type { PerfData } from './data/performance'
 import { platform } from './platform'
+import { countAnswers } from './replies'
 
 /** Browser side of activity tracking (server: web/api/activity.ts). */
 
@@ -34,8 +36,6 @@ export function startHeartbeat(): () => void {
     for (const e of events) window.removeEventListener(e, touch)
   }
 }
-
-const iso = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 async function countIds(accountId: string, q: string, cap = 1000): Promise<number> {
   let n = 0
@@ -86,46 +86,45 @@ export async function reportMailStats(accountIds: string[]): Promise<void> {
   if (await post({ kind: 'stats', stats: out })) platform.storage.set('pm.stats', JSON.stringify(store))
 }
 
-interface ReportRow {
-  user_id: string
-  name: string
-  email: string
-  company: string
-  day: string
-  sent: number
-  received: number
-  cases: number
-  active_min: number
-  first_seen: string | null
-  last_seen: string | null
+/** Answers of each mailbox (replies.ts), a small bite at a time. True: there is more to read, come back soon. */
+export async function reportAnswers(boxes: { id: string; email: string }[]): Promise<boolean> {
+  let more = false
+  for (const b of boxes) {
+    // (one mailbox in trouble does not stop the others)
+    const r = await countAnswers(b.id, b.email).catch(() => undefined)
+    if (r === null) more = true
+    else if (r) await post({ kind: 'replies', accountId: b.id, ...r })
+  }
+  return more
 }
 
-const minutesOfDay = (iso: string | null): number | null => {
-  if (!iso) return null
-  const d = new Date(iso)
-  return d.getHours() * 60 + d.getMinutes()
-}
+type Raw = Omit<PerfData, 'now' | 'people' | 'waiting'> & { now: string; people: (Omit<PerfData['people'][number], 'last'> & { last: string | null })[]; waiting: { u: string; a: string; n: number; o: string | null; at: string }[] }
+const ms = (t: string | null): number | null => (t ? Date.parse(t) : null)
 
-/** The administrator's report for the last 60 days, shaped for the performance page. */
-export async function fetchPerformance(): Promise<{ staff: StaffMember[]; days: Map<string, DayStat[]> } | null> {
-  const to = new Date()
-  const from = new Date(to.getFullYear(), to.getMonth(), to.getDate() - 59)
+/** The administrator's figures of the last 60 days. */
+export async function fetchPerformance(): Promise<PerfData | null> {
+  const days = daysOf(Date.now(), 60)
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
   try {
-    const res = await fetch(`/api/activity?from=${iso(from)}&to=${iso(to)}&tz=${encodeURIComponent(tz)}`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
+    const res = await fetch(`/api/activity?from=${days[0]}&to=${days[59]}&tz=${encodeURIComponent(tz)}`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return null
-    const { rows } = (await res.json()) as { rows: ReportRow[] }
-    const staff = new Map<string, StaffMember>()
-    const days = new Map<string, DayStat[]>()
-    for (const r of rows) {
-      if (!staff.has(r.user_id)) staff.set(r.user_id, { id: r.user_id, name: r.name || r.email, role: r.company === 'tmc' ? 'Pivot Travel Management' : 'Pivot Shipping', vol: 1, start: 0, end: 0, active: 0 })
-      const live = r.active_min > 0
-      const list = days.get(r.user_id) ?? []
-      list.push({ date: r.day, sent: r.sent, received: r.received, cases: r.cases, activeMin: r.active_min, firstOpen: live ? minutesOfDay(r.first_seen) : null, lastActive: live ? minutesOfDay(r.last_seen) : null })
-      days.set(r.user_id, list)
-    }
-    return { staff: [...staff.values()], days }
+    const { data } = (await res.json()) as { data: Raw }
+    return { ...data, now: Date.parse(data.now), people: data.people.map((p) => ({ ...p, name: p.name || p.email, last: ms(p.last) })), waiting: data.waiting.map((w) => ({ ...w, o: ms(w.o), at: Date.parse(w.at) })) }
   } catch {
     return null
   }
+}
+
+let photos: { at: number; got: Promise<Record<string, string>> } | null = null
+/** Everyone's photo from Pivot OS, by person's id (administrators). Kept an hour; none = the screens show initials. */
+export function fetchPhotos(): Promise<Record<string, string>> {
+  if (photos && Date.now() - photos.at < 3_600_000) return photos.got
+  const got = fetch('/api/activity?photos=1', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+    .then(async (r) => (r.ok ? ((await r.json()) as { photos?: Record<string, string> }).photos ?? {} : {}))
+    .catch(() => ({}) as Record<string, string>)
+  photos = { at: Date.now(), got }
+  void got.then((x) => {
+    if (Object.keys(x).length === 0) photos = null // (Pivot OS away: ask again next time)
+  })
+  return got
 }

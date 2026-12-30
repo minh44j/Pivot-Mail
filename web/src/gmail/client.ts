@@ -411,6 +411,12 @@ export async function getThreadFull(accountId: string, threadId: string, now = t
   return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'full']], now)).messages ?? []
 }
 
+/** Who wrote when in a conversation (no texts but Gmail's one-line summary), in the background: for counting answers (replies.ts). */
+export async function getThreadMeta(accountId: string, threadId: string): Promise<GMessage[]> {
+  const heads = ['From', 'To', 'Cc', 'Reply-To', 'List-Id', 'List-Unsubscribe', 'Auto-Submitted', 'Precedence'].map((h): [string, string] => ['metadataHeaders', h])
+  return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'metadata'], ...heads, ['fields', 'messages(id,threadId,labelIds,internalDate,snippet,payload/headers)']])).messages ?? []
+}
+
 export async function getAttachmentBytes(accountId: string, messageId: string, attachmentId: string): Promise<Uint8Array> {
   const r = await gget<{ data?: string }>(accountId, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`, [], true)
   return b64urlToBytes(r.data ?? '')

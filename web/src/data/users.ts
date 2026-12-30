@@ -1,4 +1,4 @@
-import { STAFF } from './performance'
+import { SAMPLE } from './performance'
 import type { PersonRow } from '../users'
 
 /** SAMPLE user directory (fictional). The real list comes from the two Workspaces plus Pivot Mail's own role table. */
@@ -23,17 +23,15 @@ export function seedUsers(): AppUser[] {
   const hour = 3_600_000
   const base = new Date('2026-11-16T09:00:00Z').getTime()
   const users: AppUser[] = [{ id: 'u0', name: 'Your Name', email: SELF_EMAIL, role: 'admin', status: 'active', lastActive: new Date(base).toISOString() }]
-  STAFF.forEach((s, i) => {
-    const travel = s.role.includes('Travel')
-    const shipping = s.role.includes('Shipping')
-    const domain = travel && !shipping ? 'pivottmc.com' : 'pivotscl.com'
+  SAMPLE.forEach(([name, company], i) => {
+    const domain = company === 'tmc' ? 'pivottmc.com' : 'pivotscl.com'
     users.push({
       id: `u${i + 1}`,
-      name: s.name,
-      email: `${slug(s.name)}@${domain}`,
+      name,
+      email: `${slug(name)}@${domain}`,
       role: i === 6 ? 'admin' : 'staff',
-      status: i === 8 ? 'invited' : i === 9 ? 'disabled' : 'active',
-      lastActive: i === 8 ? null : new Date(base - (i * 5 + 1) * hour).toISOString(),
+      status: i === 7 ? 'invited' : i === 8 ? 'disabled' : 'active',
+      lastActive: i === 7 ? null : new Date(base - (i * 5 + 1) * hour).toISOString(),
     })
   })
   return users

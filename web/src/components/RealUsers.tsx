@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fetchPerformance } from '../activity'
-import { dayWord, lastActivity } from '../data/performance'
+import { dayWord, iso } from '../data/performance'
 import { samplePeople } from '../data/users'
 import { PEOPLE_ERRORS, changePerson, fetchPeople } from '../users'
 import type { PersonRow } from '../users'
-import { initials } from '../util'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ContextMenu } from './ContextMenu'
 import { Icon } from './Icon'
+import { PersonPic, usePhotos } from './PersonPic'
 
 const CO = { scl: 'Shipping', tmc: 'Travel' } as const
 type Change = { role?: 'admin' | 'staff'; status?: 'active' | 'disabled'; signOut?: true }
@@ -27,6 +27,8 @@ export function RealUsers({ onToast, sample }: { onToast: (m: string) => void; s
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null)
   /** The day each person last used Pivot Mail (the server's own note is only the last sign-in, which can be weeks earlier). */
   const [seen, setSeen] = useState<Map<string, string>>(new Map())
+
+  const photos = usePhotos(sample)
 
   const load = () => {
     if (sample) {
@@ -48,12 +50,7 @@ export function RealUsers({ onToast, sample }: { onToast: (m: string) => void; s
     if (sample) return
     void fetchPerformance().then((d) => {
       if (!d) return
-      const m = new Map<string, string>()
-      for (const [id, days] of d.days) {
-        const at = lastActivity(days)
-        if (at) m.set(id, at.date)
-      }
-      setSeen(m)
+      setSeen(new Map(d.people.flatMap((p) => (p.last ? [[p.id, iso(new Date(p.last))] as const] : []))))
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -123,9 +120,7 @@ export function RealUsers({ onToast, sample }: { onToast: (m: string) => void; s
               return (
                 <li key={u.id} className={`user ${off ? 'disabled' : 'active'}`}>
                   <div className="user-id">
-                    <span className="avatar" aria-hidden="true" data-tone={u.company === 'tmc' ? 'teal' : 'blue'}>
-                      {initials(who) || '?'}
-                    </span>
+                    <PersonPic name={who} photo={photos[u.id]} tone={u.company === 'tmc' ? 'teal' : 'blue'} />
                     <div className="user-text">
                       <strong>
                         {who}

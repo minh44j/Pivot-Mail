@@ -13,8 +13,8 @@ import { CONNECT_ERRORS, connectPending, connectSettled, disconnectAccount, fetc
 import type { AuthAccount, AuthConfig, AuthUser } from './auth'
 import { ConnectDialog } from './components/ConnectDialog'
 import { CasePanel } from './components/CasePanel'
-import { fetchPerformance, reportMailStats, startHeartbeat } from './activity'
-import type { DayStat, StaffMember } from './data/performance'
+import { reportAnswers, reportMailStats, startHeartbeat } from './activity'
+import { forgetAnswers } from './replies'
 import { CASE_ERRORS, fetchCasesInfo, fetchOsFacts, fetchPicks, openCase, updateCase } from './cases'
 import type { OsFacts } from './cases'
 import type { CaseRecord, NewCase } from './cases'
@@ -173,6 +173,7 @@ function restartClean(): void {
 async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
+  forgetAnswers()
   for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.folders.open']) platform.storage.remove(k)
 }
 
@@ -189,7 +190,6 @@ const keptAway = (): AwaySend[] => {
 /** A label shows everything filed under it, as Gmail does: also what is archived or sent, but nothing thrown away. */
 const inLabel = (m: Message): boolean => m.folder !== 'deleted' && m.folder !== 'junk'
 const EMPTY_SET: ReadonlySet<string> = new Set<string>()
-const EMPTY_PERF = { staff: [] as StaffMember[], days: new Map<string, DayStat[]>() }
 
 function usePersisted<T extends string | boolean>(key: string, initial: T, valid: (v: string) => boolean): [T, (v: T) => void, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
@@ -1523,9 +1523,19 @@ export default function App() {
     }
     const first = window.setTimeout(run, 8000)
     const every = window.setInterval(run, 30 * 60_000)
+    // How long answers take: well after opening, a little at a time, and only while Pivot Mail is on screen.
+    let next = 0
+    const answers = async () => {
+      const boxes = realAccountsRef.current.filter((x) => x.status === 'active')
+      const more = document.visibilityState === 'visible' && navigator.onLine ? await reportAnswers(boxes) : true
+      if (next >= 0) next = window.setTimeout(() => void answers(), more ? 45_000 : 20 * 60_000)
+    }
+    next = window.setTimeout(() => void answers(), 40_000)
     return () => {
       window.clearTimeout(first)
       window.clearInterval(every)
+      window.clearTimeout(next)
+      next = -1
     }
   }, [realMode, hasReal])
 
@@ -3148,13 +3158,7 @@ export default function App() {
       draftId: m.id,
     })
 
-  const [perf, setPerf] = useState<{ status: 'loading' | 'error' | 'ready'; data?: { staff: StaffMember[]; days: Map<string, DayStat[]> } }>({ status: 'loading' })
-  const openPerformance = () => {
-    setScreen('performance')
-    if (!authUser) return
-    setPerf({ status: 'loading' })
-    void fetchPerformance().then((data) => setPerf(data ? { status: 'ready', data } : { status: 'error' }))
-  }
+  const openPerformance = () => setScreen('performance')
   const [confirmEmpty, setConfirmEmpty] = useState(false)
   const [original, setOriginal] = useState<Message | null>(null)
   const threadOf = (m: Message): Message[] =>
@@ -4243,6 +4247,8 @@ export default function App() {
     )
   }
 
+  /** Staff performance: a window over the mail as well (his wish 2026-12-30; it was a page of its own). */
+  const perfModal = screen === 'performance' && role === 'admin' ? <PerformancePage sample={!authUser} onClose={() => setScreen('mail')} onToast={showToast} /> : null
   /** Settings open as a window over the mail (not a separate screen), so the header and folders stay in view behind it. */
   const settingsModal =
     screen === 'settings' || screen === 'themes' ? (
@@ -4293,15 +4299,6 @@ export default function App() {
         onToast={showToast}
       />
     ) : null
-
-  if (screen === 'performance') {
-    return (
-      <>
-        <PerformancePage role={role} onBack={() => setScreen('mail')} onToast={showToast} data={authUser ? (perf.data ?? EMPTY_PERF) : undefined} status={authUser ? perf.status : 'ready'} />
-        <Notices notices={notices} onDismiss={dismissNotice} />
-      </>
-    )
-  }
 
   const gi = gmailInfo[accountId]
   const windowDays = realAccounts?.find((x) => x.id === accountId)?.syncWindowDays ?? 90
@@ -4826,6 +4823,7 @@ export default function App() {
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       {settingsModal}
+      {perfModal}
       {jump && (
         <FolderJump
           mode={jump}
