@@ -1,4 +1,5 @@
 import { ALLOWED as RICH_TAGS, PLAIN_ATTRS, composeStyle, sanitizeEmailHtml } from './mailhtml'
+import { cleanOfficialSignature, isOfficialSignature } from './officialSignature'
 
 /** Small, dependency-free helpers for the rich-text composer. */
 
@@ -80,6 +81,11 @@ export function sanitizeHtml(html: string, opts: { images?: boolean; rich?: bool
         const inner = sanitizeEmailHtml(el.innerHTML, true).html
         for (const attr of Array.from(el.attributes)) if (attr.name !== 'data-quote') el.removeAttribute(attr.name)
         el.innerHTML = inner
+        continue
+      }
+      // The official signature keeps its whole look, wherever it stands (chosen, pasted, or in a draft).
+      if (isOfficialSignature(el)) {
+        cleanOfficialSignature(el)
         continue
       }
       // Pictures: only inside a signature (or when the caller is the signature editor, or the writing window). Embedded or https
@@ -232,7 +238,7 @@ export function dropDefaultInk(html: string): string {
   let changed = false
   const walk = (node: Element, onBackground: boolean): void => {
     for (const el of Array.from(node.children) as HTMLElement[]) {
-      if (el.hasAttribute('data-sig') || el.hasAttribute('data-quote')) continue
+      if (el.hasAttribute('data-sig') || el.hasAttribute('data-quote') || isOfficialSignature(el)) continue
       const bg = onBackground || hasBackground(el)
       if (!bg) {
         const c = el.style?.color
