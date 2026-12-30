@@ -148,6 +148,15 @@ never set a light letter colour there, the browser's own editing writes it into 
 - Vercel's free plan allows 12 server functions; `web/api` now has exactly 12. A new endpoint goes into an existing file.
 - Checks: `web/tests/away.test.mts`, `audit/tools/sending.cjs` ("send later" stories), `audit/tools/alerts.cjs`.
 
+## ON HOLD: New RFQ, joined to Pivot OS (Minhaj, 2026-12-30: "Hold On this build. remember it, but we will check this later")
+
+Designed, NOT built. Do not build it until he says so. Design (page "With Pivot OS"; page "Mail only" is the simple version): https://claude.ai/artifact/UWdZgnz8akpW2zokSHijh2
+- **New RFQ** button under New mail (a small round one in the strip, always there; on the phone an "RFQ" pill above the round New mail button). Only for Pivot Shipping mailboxes. New mail and its Agents button stay as they are.
+- Steps: Enquiry (new, or one open in Pivot OS) → Agents (found by route and mode) → Mail → Send. Subject and text are the person's OWN, starting empty ("shouldnt be template"); only "Dear <agent's name>" is there, changeable; "Shipment details" is a button. One mail to each agent from
+  the person's own mailbox, a tick each, only a failed one is tried again. "Write without an enquiry" = the mail-only way. Beside an agent's reply: the enquiry and its rates.
+- One road: Pivot OS's own `createEnquiry` and `sendRfq` (15 agents at most, enquiry number stays in the subject), called through signed `/api/integrations/pivot-mail/*` routes. Nothing kept twice.
+- Missing on that day: staff had no Pivot OS logins (only his; an enquiry needs an owner, so `readAndAuthenticate`); the old Reference Generator must stop the same day (both give PS + YY + 5 digits); Pivot OS sends RFQs as plain text without attachments; his rule: logins and rights = remind him to switch to Fable.
+
 ## Reference Generator on/off switch
 
 **Currently HIDDEN** (Minhaj, 2026-11-25: "please hide the ref gen button"). History: hidden 2026-11-23 while Pivot OS
