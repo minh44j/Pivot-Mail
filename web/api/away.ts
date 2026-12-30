@@ -46,7 +46,7 @@ export async function GET(req: Request): Promise<Response> {
     if (!me || !me.id) return err('session', 401)
     const [boxes, k] = await Promise.all([boxesOf(me.id), vapid()])
     const rows = boxes.length === 0 ? [] : await select<SendRow>('scheduled_sends', `account_id=in.(${boxes.join(',')})&status=in.(waiting,sending,failed,gone)&seen=is.false&select=*&order=due_at&limit=500`)
-    // A mail that did not go is said to the person who wrote it, not to everyone on a shared mailbox.
+    // A mail that did not go is said to the person who wrote it, not to everyone who opens that mailbox.
     return json({ key: k.publicKey, sends: rows.filter((r) => r.status === 'waiting' || r.status === 'sending' || r.user_id === me.id).map(shown) })
   } catch (e) {
     logFail('away', e)

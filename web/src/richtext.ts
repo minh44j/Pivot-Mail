@@ -126,6 +126,8 @@ export function sanitizeHtml(html: string, opts: { images?: boolean; rich?: bool
         const keep =
           (el.tagName === 'A' && attr.name === 'href') ||
           (el.tagName === 'DIV' && (attr.name === 'data-sig' || attr.name === 'data-quote')) ||
+          // a table that only holds things in place (a pasted signature, compose/paste.ts): no lines, no table tools
+          (el.tagName === 'TABLE' && attr.name === 'role' && attr.value === 'presentation') ||
           (el.tagName === 'DIV' && attr.name === 'contenteditable' && attr.value === 'false')
         if (!keep) el.removeAttribute(attr.name)
       }

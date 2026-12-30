@@ -14,6 +14,8 @@ Status: DRAFT. Items marked ⚠️ are unconfirmed.
 5. Internal only, under 25 staff, Pivot Workspace domain.
 
 ## Phasing (confirmed)
+> Shared mailboxes and templates were taken off on 2026-12-30 (Minhaj); what is said about them below is history.
+
 - **Phase 1 (now): core mail** — auth, sync, read/send/reply/forward, labels/search/filters, multiple accounts/shared mailboxes, Outlook-like UI.
 - **Phase 2 (later, set up in Pivot OS first): Reference Generator, case folders, Drive.** Designs below are kept for reference; do not build yet. Keep hooks in architecture (ribbon slot, case-label namespace `Cases/`).
 

@@ -13,9 +13,9 @@ const SCREENS = [
   { file: 'dark', label: 'Dark theme', alt: 'Pivot Mail in its dark theme' },
 ]
 const PARTS = [
-  { file: 'part-boxes', title: 'Every mailbox on one screen', text: 'Your own mail and the shared desks in one list. Each mailbox keeps its own colour.', alt: 'The mailboxes at the side and the list of all inboxes' },
+  { file: 'part-boxes', title: 'Every mailbox on one screen', text: 'All your mailboxes in one list, from both companies. Each mailbox keeps its own colour.', alt: 'The mailboxes at the side and the list of all inboxes' },
   { file: 'part-find', title: 'Any mail, found', text: 'Search by name, subject or reference number, in every folder.', alt: 'Searching for a company across all folders' },
-  { file: 'part-write', title: 'Replies that look right', text: 'Templates, signatures and send later, with the spelling checked as you type.', alt: 'The writing window with a reply' },
+  { file: 'part-write', title: 'Replies that look right', text: 'Signatures, undo and send later, with the spelling checked as you type.', alt: 'The writing window with a reply' },
 ]
 
 /** The product in its window: the pictures take turns until a person picks one. */

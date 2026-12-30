@@ -36,8 +36,8 @@ const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - 
     if (dir) await p.screenshot({ path: `${dir}/${n}.png` })
     if (dialog) {
       await p.locator('.wl-link').click(); await p.locator('.co-card').first().click(); await p.waitForTimeout(1900)
-      const d = await p.evaluate(() => { const o = document.querySelector('.cn-modal .opt.on'), s = getComputedStyle(o), a = document.querySelector('.cn-modal .si-google').getBoundingClientRect(); return { fg: s.color, bg: getComputedStyle(document.querySelector('.cn-modal')).backgroundColor, pics: document.querySelectorAll('.cn-modal .cg-pic').length, bottom: a.bottom } })
-      ok(`${n}: Add account shows the two pictures, its choice can be read`, d.pics === 2 && contrast(d.fg, d.bg) > 4.5, JSON.stringify(d))
+      const d = await p.evaluate(() => { const o = document.querySelector('.cn-modal .modal-body .muted'), s = getComputedStyle(o), a = document.querySelector('.cn-modal .si-google').getBoundingClientRect(); return { fg: s.color, bg: getComputedStyle(document.querySelector('.cn-modal')).backgroundColor, pics: document.querySelectorAll('.cn-modal .cg-pic').length, bottom: a.bottom } })
+      ok(`${n}: Add account shows the two pictures, its words can be read`, d.pics === 2 && contrast(d.fg, d.bg) > 4.5, JSON.stringify(d))
       ok(`${n}: Add account keeps "Continue with Google" in sight`, d.bottom <= v.height, JSON.stringify(d))
       if (dir) await p.screenshot({ path: `${dir}/${n}-add.png` })
     }

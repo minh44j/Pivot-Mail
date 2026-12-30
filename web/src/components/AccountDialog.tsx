@@ -7,7 +7,6 @@ import { Icon } from './Icon'
 
 export interface NewAccount {
   email: string
-  shared: boolean
   company: CompanyId
 }
 
@@ -26,7 +25,6 @@ export function AccountDialog({ state, existing, onAdd, onRemove, onClose }: Pro
   usePhoneBack(onClose)
   const [company, setCompany] = useState<CompanyId | null>(null)
   const [email, setEmail] = useState('')
-  const [shared, setShared] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -49,7 +47,7 @@ export function AccountDialog({ state, existing, onAdd, onRemove, onClose }: Pro
     if (existing.includes(v)) return setError('This account is already added')
     setError('')
     setBusy(true)
-    timer.current = window.setTimeout(() => onAdd({ email: v, shared, company: co.id }), 1100)
+    timer.current = window.setTimeout(() => onAdd({ email: v, company: co.id }), 1100)
   }
 
   const title = state.mode === 'remove' ? 'Remove account' : 'Add account'
@@ -119,19 +117,6 @@ export function AccountDialog({ state, existing, onAdd, onRemove, onClose }: Pro
                 <input ref={input} type="email" value={email} onChange={(e) => (setEmail(e.target.value), setError(''))} placeholder={`name@${co.domain}`} aria-invalid={Boolean(error)} autoComplete="off" disabled={busy} />
                 {error && <em className="err">{error}</em>}
               </label>
-              <div className="fld">
-                <span id="lbl-acc-type">This is a</span>
-                <div className="opts" role="radiogroup" aria-labelledby="lbl-acc-type">
-                  <button type="button" role="radio" aria-checked={!shared} className={`opt${!shared ? ' on' : ''}`} onClick={() => setShared(false)} disabled={busy}>
-                    <Icon name="users" size={16} />
-                    Personal mailbox
-                  </button>
-                  <button type="button" role="radio" aria-checked={shared} className={`opt${shared ? ' on' : ''}`} data-tone="purple" onClick={() => setShared(true)} disabled={busy}>
-                    <Icon name="inbox" size={16} />
-                    Shared mailbox
-                  </button>
-                </div>
-              </div>
               <div className="modal-actions">
                 <button type="button" className="btn" onClick={() => setCompany(null)} disabled={busy}>
                   Back

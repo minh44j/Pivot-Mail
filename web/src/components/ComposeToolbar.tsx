@@ -3,26 +3,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { combo } from '../shortcuts'
-import { cellAtCaret, changeCase, directionAtCaret, lookAtCaret, paintLook, paraSpacing, setDirection, setFontSize, setLineSpacing, setListStyle, tableHtml, toggleParaSpace } from '../compose/editorOps'
+import { cellAtCaret, changeCase, directionAtCaret, fontAtCaret, lookAtCaret, paintLook, paraSpacing, setDirection, setFontSize, setLineSpacing, setListStyle, tableHtml, toggleParaSpace } from '../compose/editorOps'
 import type { CaseKind, ListKind, TextLook } from '../compose/editorOps'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 
 /**
- * The writing toolbar, as in Outlook and Gmail (Minhaj 2026-11-22): undo/redo, paragraph style, font, size, bold, italic,
+ * The writing toolbar, as in Outlook and Gmail (Minhaj 2026-11-22): undo/redo, font, size, bold, italic,
  * underline, strikethrough, text colour, highlight, alignment, indent, left-to-right / right-to-left (Arabic), lists, link,
  * table, picture, line, emoji, clear formatting. Every pop-up is placed on the page itself, above everything.
  */
 
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72]
-const STYLES: { id: string; label: string }[] = [
-  { id: 'div', label: 'Normal' },
-  { id: 'h1', label: 'Heading 1' },
-  { id: 'h2', label: 'Heading 2' },
-  { id: 'h3', label: 'Heading 3' },
-  { id: 'blockquote', label: 'Quote' },
-  { id: 'pre', label: 'Code' },
-]
 const COLOURS = ['#000000', '#444444', '#888888', '#c00000', '#e2001a', '#ff8a00', '#ffc000', '#1e8e3e', '#0a7c6e', '#0a64c2', '#1e3a5f', '#5b2bb5', '#c2185b', '#c39b45', '#ffffff']
 const HIGHLIGHTS = ['#fff59d', '#ffe082', '#c8e6c9', '#b3e5fc', '#f8bbd0', '#e1bee7', '#ffccbc', '#e0e0e0']
 const EMOJI: { name: string; list: string }[] = [
@@ -33,7 +25,7 @@ const EMOJI: { name: string; list: string }[] = [
   { name: 'Symbols', list: '❤️ 💙 💚 💛 ⭐ 🌟 ✨ 🔥 🎉 🎊 🏆 🥇 💯 🔔 ➡️ ⬅️ ⬆️ ⬇️ 🔴 🟢 🟡 🔵' },
 ]
 
-type Pop = 'colour' | 'highlight' | 'table' | 'emoji' | 'more' | 'case' | 'spacing' | 'liststyle' | 'symbol' | 'date' | 'parts' | null
+type Pop = 'colour' | 'highlight' | 'table' | 'emoji' | 'more' | 'case' | 'spacing' | 'liststyle' | 'symbol' | 'date' | null
 
 const SYMBOLS = '© ® ™ € £ $ ¥ ﷼ ¢ ° ± × ÷ ≈ ≠ ≤ ≥ ∞ √ ½ ¼ ¾ ‰ µ § ¶ † • · … – — « » ‹ › “ ” ‘ ’ ← → ↑ ↓ ↔ ⇒ ✓ ✗ ★ ☆ ☎ ✉ ✈ ⚓ ♻ ⚠ № ℃ ㎡ ㎥ Ω Δ π Σ α β'.split(' ')
 
@@ -51,26 +43,6 @@ export function dateChoices(d = new Date()): string[] {
     d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
     `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${t}`,
   ]
-}
-
-/** Quick Parts: pieces of the mail saved on this device to put in again with one click (Outlook's Quick Parts). */
-export interface QuickPart { id: string; name: string; html: string }
-const PARTS_KEY = 'pm.quickparts'
-export function loadParts(): QuickPart[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(PARTS_KEY) ?? '[]') as unknown
-    return Array.isArray(v) ? v.filter((x): x is QuickPart => !!x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.html === 'string') : []
-  } catch {
-    return []
-  }
-}
-function storeParts(parts: QuickPart[]): boolean {
-  try {
-    localStorage.setItem(PARTS_KEY, JSON.stringify(parts))
-    return true
-  } catch {
-    return false
-  }
 }
 
 const LINE_SPACINGS = ['1.0', '1.15', '1.5', '2.0', '2.5', '3.0']
@@ -109,7 +81,7 @@ interface Group {
   fold: number
   body: ReactNode
   menu?: MenuItem[]
-  /** Shown as it is inside "More" (the style, font and size lists) */
+  /** Shown as it is inside "More" (the font and size lists) */
   menuBody?: ReactNode
 }
 
@@ -156,20 +128,21 @@ function B(p: TBProps) {
   )
 }
 
-/** A toolbar list (style, font, size). Opening it remembers the caret; picking acts there. */
-function Pick({ label, options, onPick, onOpen, className = '' }: { label: string; options: { value: string; label: string }[]; onPick: (v: string) => void; onOpen: () => void; className?: string }) {
+/** A toolbar list (font, size). Opening it remembers the caret; picking acts there. */
+function Pick({ label, now = '', options, onPick, onOpen, className = '' }: { label: string; /** What the text at the caret has; '' = several */ now?: string; options: { value: string; label: string }[]; onPick: (v: string) => void; onOpen: () => void; className?: string }) {
   return (
     <label className={`ctb-select ${className}`}>
       <select
         aria-label={label}
-        value=""
+        value={now}
         onMouseDown={onOpen}
         onFocus={onOpen}
         onChange={(e) => {
           if (e.target.value) onPick(e.target.value)
         }}
       >
-        <option value="">{label}</option>
+        {now === '' && <option value="">{label}</option>}
+        {now !== '' && !options.some((o) => o.value === now) && <option value={now}>{now}</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -182,9 +155,6 @@ function Pick({ label, options, onPick, onOpen, className = '' }: { label: strin
 }
 
 export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, onScreenshot }: Props) {
-  const [parts, setParts] = useState<QuickPart[]>(loadParts)
-  const [partName, setPartName] = useState('')
-  const [partSel, setPartSel] = useState('')
   const saved = useRef<Range | null>(null)
   const picture = useRef<HTMLInputElement>(null)
   const [pop, setPop] = useState<{ kind: Pop; x: number; y: number } | null>(null)
@@ -230,7 +200,7 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
       .sort((a, b) => a.fold - b.fold)[0]
     if (next) setHidden([...hidden, next.id])
   }, [hidden])
-  const [state, setState] = useState({ bold: false, italic: false, underline: false, strike: false, sup: false, sub: false, ul: false, ol: false, align: 'left', rtl: false, inTable: false })
+  const [state, setState] = useState({ bold: false, italic: false, underline: false, strike: false, sup: false, sub: false, ul: false, ol: false, align: 'left', rtl: false, inTable: false, font: '', size: '' })
   // Format Painter: the look picked up at the caret, waiting to be painted on the next selection (Esc cancels).
   const [painter, setPainter] = useState<TextLook | null>(null)
 
@@ -254,6 +224,7 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
         align: document.queryCommandState('justifyCenter') ? 'center' : document.queryCommandState('justifyRight') ? 'right' : document.queryCommandState('justifyFull') ? 'justify' : 'left',
         rtl: directionAtCaret(el) === 'rtl',
         inTable: cellAtCaret(el) !== null,
+        ...fontAtCaret(el),
       }
       setState((s) => ((Object.keys(now) as (keyof typeof now)[]).every((k) => s[k] === now[k]) ? s : now))
     }
@@ -268,6 +239,11 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
       wait = window.setTimeout(read, 80)
     }
     readState.current = read
+    // Before anything is typed: the font new mail starts in.
+    if (editor.current) {
+      const f = fontAtCaret(editor.current)
+      setState((s) => (s.font ? s : { ...s, ...f }))
+    }
     document.addEventListener('selectionchange', onSel)
     return () => {
       window.clearTimeout(wait)
@@ -388,21 +364,6 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
     setPop({ kind, x: Math.max(8, Math.min(r.left, window.innerWidth - 300)), y: r.bottom + 4 })
   }
   const emojiAt = (e: React.MouseEvent<HTMLButtonElement>) => openAtMore('emoji', e)
-  /** The selected part of the mail, kept when Quick Parts opens (the list takes the focus). */
-  const partFromSel = () => {
-    remember()
-    const r = saved.current
-    if (!r || r.collapsed) return setPartSel('')
-    const box = document.createElement('div')
-    box.appendChild(r.cloneContents())
-    setPartSel(box.innerHTML)
-    setPartName((box.textContent ?? '').trim().slice(0, 30))
-  }
-  const openParts = (e: React.MouseEvent<HTMLButtonElement>) => {
-    partFromSel()
-    open('parts', e)
-  }
-
   const groups: Group[] = [
     {
       id: 'history',
@@ -423,16 +384,14 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
       fold: 7,
       body: (
         <>
-          <Pick label="Style" options={STYLES.map((x) => ({ value: x.id, label: x.label }))} onOpen={remember} onPick={(v) => run('formatBlock', v, false)} className="ctb-style" />
-          <Pick label="Font" options={FONTS.map((f) => ({ value: f, label: f }))} onOpen={remember} onPick={(v) => run('fontName', v)} className="ctb-font" />
-          <Pick label="Size" options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))} onOpen={remember} onPick={(v) => act((el) => setFontSize(el, Number(v)))} className="ctb-size" />
+          <Pick label="Font" now={state.font} options={FONTS.map((f) => ({ value: f, label: f }))} onOpen={remember} onPick={(v) => run('fontName', v)} className="ctb-font" />
+          <Pick label="Size" now={state.size} options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))} onOpen={remember} onPick={(v) => act((el) => setFontSize(el, Number(v)))} className="ctb-size" />
         </>
       ),
       menuBody: (
         <>
-          <Pick label="Style" options={STYLES.map((x) => ({ value: x.id, label: x.label }))} onOpen={remember} onPick={(v) => run('formatBlock', v, false)} className="ctb-style" />
-          <Pick label="Font" options={FONTS.map((f) => ({ value: f, label: f }))} onOpen={remember} onPick={(v) => run('fontName', v)} className="ctb-font" />
-          <Pick label="Size" options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))} onOpen={remember} onPick={(v) => act((el) => setFontSize(el, Number(v)))} className="ctb-size" />
+          <Pick label="Font" now={state.font} options={FONTS.map((f) => ({ value: f, label: f }))} onOpen={remember} onPick={(v) => run('fontName', v)} className="ctb-font" />
+          <Pick label="Size" now={state.size} options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))} onOpen={remember} onPick={(v) => act((el) => setFontSize(el, Number(v)))} className="ctb-size" />
         </>
       ),
     },
@@ -549,7 +508,6 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
           {onScreenshot && <B label="Screenshot" icon="screenshot" onClick={onScreenshot} />}
           <B label="Symbol" icon="symbol" trigger onClick={(e) => open('symbol', e)} />
           <B label="Date and time" icon="calendar" trigger onClick={(e) => open('date', e)} />
-          <B label="Quick Parts (saved pieces of text)" icon="template" trigger onClick={(e) => openParts(e)} />
         </>
       ),
       menu: [
@@ -559,7 +517,6 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
         ...(onScreenshot ? [{ label: 'Screenshot', icon: 'screenshot' as const, run: () => onScreenshot() }] : []),
         { label: 'Symbol', icon: 'symbol', run: (e) => openAtMore('symbol', e) },
         { label: 'Date and time', icon: 'calendar', run: (e) => openAtMore('date', e) },
-        { label: 'Quick Parts', icon: 'template', run: (e) => { partFromSel(); openAtMore('parts', e) } },
       ],
     },
     {
@@ -668,36 +625,6 @@ export function ComposeToolbar({ editor, onChange, onLink, onPictures, onFind, o
                   <span>{d}</span>
                 </button>
               ))}
-            {pop.kind === 'parts' && (
-              <div className="ctb-parts">
-                {parts.length === 0 && <p className="ctb-parts-empty">No Quick Parts yet. Select text in the mail, then save it here.</p>}
-                {parts.map((qp) => (
-                  <div key={qp.id} className="ctb-part">
-                    <button type="button" role="menuitem" className="ctx-item" title="Insert" onMouseDown={(e) => e.preventDefault()} onClick={() => { insert('insertHTML', qp.html); setPop(null) }}>
-                      <span>{qp.name}</span>
-                    </button>
-                    <button type="button" className="icon-btn" aria-label={`Delete ${qp.name}`} onMouseDown={(e) => e.preventDefault()} onClick={() => { const next = parts.filter((x) => x.id !== qp.id); setParts(next); storeParts(next) }}>
-                      <Icon name="trash" size={14} />
-                    </button>
-                  </div>
-                ))}
-                {partSel && (
-                  <form
-                    className="ctb-part-save"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const name = partName.trim() || 'Quick Part'
-                      const next = [...parts, { id: `qp-${Date.now()}`, name, html: partSel }]
-                      if (storeParts(next)) setParts(next)
-                      setPartSel('')
-                    }}
-                  >
-                    <input value={partName} onChange={(e) => setPartName(e.target.value)} aria-label="Quick Part name" placeholder="Name" />
-                    <button type="submit" className="tt-btn on">Save selection</button>
-                  </form>
-                )}
-              </div>
-            )}
             {pop.kind === 'case' &&
               CASES.map((c) => (
                 <button key={c.kind} type="button" role="menuitem" className="ctx-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { act((el) => void changeCase(el, c.kind)); setPop(null) }}>

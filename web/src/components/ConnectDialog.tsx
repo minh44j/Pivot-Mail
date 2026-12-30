@@ -9,17 +9,15 @@ import { Icon } from './Icon'
 import { GoogleG } from './SignIn'
 
 interface Props {
-  isAdmin: boolean
   /** Pre-select when reconnecting an existing mailbox */
-  initial?: { company: CompanyId; kind: 'personal' | 'shared' }
+  initial?: { company: CompanyId }
   onClose: () => void
 }
 
-/** Real "Add account": the person chooses which company and what kind of mailbox, then Google asks for permission. */
-export function ConnectDialog({ isAdmin, initial, onClose }: Props) {
+/** Real "Add account": the person chooses the company, then Google asks for permission. */
+export function ConnectDialog({ initial, onClose }: Props) {
   usePhoneBack(onClose)
   const [company, setCompany] = useState<CompanyId | null>(initial?.company ?? null)
-  const [kind, setKind] = useState<'personal' | 'shared'>(initial?.kind ?? 'personal')
   const co = COMPANIES.find((c) => c.id === company)
 
   return (
@@ -67,31 +65,17 @@ export function ConnectDialog({ isAdmin, initial, onClose }: Props) {
             </>
           ) : (
             <>
-              <div className="fld">
-                <span id="lbl-cn-kind">This is a</span>
-                <div className="opts" role="radiogroup" aria-labelledby="lbl-cn-kind">
-                  <button type="button" role="radio" aria-checked={kind === 'personal'} className={`opt${kind === 'personal' ? ' on' : ''}`} onClick={() => setKind('personal')}>
-                    <Icon name="users" size={16} />
-                    Personal mailbox
-                  </button>
-                  <button type="button" role="radio" aria-checked={kind === 'shared'} className={`opt${kind === 'shared' ? ' on' : ''}`} data-tone="purple" onClick={() => setKind('shared')} disabled={!isAdmin}>
-                    <Icon name="inbox" size={16} />
-                    Shared mailbox
-                  </button>
-                </div>
-                {!isAdmin && <small>Only administrators can add a shared mailbox.</small>}
-              </div>
               <p className="muted">
-                Google asks you to sign in to a <strong>@{co.domain}</strong> account. {kind === 'personal' ? 'It stays private to you.' : 'Sign in as the shared mailbox itself.'} You can remove it at any time.
+                Google asks you to sign in to a <strong>@{co.domain}</strong> account. You can remove it at any time.
               </p>
-              <ConnectGuide email={kind === 'shared' ? `desk@${co.domain}` : `you@${co.domain}`} />
+              <ConnectGuide email={`you@${co.domain}`} />
               <div className="modal-actions">
                 {!initial && (
                   <button type="button" className="btn" onClick={() => setCompany(null)}>
                     Back
                   </button>
                 )}
-                <a className="si-google" href={connectUrl(co.id, kind)} onClick={connectClick(co.id, kind)} autoFocus>
+                <a className="si-google" href={connectUrl(co.id)} onClick={connectClick(co.id)} autoFocus>
                   <GoogleG />
                   Continue with Google
                 </a>

@@ -518,7 +518,6 @@ function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertB
       </div>
       <div className="ph-card">
         {bar.role === 'admin' && row('layout', 'Staff performance', null, bar.onPerformance)}
-        {bar.canSwitchRole && row('users', 'Preview as staff', null, () => bar.onRole(bar.role === 'staff' ? 'admin' : 'staff'), { sw: bar.role === 'staff' })}
         {row('lock', 'Sign out', <span />, bar.onSignOut, { red: true })}
       </div>
       {pick && (

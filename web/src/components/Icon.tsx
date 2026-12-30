@@ -1,6 +1,6 @@
 import * as Mini from '@heroicons/react/20/solid'
 import * as Micro from '@heroicons/react/16/solid'
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Archive, ArrowRight, ArrowUp, Ban, Baseline, Bell, BellOff, Boxes, Building2, Calendar, Car, CaseSensitive, Check, ChevronDown, ChevronLeft, CircleAlert, Clock, Cloud, Columns2, Copy, Crop, Download, Ellipsis, ExternalLink, File, Flag, FlipHorizontal2, Folder, Forward, Hash, Highlighter, Hotel, IdCard, Image, Inbox, IndentDecrease, IndentIncrease, Layers, LayoutTemplate, Link, List, ListOrdered, Lock, Mail, MailOpen, Maximize2, Menu, MessagesSquare, Minimize2, Minus, Moon, OctagonAlert, Omega, Package, Paintbrush, PanelLeft, Paperclip, PilcrowLeft, PilcrowRight, Pin, Plane, Plus, Printer, Redo2, RemoveFormatting, Reply, ReplyAll, RotateCw, ScanLine, Search, Send, Settings2, ShieldCheck, Ship, Smile, Sparkles, SquarePen, Strikethrough, Subscript, Sun, Superscript, Table, Tag, Trash2, TriangleAlert, Truck, Undo2, User, Users, X, Zap, ZoomIn } from 'lucide-react'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Archive, ArrowRight, ArrowUp, Ban, Baseline, Bell, BellOff, Boxes, Building2, Calendar, Car, CaseSensitive, Check, ChevronDown, ChevronLeft, CircleAlert, Clock, Cloud, Columns2, Copy, Crop, Download, Ellipsis, LogOut, ExternalLink, File, Flag, FlipHorizontal2, Folder, Forward, Hash, Highlighter, Hotel, IdCard, Image, Inbox, IndentDecrease, IndentIncrease, Layers, Link, List, ListOrdered, Lock, Mail, MailOpen, Maximize2, Menu, MessagesSquare, Minimize2, Minus, Moon, OctagonAlert, Omega, Package, Paintbrush, PanelLeft, Paperclip, PilcrowLeft, PilcrowRight, Pin, Plane, Plus, Printer, Redo2, RemoveFormatting, Reply, ReplyAll, RotateCw, ScanLine, Search, Send, Settings2, ShieldCheck, Ship, Smile, Sparkles, SquarePen, Strikethrough, Subscript, Sun, Superscript, Table, Tag, Trash2, TriangleAlert, Truck, Undo2, User, Users, X, Zap, ZoomIn } from 'lucide-react'
 import { Accessibility, BookOpen, ListFilter, Signature, Volume2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, SVGProps } from 'react'
@@ -28,7 +28,6 @@ const HERO = {
   chevron: [Mini.ChevronDownIcon, Micro.ChevronDownIcon],
   back: [Mini.ChevronLeftIcon, Micro.ChevronLeftIcon],
   close: [Mini.XMarkIcon, Micro.XMarkIcon],
-  template: [Mini.RectangleGroupIcon, Micro.RectangleGroupIcon],
   check: [Mini.CheckIcon, Micro.CheckIcon],
   users: [Mini.UsersIcon, Micro.UsersIcon],
   eye: [Mini.EyeIcon, Micro.EyeIcon],
@@ -62,6 +61,7 @@ const HERO = {
   arrowUp: [Mini.ArrowUpIcon, Micro.ArrowUpIcon],
   building: [Mini.BuildingOffice2Icon, Micro.BuildingOffice2Icon],
   junk: [Mini.ShieldExclamationIcon, Micro.ShieldExclamationIcon],
+  signout: [Mini.ArrowRightStartOnRectangleIcon, Micro.ArrowRightStartOnRectangleIcon],
   block: [Mini.NoSymbolIcon, Micro.NoSymbolIcon],
   safe: [Mini.ShieldCheckIcon, Micro.ShieldCheckIcon],
   unsubscribe: [Mini.BellSlashIcon, Micro.BellSlashIcon],
@@ -144,7 +144,6 @@ const LINE: Partial<Record<IconName, LucideIcon>> = {
   chevron: ChevronDown,
   back: ChevronLeft,
   close: X,
-  template: LayoutTemplate,
   check: Check,
   users: Users,
   eye: MailOpen,
@@ -178,6 +177,7 @@ const LINE: Partial<Record<IconName, LucideIcon>> = {
   arrowUp: ArrowUp,
   building: Building2,
   junk: OctagonAlert,
+  signout: LogOut,
   block: Ban,
   safe: ShieldCheck,
   unsubscribe: BellOff,

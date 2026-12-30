@@ -1,134 +1,141 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Account, Signature } from '../types'
+import { signatureBody, signatureHtml } from '../richtext'
 import { Icon } from './Icon'
 import { SignatureEditor } from './SignatureEditor'
 
 const newId = () => `sig-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+/** The official ones come from Pivot OS and are kept up to date from there: they are shown, never edited here. */
+const official = (g: Signature): boolean => g.id.startsWith('os-')
+const title = (g: Signature): string => g.name.trim() || 'Untitled'
 
-/** One mailbox's signatures: pick one to edit, add or delete, and choose the defaults for new messages and for replies. */
-export function SignatureSet(props: { account: Account; onChange: (list: Signature[], newId: string, replyId: string) => void }) {
-  const { account: a, onChange } = props
+/**
+ * Signatures, one mailbox at a time (Minhaj, 2026-12-30: "should be easier … proper simple layout"): which one is used, then the
+ * signatures themselves as they look. One is opened to be edited; its name stands in one place only.
+ */
+export function SignatureSet(props: { accounts: Account[]; onChange: (accountId: string, list: Signature[], newId: string, replyId: string) => void }) {
+  const [boxId, setBoxId] = useState(props.accounts[0]?.id ?? '')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const a = props.accounts.find((x) => x.id === boxId) ?? props.accounts[0]
+  if (!a) return <p className="muted">Connect a mailbox first.</p>
   const list = a.signatures ?? []
-  const [openId, setOpenId] = useState<string>(list[0]?.id ?? '')
-  const [confirm, setConfirm] = useState(false)
-  const open = list.find((g) => g.id === openId) ?? list[0]
   const newDefault = a.sigNew ?? ''
   const replyDefault = a.sigReply ?? ''
 
-  const save = (next: Signature[], n = newDefault, r = replyDefault) => {
+  const save = (next: Signature[], n = newDefault, r = replyDefault) =>
     // A default that no longer exists falls back to none.
-    onChange(next, next.some((g) => g.id === n) ? n : '', next.some((g) => g.id === r) ? r : '')
-  }
+    props.onChange(a.id, next, next.some((g) => g.id === n) ? n : '', next.some((g) => g.id === r) ? r : '')
+  const change = (id: string, part: Partial<Signature>) => save(list.map((g) => (g.id === id ? { ...g, ...part } : g)))
   const add = () => {
     const names = new Set(list.map((g) => g.name))
-    let i = list.length + 1
-    while (names.has(`Signature ${i}`)) i++
-    const g: Signature = { id: newId(), name: `Signature ${i}`, body: '' }
+    let i = 1
+    while (names.has(i === 1 ? 'My signature' : `My signature ${i}`)) i++
+    const g: Signature = { id: newId(), name: i === 1 ? 'My signature' : `My signature ${i}`, body: '' }
     // The first signature of a mailbox becomes the default for both kinds of message.
     save([...list, g], list.length === 0 ? g.id : newDefault, list.length === 0 ? g.id : replyDefault)
-    setOpenId(g.id)
-    setConfirm(false)
+    setEditing(g.id)
+    setConfirm(null)
   }
-  const remove = () => {
-    if (!open) return
-    const next = list.filter((g) => g.id !== open.id)
-    save(next)
-    setOpenId(next[0]?.id ?? '')
-    setConfirm(false)
-  }
+  const pick = (label: string, value: string, onPick: (v: string) => void) => (
+    <label className="fld">
+      <span>{label}</span>
+      <select className="input" value={value} onChange={(e) => onPick(e.target.value)}>
+        <option value="">No signature</option>
+        {list.map((g) => (
+          <option key={g.id} value={g.id}>
+            {title(g)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 
   return (
     <div className="sigset">
-      <h3 className="sigset-head">
-        {a.name} <small>{a.email}</small>
-      </h3>
-      <div className="sigset-tabs">
-        {list.length > 0 && (
-          <div className="sigset-tablist" role="tablist" aria-label={`Signatures of ${a.email}`}>
-            {list.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                role="tab"
-                aria-selected={open?.id === g.id}
-                className={`sigset-tab${open?.id === g.id ? ' on' : ''}`}
-                onClick={() => {
-                  setOpenId(g.id)
-                  setConfirm(false)
-                }}
-              >
-                {g.name || 'Untitled'}
-                {(g.id === newDefault || g.id === replyDefault) && <span className="sigset-dot" title="Used by default" aria-hidden="true" />}
-              </button>
+      <div className="sigset-picks">
+        <label className="fld">
+          <span>Mailbox</span>
+          <select
+            className="input"
+            value={a.id}
+            onChange={(e) => {
+              setBoxId(e.target.value)
+              setEditing(null)
+              setConfirm(null)
+            }}
+          >
+            {props.accounts.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.email}
+              </option>
             ))}
-          </div>
-        )}
-        <button type="button" className="sigset-add" onClick={add}>
-          <Icon name="plus" size={14} /> New signature
-        </button>
+          </select>
+        </label>
+        {pick('New mail', newDefault, (v) => save(list, v, replyDefault))}
+        {pick('Replies and forwards', replyDefault, (v) => save(list, newDefault, v))}
       </div>
 
-      {open ? (
-        <div className="sigset-body" key={open.id}>
-          <div className="sigset-name">
-            <label className="fld">
-              <span>Name</span>
-              <input
-                className="input"
-                value={open.name}
-                maxLength={40}
-                onChange={(e) => save(list.map((g) => (g.id === open.id ? { ...g, name: e.target.value } : g)))}
-                aria-label={`Name of this signature for ${a.email}`}
-              />
-            </label>
-            {confirm ? (
-              <span className="sigset-confirm" role="alert">
-                Delete “{open.name || 'Untitled'}”?
-                <button type="button" className="sig-tool danger" onClick={remove}>
-                  Delete
-                </button>
-                <button type="button" className="sig-tool" onClick={() => setConfirm(false)}>
-                  Keep
-                </button>
-              </span>
-            ) : (
-              <button type="button" className="sig-tool danger" onClick={() => setConfirm(true)}>
-                Delete signature
-              </button>
-            )}
-          </div>
-          <SignatureEditor label={`${open.name || 'Untitled'} · ${a.email}`} value={open.body} onChange={(v) => save(list.map((g) => (g.id === open.id ? { ...g, body: v } : g)))} />
-        </div>
-      ) : (
-        <p className="muted">No signature yet. Press “New signature” to write one.</p>
-      )}
-
-      {list.length > 0 && (
-        <div className="sigset-defaults">
-          <label className="fld">
-            <span>For new messages</span>
-            <select className="input" value={newDefault} onChange={(e) => save(list, e.target.value, replyDefault)} aria-label={`Signature for new messages from ${a.email}`}>
-              <option value="">No signature</option>
-              {list.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name || 'Untitled'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="fld">
-            <span>For replies and forwards</span>
-            <select className="input" value={replyDefault} onChange={(e) => save(list, newDefault, e.target.value)} aria-label={`Signature for replies and forwards from ${a.email}`}>
-              <option value="">No signature</option>
-              {list.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name || 'Untitled'}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
+      <ul className="sigset-list" key={a.id} aria-label={`Signatures of ${a.email}`}>
+        {list.map((g) => {
+          const open = editing === g.id
+          return (
+            <li key={g.id} className={`sigset-item${open ? ' open' : ''}`}>
+              <div className="sigset-top">
+                {open ? (
+                  <input className="input sigset-name" value={g.name} maxLength={40} onChange={(e) => change(g.id, { name: e.target.value })} aria-label="Name of this signature" placeholder="Name" />
+                ) : (
+                  <strong>{title(g)}</strong>
+                )}
+                <span className="grow" />
+                {official(g) ? (
+                  <small title="Kept up to date from Pivot OS">From Pivot OS</small>
+                ) : confirm === g.id ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn sm danger"
+                      onClick={() => {
+                        save(list.filter((x) => x.id !== g.id))
+                        setEditing(null)
+                        setConfirm(null)
+                      }}
+                    >
+                      Delete
+                    </button>
+                    <button type="button" className="btn sm" onClick={() => setConfirm(null)}>
+                      Keep
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="icon-btn" aria-label={`Delete ${title(g)}`} title="Delete" onClick={() => setConfirm(g.id)}>
+                      <Icon name="trash" size={16} />
+                    </button>
+                    <button type="button" className={`btn sm${open ? ' primary' : ''}`} onClick={() => setEditing(open ? null : g.id)} aria-label={open ? 'Done' : `Edit ${title(g)}`}>
+                      {open ? 'Done' : 'Edit'}
+                    </button>
+                  </>
+                )}
+              </div>
+              {open ? <SignatureEditor label={title(g)} value={g.body} onChange={(v) => change(g.id, { body: v })} /> : <Preview body={g.body} />}
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" className="btn sigset-add" onClick={add}>
+        <Icon name="plus" size={15} /> New signature
+      </button>
     </div>
   )
+}
+
+/** The signature as it goes out (cleaned like in the mail itself); nothing in it can be pressed. */
+function Preview({ body }: { body: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const html = signatureHtml(body) && signatureBody(body)
+  useEffect(() => {
+    if (box.current) box.current.innerHTML = html
+  }, [html])
+  return html ? <div ref={box} className="sig-preview" inert /> : <p className="muted sigset-empty">Empty</p>
 }

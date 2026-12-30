@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Account, Colour, Density, PaneLayout, Signature } from '../types'
 import { COLOURS } from '../data/colours'
-import type { Template } from '../data/templates'
 import { mergeColours } from '../settings'
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeFont'
 import type { ComposeFont } from '../composeFont'
@@ -21,9 +20,8 @@ import { ThemePick } from './ThemePick'
 
 import { RealUsers } from './RealUsers'
 import { SignatureSet } from './SignatureSet'
-import { UsersPanel } from './UsersPanel'
 
-type Section = 'general' | 'look' | 'signatures' | 'templates' | 'colours' | 'users'
+type Section = 'general' | 'look' | 'signatures' | 'colours' | 'users'
 
 interface Props {
   /** Opens on this section */
@@ -36,9 +34,6 @@ interface Props {
   role: 'admin' | 'staff'
   accounts: Account[]
   onSignatures: (accountId: string, list: Signature[], newId: string, replyId: string) => void
-  templates: Template[]
-  onSaveTemplate: (t: Template) => void
-  onDeleteTemplate: (id: string) => void
   colourNames: Partial<Record<Colour, string>>
   onColourName: (c: Colour, name: string) => void
   onResetColours: () => void
@@ -71,7 +66,6 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'look', label: 'Theme' },
   { id: 'signatures', label: 'Signatures' },
-  { id: 'templates', label: 'Templates' },
   { id: 'colours', label: 'Colour categories' },
   { id: 'users', label: 'Users and roles' },
 ]
@@ -211,82 +205,6 @@ function Segmented<T extends string>(props: { value: T; options: { id: T; label:
   )
 }
 
-/* ---------- templates ---------- */
-function TemplateEditor(props: { initial: Template; categories: string[]; isAdmin: boolean; onSave: (t: Template) => void; onCancel: () => void }) {
-  const [t, setT] = useState<Template>(props.initial)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-
-  const save = () => {
-    const e: Record<string, string> = {}
-    if (!t.name.trim()) e.name = 'Give the template a name'
-    if (!t.category.trim()) e.category = 'Choose or type a category'
-    if (!t.body.trim()) e.body = 'The template needs some text'
-    setErrors(e)
-    if (Object.keys(e).length === 0) props.onSave({ ...t, name: t.name.trim(), category: t.category.trim() })
-  }
-
-  return (
-    <form
-      className="tpl-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        save()
-      }}
-      noValidate
-    >
-      <label className="fld">
-        <span>Name</span>
-        <input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} aria-invalid={Boolean(errors.name)} autoFocus />
-        {errors.name && <em className="err">{errors.name}</em>}
-      </label>
-      <div className="fld-row">
-        <label className="fld">
-          <span>Category</span>
-          <input list="tpl-cats" value={t.category} onChange={(e) => setT({ ...t, category: e.target.value })} aria-invalid={Boolean(errors.category)} />
-          <datalist id="tpl-cats">
-            {props.categories.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-          {errors.category && <em className="err">{errors.category}</em>}
-        </label>
-        <div className="fld">
-          <span id="tpl-scope">Who can use it</span>
-          <div className="opts" role="radiogroup" aria-labelledby="tpl-scope">
-            <button type="button" role="radio" aria-checked={t.scope !== 'shared'} className={`opt${t.scope !== 'shared' ? ' on' : ''}`} onClick={() => setT({ ...t, scope: 'personal' })}>
-              Only me
-            </button>
-            <button type="button" role="radio" aria-checked={t.scope === 'shared'} disabled={!props.isAdmin} className={`opt${t.scope === 'shared' ? ' on' : ''}`} onClick={() => setT({ ...t, scope: 'shared' })}>
-              Whole team
-            </button>
-          </div>
-          {!props.isAdmin && <small>Only administrators can share templates.</small>}
-        </div>
-      </div>
-      <label className="fld">
-        <span>Subject (optional)</span>
-        <input value={t.subject} onChange={(e) => setT({ ...t, subject: e.target.value })} />
-      </label>
-      <label className="fld">
-        <span>Message</span>
-        <textarea rows={10} value={t.body} onChange={(e) => setT({ ...t, body: e.target.value })} aria-invalid={Boolean(errors.body)} />
-        {errors.body && <em className="err">{errors.body}</em>}
-        <small>
-          Use <code>{'{{client}}'}</code>, <code>{'{{route}}'}</code> or <code>{'{{sender}}'}</code> as placeholders. Unknown placeholders become [bracketed] fields to fill in by hand.
-        </small>
-      </label>
-      <div className="modal-actions">
-        <button type="submit" className="btn primary">
-          Save template
-        </button>
-        <button type="button" className="btn" onClick={props.onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  )
-}
-
 function TitleRow({ title, onSave }: { title: string; onSave: (t: string) => Promise<boolean> }) {
   const [v, setV] = useState(title)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -307,8 +225,6 @@ function TitleRow({ title, onSave }: { title: string; onSave: (t: string) => Pro
 
 export function SettingsPage(p: Props) {
   const [section, setSection] = useState<Section>(p.at ?? 'general')
-  const [editing, setEditing] = useState<Template | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const isAdmin = p.role === 'admin'
   const dialog = useRef<HTMLDivElement>(null)
   /** Closing fades the window out first (a phone: slides it down), unless the person asked for less motion. */
@@ -324,11 +240,7 @@ export function SettingsPage(p: Props) {
   useEffect(() => {
     dialog.current?.focus()
   }, [])
-  const categories = Array.from(new Set(p.templates.map((t) => t.category)))
   const colourLabels = mergeColours(p.colourNames)
-
-  const canEdit = (t: Template): boolean => t.scope === 'personal' || (t.scope === 'shared' && isAdmin)
-  const newTemplate = (): Template => ({ id: `custom-${Date.now()}`, category: categories[0] ?? 'General', scope: 'personal', name: '', subject: '', body: '' })
 
   return (
     <div className={`modal-backdrop settings-backdrop${leaving ? ' leaving' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -340,7 +252,8 @@ export function SettingsPage(p: Props) {
       aria-labelledby="set-title"
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        // (Esc in a menu opened from here closes only that menu)
+        if (e.key === 'Escape' && !(e.target as Element).closest('.ctx')) {
           e.stopPropagation()
           close()
         }
@@ -361,10 +274,7 @@ export function SettingsPage(p: Props) {
               type="button"
               className={section === s.id ? 'on' : ''}
               aria-current={section === s.id ? 'page' : undefined}
-              onClick={() => {
-                setSection(s.id)
-                setEditing(null)
-              }}
+              onClick={() => setSection(s.id)}
             >
               {s.label}
             </button>
@@ -372,18 +282,6 @@ export function SettingsPage(p: Props) {
         </nav>
 
         <div className="settings-content">
-          <p className="notice" role="note">
-            {p.signedIn ? (
-              <>
-                <strong>Saved in this browser.</strong> Your job title and the Users list are saved on the server; the other settings stay on this device for now.
-              </>
-            ) : (
-              <>
-                <strong>Preview.</strong> Settings are saved in this browser only. In the real app they sync with your account.
-              </>
-            )}
-          </p>
-
           {section === 'general' && (
             <section className="card" aria-labelledby="h-general">
               <h2 id="h-general" className="card-title">
@@ -486,6 +384,7 @@ export function SettingsPage(p: Props) {
                   Turn on
                 </button>
               </Row>
+              <p className="muted set-foot">{p.signedIn ? 'These settings are kept on this device.' : 'Preview: settings are kept in this browser only.'}</p>
             </section>
           )}
 
@@ -501,99 +400,14 @@ export function SettingsPage(p: Props) {
             </section>
           )}
 
-          {section === 'users' && isAdmin && (p.signedIn ? <RealUsers onToast={p.onToast} /> : <UsersPanel onToast={p.onToast} />)}
+          {section === 'users' && isAdmin && <RealUsers onToast={p.onToast} sample={!p.signedIn} />}
 
           {section === 'signatures' && (
             <section className="card" aria-labelledby="h-sig">
               <h2 id="h-sig" className="card-title">
                 Signatures
               </h2>
-              <p className="muted">Each mailbox can have several signatures. Choose which one is added to new messages and which to replies and forwards. You can still pick another one, or none, in each message.</p>
-              {p.accounts.map((a) => (
-                <SignatureSet key={a.id} account={a} onChange={(list, newId, replyId) => p.onSignatures(a.id, list, newId, replyId)} />
-              ))}
-              <small>Saved automatically. Pictures go in at their real size. Click one and drag its corner to resize it, or press Delete to remove it.</small>
-            </section>
-          )}
-
-          {section === 'templates' && (
-            <section className="card" aria-labelledby="h-tpl">
-              <h2 id="h-tpl" className="card-title">
-                Templates
-              </h2>
-              {editing ? (
-                <TemplateEditor
-                  key={editing.id}
-                  initial={editing}
-                  categories={categories}
-                  isAdmin={isAdmin}
-                  onCancel={() => setEditing(null)}
-                  onSave={(t) => {
-                    p.onSaveTemplate(t)
-                    setEditing(null)
-                    p.onToast('Template saved')
-                  }}
-                />
-              ) : (
-                <>
-                  <div className="tpl-top">
-                    <p className="muted grow">
-                      Starter templates are read-only. Duplicate one to make your own. {isAdmin ? 'As an administrator you can also manage shared templates.' : 'Shared templates are managed by administrators.'}
-                    </p>
-                    <button type="button" className="btn primary" onClick={() => setEditing(newTemplate())}>
-                      New template
-                    </button>
-                  </div>
-                  {categories.map((cat) => (
-                    <div key={cat} className="tpl-group">
-                      <h3>{cat}</h3>
-                      {p.templates
-                        .filter((t) => t.category === cat)
-                        .map((t) => (
-                          <div key={t.id} className="tpl-row">
-                            <div className="grow">
-                              <strong>{t.name}</strong>
-                              <span className="tag">{t.scope === 'shared' ? 'Team' : t.scope === 'personal' ? 'Mine' : 'Starter'}</span>
-                            </div>
-                            {canEdit(t) ? (
-                              <>
-                                <button type="button" className="btn quiet" onClick={() => setEditing(t)}>
-                                  Edit
-                                </button>
-                                {confirmDelete === t.id ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className="btn danger"
-                                      onClick={() => {
-                                        p.onDeleteTemplate(t.id)
-                                        setConfirmDelete(null)
-                                        p.onToast('Template deleted')
-                                      }}
-                                    >
-                                      Delete
-                                    </button>
-                                    <button type="button" className="btn quiet" onClick={() => setConfirmDelete(null)}>
-                                      Keep
-                                    </button>
-                                  </>
-                                ) : (
-                                  <button type="button" className="btn quiet" onClick={() => setConfirmDelete(t.id)}>
-                                    Delete
-                                  </button>
-                                )}
-                              </>
-                            ) : (
-                              <button type="button" className="btn quiet" onClick={() => setEditing({ ...t, id: `custom-${Date.now()}`, name: `${t.name} (copy)`, scope: 'personal' })}>
-                                Duplicate
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                    </div>
-                  ))}
-                </>
-              )}
+              <SignatureSet accounts={p.accounts} onChange={p.onSignatures} />
             </section>
           )}
 

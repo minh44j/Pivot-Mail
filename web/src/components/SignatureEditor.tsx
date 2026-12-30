@@ -211,7 +211,6 @@ export function SignatureEditor(props: { label: string; value: string; onChange:
 
   return (
     <div className="fld sig-fld sig-rich">
-      <span>{label}</span>
       <div className="sig-tools" role="toolbar" aria-label={`Signature tools for ${label}`}>
         <select className="sig-sel" aria-label="Font" defaultValue="" onChange={(e) => e.target.value && run('fontName', e.target.value)} onMouseDown={remember}>
           <option value="" disabled>

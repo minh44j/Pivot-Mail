@@ -35,7 +35,7 @@ Do every step below twice, signed in as a super administrator of that Workspace.
 - [ ] 10. Test with one staff account of that Workspace once phase 1 is deployed.
 
 ## Decisions to send me with the Client IDs
-1. **Shared mailboxes (ops@ and ticketing@):** how should staff open them?
+1. (Settled 2026-12-30: there is one kind of mailbox; a desk is added by signing in to it.) **Shared mailboxes (ops@ and ticketing@):** how should staff open them?
    - (a) **Recommended for now:** add each shared mailbox as its own account in Pivot Mail (signing in to that Google account once), exactly like today's shared login. Pivot Mail then records who did what in its own log.
    - (b) Gmail delegation. ⚠️ Verify with specialist: I believe the Gmail API does not let a delegate's own sign-in read the delegator's mailbox, so this may not work.
    - (c) A service account with domain-wide delegation: strongest, but needs careful admin approval of exact scopes. Later option.

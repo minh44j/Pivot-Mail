@@ -10,15 +10,15 @@ import { vaultReady } from '../_lib/vault.js'
 
 /**
  * Starts "Add account": asks Google for permission to read and manage one mailbox.
- * Any signed-in person may connect a personal mailbox in either company, including a second account of their own in the other
- * Workspace: Google's sign-in proves they control it, and only they get access. Only administrators may connect a shared mailbox.
+ * Any signed-in person may connect a mailbox in either company, including a second account of their own in the other
+ * Workspace: Google's sign-in proves they control it, and only they get access.
  * The Google project used is the one of the mailbox's Workspace, so both addresses must be registered in both projects.
  */
 /**
  * The desktop app's "Add account" pass. The app is signed in inside its own window, but Google's permission page opens in the
  * person's normal browser, which may not be signed in to Pivot Mail (then "Add account" first asked to sign in, always for the
  * website's own company: choosing Pivot Travel Management showed a pivotscl.com Google page). The app asks for a pass with its
- * own sign-in; the pass is good for two minutes, for this one company and kind only, and carries that sign-in (so signing out
+ * own sign-in; the pass is good for two minutes, for this one company only, and carries that sign-in (so signing out
  * everywhere, or a disabled account, still refuses it).
  * Only the app itself can ask: a session cookie is needed (SameSite=Lax, so other sites' forms cannot send it) plus a custom
  * header (a cross-site script cannot add one without the server's consent).
@@ -36,18 +36,16 @@ export async function POST(req: Request): Promise<Response> {
     return json({ error: 'unavailable' }, 503)
   }
   if (!s || !me) return json({ error: 'session' }, 401)
-  let body: { company?: unknown; kind?: unknown } = {}
+  let body: { company?: unknown } = {}
   try {
     body = (await req.json()) as typeof body
   } catch {
     /* empty */
   }
   const company = body.company === 'scl' || body.company === 'tmc' ? body.company : null
-  const kind = body.kind === 'shared' ? 'shared' : 'personal'
   if (!company) return json({ error: 'company' }, 400)
-  if (kind === 'shared' && me.role !== 'admin') return json({ error: 'forbidden' }, 403)
-  const t = signToken({ typ: 'connect-pass', company, kind, as: s }, secret, 120)
-  return json({ url: `/api/accounts/connect?company=${company}&kind=${kind}&t=${encodeURIComponent(t)}` })
+  const t = signToken({ typ: 'connect-pass', company, as: s }, secret, 120)
+  return json({ url: `/api/accounts/connect?company=${company}&t=${encodeURIComponent(t)}` })
 }
 
 export async function GET(req: Request): Promise<Response> {
@@ -58,9 +56,9 @@ export async function GET(req: Request): Promise<Response> {
 
   const q0 = new URL(req.url).searchParams
   // The desktop app's pass (see POST) stands for its sign-in, ahead of whoever this browser may be signed in as.
-  const pass = verifyToken<{ typ?: string; company?: string; kind?: string; as?: SessionClaims }>(q0.get('t') ?? undefined, secret)
+  const pass = verifyToken<{ typ?: string; company?: string; as?: SessionClaims }>(q0.get('t') ?? undefined, secret)
   const asked0 = q0.get('company')
-  const passOk = !!pass && pass.typ === 'connect-pass' && pass.company === asked0 && pass.kind === (q0.get('kind') === 'shared' ? 'shared' : 'personal') && !!pass.as
+  const passOk = !!pass && pass.typ === 'connect-pass' && pass.company === asked0 && !!pass.as
   if (q0.get('t') && !passOk) return redirect('/desktop-account.html#error=expired')
   let me
   try {
@@ -81,14 +79,12 @@ export async function GET(req: Request): Promise<Response> {
   const company = asked === 'scl' || asked === 'tmc' ? COMPANIES[asked] : null
   const client = company ? clientFor(company.id) : null
   if (!company || !client) return redirect('/?connect_error=company')
-  const kind = q.get('kind') === 'shared' ? 'shared' : 'personal'
-  if (kind === 'shared' && me.role !== 'admin') return redirect('/?connect_error=forbidden')
 
   const state = randomToken(16)
   const nonce = randomToken(16)
   const verifier = randomToken(32)
   // With a pass, the person travels in the one-time cookie too: the browser itself may have no session when Google returns.
-  const cookie = signToken({ typ: 'oauth', state, nonce, verifier, company: company.id, next: '/', purpose: 'connect', kind, ...(passOk ? { as: pass.as } : {}) }, secret, 600)
+  const cookie = signToken({ typ: 'oauth', state, nonce, verifier, company: company.id, next: '/', purpose: 'connect', ...(passOk ? { as: pass.as } : {}) }, secret, 600)
   const location = authUrl({
     clientId: client.clientId,
     redirectUri: `${originOf(host)}/api/auth/google/callback`,
@@ -97,7 +93,7 @@ export async function GET(req: Request): Promise<Response> {
     challenge: sha256b64url(verifier),
     company,
     // Suggest the person's own address only when it belongs to the Workspace being connected (a second account is a different address).
-    mailbox: { loginHint: kind === 'personal' && me.email.endsWith(`@${company.domain}`) ? me.email : undefined },
+    mailbox: { loginHint: me.email.endsWith(`@${company.domain}`) ? me.email : undefined },
   })
   return redirect(location, [setCookie(OAUTH_COOKIE, cookie, { path: '/api/auth', maxAge: 600, secure: protocolFor(host) === 'https' })])
 }

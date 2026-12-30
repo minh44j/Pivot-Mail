@@ -104,9 +104,9 @@ async function signIn(email: string, company: 'scl' | 'tmc' = 'scl', extra: Reco
   return callback(req(SCL, `/api/auth/google/callback?code=x&state=${g.searchParams.get('state')}`, { headers: { cookie: `pm_oauth=${encodeURIComponent(cookieOf(s, 'pm_oauth'))}` } }))
 }
 
-async function connectMailbox(user: string, mailbox: string, o: { kind?: 'personal' | 'shared'; company?: 'scl' | 'tmc'; scope?: string; refresh?: string | null; hd?: string } = {}) {
+async function connectMailbox(user: string, mailbox: string, o: { company?: 'scl' | 'tmc'; scope?: string; refresh?: string | null; hd?: string } = {}) {
   const company = o.company ?? 'scl'
-  const c = connect(req(SCL, `/api/accounts/connect?company=${company}&kind=${o.kind ?? 'personal'}`, sess(user)))
+  const c = connect(req(SCL, `/api/accounts/connect?company=${company}`, sess(user)))
   const r = await c
   if (!loc(r).startsWith('https://accounts.google.com')) return { start: r, end: null as Response | null, url: null as URL | null }
   const g = new URL(loc(r))
@@ -153,7 +153,7 @@ ok('database key is sent on every call', wrongKeyCalls === 0)
 r = await connect(req(SCL, '/api/accounts/connect?company=scl'))
 ok('connect without a session sends the person to sign in first, then back to connect', loc(r).startsWith('/api/auth/start?next=') && decodeURIComponent(loc(r)).includes('/api/accounts/connect?company='))
 r = await connect(req(SCL, '/api/accounts/connect?company=scl&kind=shared', annCookie))
-ok('staff cannot connect a shared mailbox', loc(r).includes('connect_error=forbidden'))
+ok('there is one kind of mailbox: an old link that asks for a shared one is an ordinary Add account', loc(r).startsWith('https://accounts.google.com'))
 let c = await connectMailbox('ann@pivotscl.com', 'ann@pivotscl.com')
 const gu = c.url!
 ok('asks for mailbox permission with offline access and consent', gu.searchParams.get('access_type') === 'offline' && gu.searchParams.get('prompt')?.includes('consent') === true && gu.searchParams.get('scope')!.includes('gmail.modify'))
@@ -181,9 +181,9 @@ c = await connectMailbox('ann@pivotscl.com', 'ann@pivotscl.com', { refresh: null
 ok('missing refresh token is refused', loc(c.end!).includes('connect_error=norefresh'))
 c = await connectMailbox('ann@pivotscl.com', 'ann@gmail.com', { hd: 'gmail.com' })
 ok('foreign domain refused', loc(c.end!).includes('connect_error=domain'))
-c = await connectMailbox('boss@pivotscl.com', 'ops@pivotscl.com', { kind: 'shared', refresh: 'OPS-REFRESH' })
-ok('administrator can connect a shared mailbox', loc(c.end!).startsWith('/?connected=') && tables.mail_accounts.find((a) => a.email === 'ops@pivotscl.com')?.kind === 'shared')
-ok('...and it is linked to the administrator only', tables.mailbox_access.filter((a) => a.account_id === tables.mail_accounts.find((x) => x.email === 'ops@pivotscl.com')!.id).length === 1)
+c = await connectMailbox('boss@pivotscl.com', 'ops@pivotscl.com', { refresh: 'OPS-REFRESH' })
+ok('a desk is connected like any other mailbox', loc(c.end!).startsWith('/?connected=') && tables.mail_accounts.find((a) => a.email === 'ops@pivotscl.com')?.kind === 'personal')
+ok('...and it is linked to the person who connected it only', tables.mailbox_access.filter((a) => a.account_id === tables.mail_accounts.find((x) => x.email === 'ops@pivotscl.com')!.id).length === 1)
 c = await connectMailbox('boss@pivotscl.com', 'boss@pivotscl.com', { company: 'tmc', hd: 'pivottmc.com' })
 ok('mailbox domain must match the chosen company (tmc project rejects scl address)', loc(c.end!).includes('connect_error=domain'))
 const savedKey = process.env.TOKEN_ENCRYPTION_KEY; delete process.env.TOKEN_ENCRYPTION_KEY
@@ -196,7 +196,7 @@ const mine = await (await list(req(SCL, '/api/accounts', annCookie))).json()
 ok('list shows only my mailboxes', mine.accounts.length === 2 && mine.accounts.some((a: any) => a.email === 'ann@pivotscl.com') && mine.accounts.some((a: any) => a.email === 'ann@pivottmc.com'))
 ok('list never contains tokens', !JSON.stringify(mine).toLowerCase().includes('refresh'))
 const bossList = await (await list(req(SCL, '/api/accounts', sess('boss@pivotscl.com')))).json()
-ok('administrator sees the shared mailbox they connected', bossList.accounts.some((a: any) => a.email === 'ops@pivotscl.com'))
+ok('they see the desk they connected', bossList.accounts.some((a: any) => a.email === 'ops@pivotscl.com'))
 ok('list needs sign-in', (await list(req(SCL, '/api/accounts'))).status === 401)
 
 // ================= access token =================
@@ -232,33 +232,30 @@ ok('audit entry for removal', tables.audit_log.some((a) => a.action === 'account
 
 
 // ================= reconnecting an existing mailbox (found in the security review, 2026-11-18) =================
-// Before the fix, a staff member who knew the shared login of ops@ could "Add account" it as personal: the upsert rewrote the
-// row to kind=personal and created_by=them, so they owned it and could remove it for everybody.
+// Signing in to a mailbox somebody connected before gives this person access too, but never makes them its owner: otherwise they
+// could remove it for everybody.
 const opsBefore = { ...tables.mail_accounts.find((a) => a.email === 'ops@pivotscl.com')! }
-c = await connectMailbox('ann@pivotscl.com', 'ops@pivotscl.com', { kind: 'personal', refresh: 'ANN-TAKEOVER' })
-const opsAfter = tables.mail_accounts.find((a) => a.email === 'ops@pivotscl.com')!
-ok('staff cannot reconnect a shared mailbox (even knowing its password)', loc(c.end!) === '/?connect_error=forbidden')
-ok('...the shared mailbox keeps its kind and its owner', opsAfter.kind === 'shared' && opsAfter.created_by === opsBefore.created_by)
-ok('...its saved permission is not replaced', !tables.mail_tokens.some((x) => x.account_id === opsAfter.id && open(x.refresh_token_enc, 'ops@pivotscl.com') === 'ANN-TAKEOVER'))
-ok('...and the person gets no access to it', !tables.mailbox_access.some((x) => x.account_id === opsAfter.id && x.user_id === tables.app_users.find((u) => u.email === 'ann@pivotscl.com')!.id))
-c = await connectMailbox('boss@pivotscl.com', 'ops@pivotscl.com', { kind: 'personal', refresh: 'OPS-REFRESH-2' })
+c = await connectMailbox('ann@pivotscl.com', 'ops@pivotscl.com', { refresh: 'OPS-REFRESH-2' })
 const opsRe = tables.mail_accounts.find((a) => a.email === 'ops@pivotscl.com')!
-ok('an administrator reconnecting it as "personal" does not turn it into a personal mailbox', loc(c.end!).startsWith('/?connected=') && opsRe.kind === 'shared' && opsRe.created_by === opsBefore.created_by)
-ok('...but the saved permission is renewed', tables.mail_tokens.some((x) => x.account_id === opsRe.id && open(x.refresh_token_enc, 'ops@pivotscl.com') === 'OPS-REFRESH-2'))
+const annUser = tables.app_users.find((u) => u.email === 'ann@pivotscl.com')!.id
+ok('a second person who signs in to the same mailbox gets access', loc(c.end!).startsWith('/?connected=') && tables.mailbox_access.some((x) => x.account_id === opsRe.id && x.user_id === annUser))
+ok('...it stays one mailbox, with the owner it had', tables.mail_accounts.filter((a) => a.email === 'ops@pivotscl.com').length === 1 && opsRe.created_by === opsBefore.created_by)
+ok('...the first person keeps theirs', tables.mailbox_access.some((x) => x.account_id === opsRe.id && x.user_id === opsBefore.created_by))
+ok('...the saved permission is renewed', tables.mail_tokens.some((x) => x.account_id === opsRe.id && open(x.refresh_token_enc, 'ops@pivotscl.com') === 'OPS-REFRESH-2'))
 ok('...and it is logged as a reconnection', tables.audit_log.some((a) => a.action === 'account.reconnected'))
+tables.mailbox_access.splice(0, Infinity, ...tables.mailbox_access.filter((x) => !(x.account_id === opsRe.id && x.user_id === annUser))) // (as it was, for the checks below)
 
 // ================= "Add account" from the desktop app (regression 2026-11-19) =================
 // The app is signed in inside its own window; the browser that shows Google's page may not be. Choosing Pivot Travel Management
 // then first asked to sign in to mail.pivotscl.com (a pivotscl.com Google page). The app now hands over a two-minute pass.
 {
   const ask = (init: RequestInit) => connectPass(req(SCL, '/api/accounts/connect', { method: 'POST', ...init }))
-  const body = JSON.stringify({ company: 'tmc', kind: 'personal' })
+  const body = JSON.stringify({ company: 'tmc' })
   ok('pass: refused without the app\'s own header (a website cannot ask for one)', (await ask({ body, headers: { ...sess('ann@pivotscl.com').headers, 'content-type': 'application/json' } })).status === 403)
   ok('pass: refused without a sign-in', (await ask({ body, headers: { 'x-pivot-desktop': '1', 'content-type': 'application/json' } })).status === 401)
-  ok('pass: a shared mailbox needs an administrator', (await ask({ body: JSON.stringify({ company: 'tmc', kind: 'shared' }), headers: { ...sess('ann@pivotscl.com').headers, 'x-pivot-desktop': '1' } })).status === 403)
   const got = await ask({ body, headers: { ...sess('ann@pivotscl.com').headers, 'x-pivot-desktop': '1', 'content-type': 'application/json' } })
   const url = ((await got.json()) as { url?: string }).url ?? ''
-  ok('pass: the signed-in app gets an Add-account address with a pass', got.status === 200 && url.startsWith('/api/accounts/connect?company=tmc&kind=personal&t='))
+  ok('pass: the signed-in app gets an Add-account address with a pass', got.status === 200 && url.startsWith('/api/accounts/connect?company=tmc&t='))
 
   // the browser, NOT signed in, opens it
   const r1 = await connect(req(SCL, url))
@@ -277,12 +274,12 @@ ok('...and it is logged as a reconnection', tables.audit_log.some((a) => a.actio
   const r3 = await connect(req(SCL, url.slice(0, -3) + 'AAA'))
   ok('pass: a tampered pass is refused', loc(r3) === '/desktop-account.html#error=expired')
   const stale = signToken({ typ: 'connect-pass', company: 'tmc', kind: 'personal', as: { email: 'ann@pivotscl.com', name: 'N', company: 'scl', iat: Math.floor(Date.now() / 1000) } }, SECRET, -1)
-  ok('pass: an expired pass is refused', loc(await connect(req(SCL, `/api/accounts/connect?company=tmc&kind=personal&t=${encodeURIComponent(stale)}`))) === '/desktop-account.html#error=expired')
+  ok('pass: an expired pass is refused', loc(await connect(req(SCL, `/api/accounts/connect?company=tmc&t=${encodeURIComponent(stale)}`))) === '/desktop-account.html#error=expired')
   ann.sessions_valid_after = new Date(Date.now() + 5000).toISOString()
   ok('pass: "sign out of all devices" also cancels a pass made before it', loc(await connect(req(SCL, url))) === '/desktop-account.html#error=session')
   ann.sessions_valid_after = null
   const sessTok = signToken({ typ: 'session', email: 'ann@pivotscl.com', name: 'N', company: 'scl' }, SECRET, 3600)
-  ok('pass: an ordinary session cookie is not accepted as a pass', loc(await connect(req(SCL, `/api/accounts/connect?company=tmc&kind=personal&t=${encodeURIComponent(sessTok)}`))) === '/desktop-account.html#error=expired')
+  ok('pass: an ordinary session cookie is not accepted as a pass', loc(await connect(req(SCL, `/api/accounts/connect?company=tmc&t=${encodeURIComponent(sessTok)}`))) === '/desktop-account.html#error=expired')
   // cancelled on Google's page
   const r4 = await connect(req(SCL, url))
   const cancelled = await callback(req(SCL, `/api/auth/google/callback?error=access_denied`, { headers: { cookie: `pm_oauth=${encodeURIComponent(cookieOf(r4, 'pm_oauth'))}` } }))

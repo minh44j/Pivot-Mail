@@ -61,7 +61,8 @@ const cellOf = (editor: HTMLElement, n: Node | null): Cell | null => {
   if (!n || !editor.contains(n) || outside(n)) return null
   const el = n.nodeType === Node.TEXT_NODE ? n.parentElement : (n as HTMLElement)
   const c = el?.closest<Cell>('td, th') ?? null
-  return c && editor.contains(c) ? c : null
+  // (a table that only holds things in place, like a pasted signature, is plain text to the person writing)
+  return c && editor.contains(c) && c.closest('table')?.getAttribute('role') !== 'presentation' ? c : null
 }
 
 /** The cells the person has selected: the one the caret is in, or the block between where a drag started and ended. */

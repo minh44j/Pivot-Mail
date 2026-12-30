@@ -299,7 +299,7 @@ export function FolderPane({ head, accounts, sample = true, unreadOverride, onAd
             <button
               type="button"
               className="mailbox-head"
-              title={a.shared ? `${a.email} (shared mailbox)` : a.email}
+              title={a.email}
               aria-expanded={open}
               onClick={() => setCollapsed((c) => ({ ...c, [a.id]: open }))}
             >

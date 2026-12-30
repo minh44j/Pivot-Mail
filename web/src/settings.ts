@@ -1,14 +1,11 @@
 import { createContext, useContext } from 'react'
 import type { Colour } from './types'
 import { COLOURS } from './data/colours'
-import { TEMPLATES } from './data/templates'
-import type { Template } from './data/templates'
 import { DEFAULT_FONT, DEFAULT_SIZE } from './composeFont'
 import type { ComposeFont } from './composeFont'
 
-/** What the rest of the app reads: merged templates and (renamed) colour categories. */
+/** What the rest of the app reads: the (renamed) colour categories. */
 export interface SettingsValue {
-  templates: Template[]
   colours: { id: Colour; label: string }[]
   /** The font new mail is written and sent in (Settings → General) */
   font: ComposeFont
@@ -17,7 +14,7 @@ export interface SettingsValue {
   /** Keep every mailbox open in the sidebar (Settings → General); off = only the one you are in */
 }
 
-export const SettingsContext = createContext<SettingsValue>({ templates: TEMPLATES, colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE }, logos: true })
+export const SettingsContext = createContext<SettingsValue>({ colours: COLOURS, font: { family: DEFAULT_FONT, size: DEFAULT_SIZE }, logos: true })
 
 export function useSettings(): SettingsValue {
   return useContext(SettingsContext)

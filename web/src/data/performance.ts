@@ -32,7 +32,7 @@ export const STAFF: StaffMember[] = [
   { id: 's4', name: 'Dana Wu', role: 'Ticketing · Travel', vol: 1.6, start: 8 * 60 + 5, end: 18 * 60 + 10, active: 7.1 * 60 },
   { id: 's5', name: 'Elif Demir', role: 'Ticketing · Travel', vol: 1.3, start: 8 * 60 + 30, end: 17 * 60 + 30, active: 6.4 * 60 },
   { id: 's6', name: 'Farid Nasser', role: 'Sales · Shipping', vol: 1.0, start: 9 * 60 + 10, end: 18 * 60 + 25, active: 5.3 * 60 },
-  { id: 's7', name: 'Gita Menon', role: 'Accounts · Shared', vol: 0.7, start: 8 * 60 + 45, end: 17 * 60 + 5, active: 5.6 * 60 },
+  { id: 's7', name: 'Gita Menon', role: 'Accounts · Shipping', vol: 0.7, start: 8 * 60 + 45, end: 17 * 60 + 5, active: 5.6 * 60 },
   { id: 's8', name: 'Hugo Lang', role: 'Customer service · Travel', vol: 1.1, start: 7 * 60 + 40, end: 16 * 60 + 55, active: 6.6 * 60 },
   { id: 's9', name: 'Imani Ochieng', role: 'Operations · Shipping', vol: 0.8, start: 9 * 60 + 25, end: 17 * 60 + 15, active: 4.9 * 60 },
   { id: 's10', name: 'Jonas Berg', role: 'Sales · Travel', vol: 1.05, start: 8 * 60 + 15, end: 18 * 60 + 40, active: 6.0 * 60 },
@@ -142,6 +142,24 @@ export function fmtDuration(min: number): string {
 export function fmtClock(min: number | null): string {
   if (min === null) return '–'
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+}
+
+/** "Today", "Yesterday", "27 Dec" (with the year when it is another one). `date` is YYYY-MM-DD, local. */
+export function dayWord(date: string, now: Date = new Date()): string {
+  const back = (n: number) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n))
+  if (date === back(0)) return 'Today'
+  if (date === back(1)) return 'Yesterday'
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y !== now.getFullYear() && { year: 'numeric' }) })
+}
+
+/** The last day Pivot Mail was used, and the time; null when not in these days. */
+export function lastActivity(days: DayStat[]): { date: string; min: number } | null {
+  for (let i = days.length - 1; i >= 0; i--) {
+    const d = days[i] as DayStat
+    if (d.lastActive !== null) return { date: d.date, min: d.lastActive }
+  }
+  return null
 }
 
 /** CSV cell: quote, and defuse spreadsheet formulas. */

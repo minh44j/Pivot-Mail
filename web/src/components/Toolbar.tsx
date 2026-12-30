@@ -53,9 +53,7 @@ export interface BarProps {
   /** Full name of the person (the preview uses a placeholder) */
   userName: string
   /** Only administrators may preview the staff view */
-  canSwitchRole: boolean
   role: 'admin' | 'staff'
-  onRole: (r: 'admin' | 'staff') => void
   onPerformance: () => void
   onSettings: () => void
   onHelp: () => void
@@ -360,19 +358,8 @@ function AccountMenu({ p, side }: Part) {
                     <span className="ph">
                       <Icon name="layout" size={14} />
                     </span>
-                    Staff performance (admin)
+                    Staff performance
                   </button>
-                )}
-                {p.canSwitchRole && (
-                  <Check
-                    role="menuitemcheckbox"
-                    checked={p.role === 'staff'}
-                    label="Preview as staff"
-                    onSelect={() => {
-                      p.onRole(p.role === 'staff' ? 'admin' : 'staff')
-                      close()
-                    }}
-                  />
                 )}
                 <div className="menu-sep" role="separator" />
                 <button
@@ -408,7 +395,9 @@ function AccountMenu({ p, side }: Part) {
                     close()
                   }}
                 >
-                  <span className="ph" />
+                  <span className="ph">
+                    <Icon name="signout" size={14} />
+                  </span>
                   {p.signedInAs ? 'Sign out' : 'Sign out (preview)'}
                 </button>
               </>
@@ -422,7 +411,7 @@ export function Toolbar(p: BarProps) {
   return (
     <header className="topbar" aria-label="Mail toolbar">
       {/* One row (Minhaj 2026-11-26): the message-action ribbon is gone; every action lives next to the mail (subject row,
-          hover buttons, right-click, ⋯) and Templates in the New mail window. Menu button and logo above the folders, then
+          hover buttons, right-click, ⋯). Menu button and logo above the folders, then
           New mail, search and the person's own controls. */}
       <div className="tp-brand">
         <button type="button" className="cb-hamburger" onClick={p.onToggleFolders} aria-label={p.foldersOpen ? 'Hide folders' : 'Show folders'} aria-pressed={p.foldersOpen}>

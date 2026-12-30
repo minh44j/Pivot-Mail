@@ -41,7 +41,7 @@ const STATES = {
   'compose-options': [D, async (p) => { await compose(p); await p.locator('.composer-bar').getByText('Options').click() }],
   'compose-more-format': [D, async (p) => { await compose(p); await p.locator('.format-bar button').last().click() }],
   'reply': [D, reply], 'reply-phone': [P, reply],
-  'settings-general': [D, settings()], 'settings-dark': [D, settings(), { dark: 1 }], 'settings-signatures': [D, settings('Signatures')], 'settings-templates': [D, settings('Templates')],
+  'settings-general': [D, settings()], 'settings-dark': [D, settings(), { dark: 1 }], 'settings-signatures': [D, settings('Signatures')],
   'settings-colours': [D, settings('Colour')], 'settings-users': [D, settings('Users')], 'settings-phone': [P, settings()],
   'menu-settings': [D, gear], 'menu-account': [D, (p) => p.locator('.tp-avatar').first().click()], 'menu-bell': [D, (p) => p.locator('.tp-bell').first().click()],
   'folder-menu': [D, async (p) => { await p.locator('.folder', { hasText: 'Clients' }).first().click({ button: 'right' }) }],

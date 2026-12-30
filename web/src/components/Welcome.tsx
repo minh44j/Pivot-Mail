@@ -38,14 +38,14 @@ export function Welcome({ name, email, company, problem, onOther }: Props) {
             {problem.text}
           </p>
         )}
-        <a className="wl-go" href={connectUrl(company, 'personal')} onClick={connectClick(company, 'personal')}>
+        <a className="wl-go" href={connectUrl(company)} onClick={connectClick(company)}>
           <span className="wl-g" aria-hidden="true">
             <GoogleG />
           </span>
           <span className="wl-addr">Connect {email}</span>
         </a>
         <button type="button" className="wl-link" onClick={onOther}>
-          Connect a different or shared mailbox
+          Connect a different mailbox
         </button>
 
         <h2>What you will see next</h2>

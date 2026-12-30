@@ -374,7 +374,7 @@ function plainToast(t: MailToast): boolean {
 /**
  * "Add account": Google's permission page opens in the normal browser, which may not be signed in to Pivot Mail (it then
  * asked to sign in first, always for the website's own company: choosing Pivot Travel Management showed a pivotscl.com page).
- * The app first asks the server for a two-minute pass carrying its own sign-in, good for this company and kind only; the
+ * The app first asks the server for a two-minute pass carrying its own sign-in, good for this company only; the
  * browser goes straight to the right company's Google page. Without a pass (an older server, no connection): as before.
  */
 async function openConnect(u: URL): Promise<void> {
@@ -384,12 +384,11 @@ async function openConnect(u: URL): Promise<void> {
     return
   }
   const company = u.searchParams.get('company')
-  const kind = u.searchParams.get('kind') === 'shared' ? 'shared' : 'personal'
   try {
     const res = await session.defaultSession.fetch(new URL('/api/accounts/connect', u.origin).href, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-pivot-desktop': '1' },
-      body: JSON.stringify({ company, kind }),
+      body: JSON.stringify({ company }),
     })
     const r = (await res.json().catch(() => null)) as { url?: unknown } | null
     if (res.ok && r && typeof r.url === 'string' && r.url.startsWith('/api/accounts/connect?')) {

@@ -93,7 +93,6 @@ export interface AuthAccount {
   email: string
   name: string
   company: 'scl' | 'tmc'
-  kind: 'personal' | 'shared'
   status: 'active' | 'needs_reconnect' | 'disabled'
   syncWindowDays: number
 }
@@ -103,7 +102,7 @@ export async function fetchAccounts(): Promise<AuthAccount[] | null> {
   return r && r.status === 200 && r.data.configured !== false ? r.data.accounts : null
 }
 
-/** One person's official signature choices for a mailbox (from Pivot OS; a shared desk can have several people). */
+/** One person's official signature choices for a mailbox (from Pivot OS; a desk can have several people). */
 export interface OsSignaturePerson {
   empId: string
   name: string
@@ -119,7 +118,7 @@ export async function fetchOsSignatures(): Promise<Record<string, OsSignaturePer
   return r.status === 200 && r.data.signatures && typeof r.data.signatures === 'object' ? r.data.signatures : {}
 }
 
-export const connectUrl = (company: 'scl' | 'tmc', kind: 'personal' | 'shared'): string => `/api/accounts/connect?company=${company}&kind=${kind}`
+export const connectUrl = (company: 'scl' | 'tmc'): string => `/api/accounts/connect?company=${company}`
 
 /**
  * Clicking "Add account". In the desktop app, Google's permission page opens in the person's normal browser, which may not be
@@ -134,15 +133,15 @@ export const connectSettled = (): void => {
   connectStartedAt = 0
 }
 
-export function connectClick(company: 'scl' | 'tmc', kind: 'personal' | 'shared') {
+export function connectClick(company: 'scl' | 'tmc') {
   return (e: { preventDefault(): void }) => {
     if (typeof window === 'undefined' || !(window as unknown as { pivotDesktop?: unknown }).pivotDesktop) return
     e.preventDefault()
     connectStartedAt = Date.now()
     void (async () => {
-      let to = connectUrl(company, kind)
+      let to = connectUrl(company)
       try {
-        const res = await fetch('/api/accounts/connect', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pivot-desktop': '1' }, body: JSON.stringify({ company, kind }) })
+        const res = await fetch('/api/accounts/connect', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pivot-desktop': '1' }, body: JSON.stringify({ company }) })
         const r = (await res.json().catch(() => null)) as { url?: unknown } | null
         if (res.ok && r && typeof r.url === 'string' && r.url.startsWith('/api/accounts/connect?')) to = r.url
       } catch {
@@ -178,7 +177,7 @@ export async function fetchGmailAccess(accountId: string): Promise<GmailAccess |
 
 export const CONNECT_ERRORS: Record<string, string> = {
   session: 'Please sign in again, then add the mailbox.',
-  forbidden: 'Only administrators can add a shared mailbox.',
+  forbidden: 'You cannot add this mailbox.',
   domain: 'That account does not belong to the company you chose.',
   scope: 'Google did not allow the mail. Try again and tick every box on Google\'s screen.',
   norefresh: 'Google did not give lasting access. Remove Pivot Mail from your Google account\'s connected apps and try again.',

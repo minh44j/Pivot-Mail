@@ -4,6 +4,8 @@
  * result (Composer's sync()).
  */
 
+import { ARABIC_FONT } from '../arabicFirst'
+
 const BLOCKS = 'p, div, li, h1, h2, h3, h4, blockquote, pre, td, th'
 
 /** The innermost text blocks the selection touches (never the signature or the quoted mail). */
@@ -52,6 +54,52 @@ export function tableHtml(rows: number, cols: number): string {
   return `<table style="border-collapse: collapse; width: 100%"><tbody>${row.repeat(r)}</tbody></table><div><br></div>`
 }
 
+/** First font of a CSS list that is the writer's own choice (ours for Arabic stands in front of it, only on screen). */
+const firstFont = (css: string): string => css.split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).find((f) => f && f !== ARABIC_FONT) ?? ''
+
+/**
+ * The font and the size (in points) where the caret is, for the two boxes of the writing line, as in Word and Outlook
+ * (Minhaj, 2026-12-30). '' when the selected words have more than one.
+ */
+export function fontAtCaret(editor: HTMLElement): { font: string; size: string } {
+  const sel = document.getSelection()
+  const r = sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode) ? sel.getRangeAt(0) : null
+  const fonts = new Set<string>()
+  const sizes = new Set<string>()
+  const add = (n: Node | null) => {
+    const el = n instanceof HTMLElement ? n : n?.parentElement
+    if (!el) return
+    const c = getComputedStyle(el)
+    fonts.add(firstFont(c.fontFamily))
+    sizes.add(String(Math.round(parseFloat(c.fontSize) * 0.75 * 2) / 2))
+  }
+  if (r && !r.collapsed) {
+    const root = r.commonAncestorContainer
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    // (a long selection: enough of it to know; it is read while the person drags)
+    for (let n: Node | null = root.nodeType === Node.TEXT_NODE ? root : w.nextNode(), i = 0; n && i < 400; n = w.nextNode(), i++) {
+      if (!r.intersectsNode(n) || !(n.textContent ?? '').trim()) continue
+      if ((n === r.startContainer && r.startOffset >= (n.textContent ?? '').length) || (n === r.endContainer && r.endOffset === 0)) continue
+      add(n)
+      if (fonts.size > 1 && sizes.size > 1) break
+    }
+  }
+  if (fonts.size === 0) {
+    const at = r ? r.startContainer : editor
+    add(at === editor ? (editor.firstElementChild ?? editor) : at)
+    // A font picked with nothing selected waits for the next letter: the browser knows it, the page does not show it yet.
+    const next = r?.collapsed ? firstFont(document.queryCommandValue('fontName')) : ''
+    const pt = r?.collapsed && document.queryCommandValue('fontSize') === '7' ? nextSize.get(editor) : undefined
+    if (pt) {
+      sizes.clear()
+      sizes.add(String(pt))
+    }
+    if (next) return { font: next, size: [...sizes][0] ?? '' }
+  }
+  const one = (s: Set<string>) => (s.size === 1 ? ([...s][0] as string) : '')
+  return { font: one(fonts), size: one(sizes) }
+}
+
 /** The table cell at the caret, if any. */
 export function cellAtCaret(editor: HTMLElement): HTMLTableCellElement | null {
   const sel = document.getSelection()
@@ -59,7 +107,7 @@ export function cellAtCaret(editor: HTMLElement): HTMLTableCellElement | null {
   if (!n || !editor.contains(n)) return null
   const el = n.nodeType === Node.TEXT_NODE ? n.parentElement : (n as HTMLElement)
   const cell = el?.closest<HTMLTableCellElement>('td, th')
-  return cell && editor.contains(cell) && !cell.closest('[data-sig], [data-quote]') ? cell : null
+  return cell && editor.contains(cell) && !cell.closest('[data-sig], [data-quote]') && cell.closest('table')?.getAttribute('role') !== 'presentation' ? cell : null
 }
 
 const emptyLike = (cell: Element): HTMLTableCellElement => {
@@ -129,6 +177,40 @@ export function tableAction(editor: HTMLElement, action: TableAction): boolean {
   }
 }
 
+/** The size picked with nothing selected, until something is typed. */
+const nextSize = new WeakMap<HTMLElement, number>()
+
+/** The browser's "largest" mark as an exact size in points; a font or colour on the same mark stays. */
+function sized(f: HTMLElement, pt: number): HTMLElement {
+  if (f.tagName !== 'FONT') {
+    f.style.fontSize = `${pt}pt`
+    return f
+  }
+  const span = document.createElement('span')
+  span.style.fontSize = `${pt}pt`
+  const face = f.getAttribute('face')
+  const colour = f.getAttribute('color')
+  if (face) span.style.fontFamily = face
+  if (colour) span.style.color = colour
+  span.append(...Array.from(f.childNodes))
+  f.replaceWith(span)
+  return span
+}
+
+function sizeTyped(e: Event): void {
+  const editor = e.currentTarget as HTMLElement
+  const pt = nextSize.get(editor)
+  nextSize.delete(editor)
+  editor.removeEventListener('input', sizeTyped)
+  const sel = document.getSelection()
+  const at = sel?.anchorNode
+  const mark = (at instanceof HTMLElement ? at : at?.parentElement)?.closest<HTMLElement>('font[size="7"], span[style*="xxx-large"]')
+  if (!pt || !sel || !at || !mark || !editor.contains(mark)) return
+  const off = sel.anchorOffset
+  sized(mark, pt)
+  sel.collapse(at, off)
+}
+
 /**
  * Font size in points for the selection. The browser's own command only knows sizes 1 to 7; it marks the text with size 7
  * and each mark is then given the exact size.
@@ -136,19 +218,15 @@ export function tableAction(editor: HTMLElement, action: TableAction): boolean {
 export function setFontSize(editor: HTMLElement, pt: number): void {
   document.execCommand('styleWithCSS', false, 'false')
   document.execCommand('fontSize', false, '7')
+  // Nothing selected: the size waits for the next letter, which arrives in the browser's own largest size (36 pt, whatever
+  // was picked: found 2026-12-30), so it is put right the moment it is typed.
+  if (document.getSelection()?.isCollapsed) {
+    nextSize.set(editor, pt)
+    editor.addEventListener('input', sizeTyped)
+    return
+  }
   const made: HTMLElement[] = []
-  for (const f of Array.from(editor.querySelectorAll('font[size="7"]'))) {
-    const span = document.createElement('span')
-    span.style.fontSize = `${pt}pt`
-    span.append(...Array.from(f.childNodes))
-    f.replaceWith(span)
-    made.push(span)
-  }
-  // With styled marks the browser writes "xxx-large" instead.
-  for (const s of Array.from(editor.querySelectorAll<HTMLElement>('span[style*="xxx-large"]'))) {
-    s.style.fontSize = `${pt}pt`
-    made.push(s)
-  }
+  for (const f of Array.from(editor.querySelectorAll<HTMLElement>('font[size="7"], span[style*="xxx-large"]'))) made.push(sized(f, pt))
   // The same text stays selected, so a font or colour picked next applies to it too.
   const first = made[0]
   const last = made[made.length - 1]

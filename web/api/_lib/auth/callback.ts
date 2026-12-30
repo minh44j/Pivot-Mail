@@ -16,7 +16,6 @@ interface OauthState extends Record<string, unknown> {
   next: string
   /** 'connect' = adding a mailbox for an already signed-in person */
   purpose?: 'signin' | 'connect'
-  kind?: 'personal' | 'shared'
   /** sha256 (base64url) of the desktop app's secret, when the sign-in was started by the desktop app */
   desktop?: string
 }

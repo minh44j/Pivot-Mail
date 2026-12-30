@@ -4,12 +4,10 @@ import { combo } from '../shortcuts'
 import type { ZoomEvent } from '../zoomkeys'
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Attachment, ComposeInit, Message } from '../types'
-import { applyTemplate } from '../data/templates'
 import { useSettings } from '../settings'
 import { fontStack } from '../composeFont'
-import type { Template } from '../data/templates'
 import { platform } from '../platform'
-import { bodyText, dropDefaultInk, escapeHtml, safeUrl, sanitizeHtml, signatureHtml, signatureText, textToHtml } from '../richtext'
+import { dropDefaultInk, escapeHtml, safeUrl, sanitizeHtml, signatureHtml } from '../richtext'
 import { formatSize } from '../util'
 import { EMAIL_RE, bareAddress, suggestContacts } from '../data/contacts'
 import type { Contact } from '../data/contacts'
@@ -47,8 +45,6 @@ import { SmoothCaret } from './SmoothCaret'
 interface Props {
   init: ComposeInit
   accounts: Account[]
-  pendingTemplate: Template | null
-  onTemplateUsed: () => void
   offline?: boolean
   /** Gmail cannot schedule a send, so real mailboxes hide "Send later" */
   noSchedule?: boolean
@@ -156,8 +152,8 @@ function keepLocally(d: ComposeInit): 'saved' | 'nopics' | 'failed' {
   return platform.storage.set(DRAFT_KEY, JSON.stringify(forStorage({ ...d, body }))) ? 'nopics' : 'failed'
 }
 
-export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, onPopOut, pendingTemplate, onTemplateUsed, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
-  const { templates, font } = useSettings()
+export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, mailAsFile, onPopOut, onSend, onClose, onDisplaced, onDocked, onToast }: Props) {
+  const { font } = useSettings()
   const [initialHtml] = useState(() => initialBody(init, accounts))
   const [d, setD] = useState<ComposeInit>(() => ({ ...init, to: asChips(init.to), cc: asChips(init.cc), bcc: asChips(init.bcc), body: initialHtml }))
   const [later, setLater] = useState(false)
@@ -506,61 +502,6 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Insert a template at the caret. An empty message is replaced by the template (signature kept). */
-  const insertTemplate = (t: Template) => {
-    const acc = accounts.find((a) => a.id === d.accountId)
-    const filled = applyTemplate(t, {
-      sender: signatureText(acc?.signature ?? '').split('\n')[0] ?? '',
-      subject: d.subject.replace(/^(re|fwd?):\s*/i, ''),
-    })
-    const html = textToHtml(filled.body.replace(/\n*Best regards,\n[^\n]*$/, '\n\nBest regards,'))
-    const el = ed.current
-    if (el) {
-      if (bodyText(el.innerHTML) === '') {
-        const sig = el.querySelector('[data-sig]')?.outerHTML ?? ''
-        el.innerHTML = `<div>${html}</div>${sig}`
-      } else {
-        el.focus()
-        const sel = document.getSelection()
-        const anchorEl = sel?.anchorNode ? (sel.anchorNode.nodeType === Node.TEXT_NODE ? sel.anchorNode.parentElement : (sel.anchorNode as Element)) : null
-        if (!sel || !sel.anchorNode || !el.contains(sel.anchorNode) || anchorEl?.closest('[data-sig]')) {
-          // No caret in the editor: insert at the end of the writing area (before signature and quote).
-          const writing = Array.from(el.children).filter((c) => !c.matches('[data-sig], [data-quote]'))
-          const r = document.createRange()
-          r.selectNodeContents(writing[writing.length - 1] ?? el)
-          r.collapse(false)
-          sel?.removeAllRanges()
-          sel?.addRange(r)
-        }
-        // Start on a fresh line when the caret is in the middle of text.
-        const anchor = document.getSelection()?.anchorNode
-        const host = anchor ? (anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as Element)) : null
-        const block = host?.closest('div, li, p')
-        const list = host?.closest('ul, ol')
-        if (list && block?.tagName === 'LI') {
-          // Inside a list: continue after the list, not inside an item.
-          const r = document.createRange()
-          r.setStartAfter(list)
-          r.collapse(true)
-          const s2 = document.getSelection()
-          s2?.removeAllRanges()
-          s2?.addRange(r)
-        } else if (block && block !== el && (block.textContent ?? '').trim()) document.execCommand('insertParagraph')
-        document.execCommand('insertHTML', false, `<div>${html}</div>`)
-      }
-      sync()
-    }
-    setD((prev) => ({ ...prev, subject: prev.subject || filled.subject }))
-    onToast(`Template inserted: ${t.name}. Fill the [bracketed] fields.`)
-  }
-
-  useEffect(() => {
-    if (!pendingTemplate) return
-    insertTemplate(pendingTemplate)
-    onTemplateUsed()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingTemplate])
-
   /** Put the chosen signature in the message (replacing the one there, or adding it before the quoted original). '' removes it. */
   const applySignature = (sigId: string) => {
     const el = ed.current
@@ -716,7 +657,7 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     document.documentElement.classList.add('ph-writing')
     return () => document.documentElement.classList.remove('ph-writing')
   }, [phone])
-  const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'templates' | 'signature'>(null)
+  const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'signature'>(null)
   useBack(phone, () => close())
   // On the phone the page is as calm as Apple's own Mail (Minhaj, 2026-12-28): Cc, Bcc and From are one line until it is tapped, and the
   // formatting bar shows only when asked for under "…".
@@ -993,26 +934,6 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
               <span className="ctb-caret" />
             </button>
           )}
-          <span className="cbar-div" aria-hidden="true" />
-          <label className="ctb-ghost ctb-select-ghost tpl-pick" title="Insert a template">
-            <Icon name="template" size={16} tone="blue" />
-            <select
-              aria-label="Insert template"
-              value=""
-              onChange={(e) => {
-                const tpl = templates.find((x) => x.id === e.target.value)
-                if (tpl) insertTemplate(tpl)
-              }}
-            >
-              <option value="">Templates</option>
-              {templates.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.category} – {tpl.name}
-                </option>
-              ))}
-            </select>
-            <Icon name="chevron" size={12} />
-          </label>
           {(mySigs.length > 0 || sigNow !== '') && <span className="cbar-div" aria-hidden="true" />}
           {(mySigs.length > 0 || sigNow !== '') && (
             <label className={`ctb-ghost ctb-select-ghost sig-pick${sigNow ? ' on' : ''}`} title="Signature">
@@ -1127,7 +1048,14 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
         )}
         <label className="field">
           <span>Subject</span>
-          <input value={d.subject} spellCheck autoCapitalize="sentences" onChange={(e) => setD({ ...d, subject: e.target.value })} />
+          <input value={d.subject} spellCheck autoCapitalize="sentences" onChange={(e) => setD({ ...d, subject: e.target.value })}
+            // Tab goes on to the text, as in Outlook and Gmail, not through every formatting button first (Shift+Tab from the text reaches those).
+            onKeyDown={(e) => {
+              if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !ed.current) return
+              e.preventDefault()
+              ed.current.focus()
+            }}
+          />
         </label>
         {d.attachments.length > 0 && (
           <div className="chips composer-chips">
@@ -1405,14 +1333,11 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
           y={0}
           onClose={() => setPhoneMenu((v) => (v === phoneMenu ? null : v))}
           entries={
-            phoneMenu === 'templates'
-              ? [{ type: 'head', label: 'Templates' }, ...templates.map((tpl): MenuEntry => ({ type: 'item', label: `${tpl.category} – ${tpl.name}`, icon: 'template', onSelect: () => insertTemplate(tpl) }))]
-              : phoneMenu === 'signature'
+            phoneMenu === 'signature'
                 ? [{ type: 'head', label: 'Signature' }, { type: 'item', label: 'No signature', icon: sigNow === '' ? 'check' : undefined, onSelect: () => applySignature('') }, ...mySigs.map((g): MenuEntry => ({ type: 'item', label: g.name || 'Untitled', icon: sigNow === g.id ? 'check' : undefined, onSelect: () => applySignature(g.id) }))]
                 : [
                     ...(noSchedule ? [] : [{ type: 'item', label: 'Send later…', icon: 'clock', onSelect: () => (canSend ? setLater(true) : onToast('Add at least one recipient')) } as MenuEntry]),
                     ...(mailsToAttach && mailAsFile ? [{ type: 'item', label: 'Attach an email…', icon: 'inbox', onSelect: () => setPickMail('') } as MenuEntry] : []),
-                    ...(templates.length > 0 ? [{ type: 'item', label: 'Use a template…', icon: 'template', onSelect: () => window.setTimeout(() => setPhoneMenu('templates'), 0) } as MenuEntry] : []),
                     ...(mySigs.length > 0 ? [{ type: 'item', label: 'Signature…', icon: 'signature', onSelect: () => window.setTimeout(() => setPhoneMenu('signature'), 0) } as MenuEntry] : []),
                     ...(d.plainText ? [] : [{ type: 'item', label: 'Text format', icon: phoneFormat ? 'check' : 'textColor', onSelect: () => setPhoneFormat((v) => !v) } as MenuEntry]),
                     { type: 'sep' },

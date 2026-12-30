@@ -43,17 +43,37 @@ export function inlineClipboardStyles(html: string): string {
   return doc.body.innerHTML
 }
 
+const LINE = /border[^;]*:\s*(?!none|0)[^;]*\d/i
+/**
+ * Is this table only there to hold things in place, like nearly every e-mail signature (a logo, a name, phone numbers)? It has a
+ * picture or another table in it, or never more than one cell beside another, and no grid of its own. From a spreadsheet: never.
+ * (Minhaj, 2026-12-30: "table should come as table with lines, other things should come as plain".)
+ */
+function onlyLayout(t: HTMLTableElement, sheet: boolean): boolean {
+  if (t.getAttribute('role') === 'presentation') return true
+  if (sheet || Number(t.getAttribute('border')) > 0) return false
+  const own = Array.from(t.querySelectorAll('td, th')).filter((c) => c.closest('table') === t)
+  if (own.filter((c) => LINE.test(c.getAttribute('style') ?? '')).length * 2 >= own.length) return false
+  if (t.querySelector('img, table') || t.parentElement?.closest('table[role=presentation]')) return true
+  return Array.from(t.rows).every((r) => Array.from(r.cells).filter((c) => (c.textContent ?? '').trim()).length <= 1)
+}
+
 /** HTML from the clipboard, ready to be put in the mail: formatting kept, anything unsafe removed. */
 export function cleanPastedHtml(html: string): string {
   const out = arabicFontOff(sanitizeHtml(inlineClipboardStyles(html), { rich: true }))
   // Tables pasted from Excel keep their cell borders together (as in Excel), not as double lines.
   const doc = new DOMParser().parseFromString(`<body>${out}</body>`, 'text/html')
+  const sheet = /urn:schemas-microsoft-com:office:excel|google-sheets|data-sheets-/i.test(html)
   for (const t of Array.from(doc.querySelectorAll('table'))) {
+    if (onlyLayout(t, sheet)) {
+      t.setAttribute('role', 'presentation')
+      continue
+    }
     const s = t.getAttribute('style') ?? ''
     if (!/border-collapse/i.test(s)) t.setAttribute('style', `border-collapse: collapse${s ? `; ${s}` : ''}`)
     // A table that arrives with no lines at all (it reads as loose text) gets thin grey ones, as Outlook shows it.
     const cells = Array.from(t.querySelectorAll('td, th'))
-    const lined = cells.some((c) => /border[^;]*:\s*(?!none|0)[^;]*\d/i.test(c.getAttribute('style') ?? '') || c.hasAttribute('border')) || /border[^;]*:\s*(?!none|0)[^;]*\d/i.test(s) || Number(t.getAttribute('border')) > 0
+    const lined = cells.some((c) => LINE.test(c.getAttribute('style') ?? '') || c.hasAttribute('border')) || LINE.test(s) || Number(t.getAttribute('border')) > 0
     if (!lined) for (const c of cells) c.setAttribute('style', `border: 1px solid #b4b4b4; padding: 4px 8px; ${c.getAttribute('style') ?? ''}`)
   }
   return doc.body.innerHTML

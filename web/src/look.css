@@ -744,15 +744,15 @@
 @container (max-width: 640px) {
   .composer-bar .cbar-word,
   .composer-bar .cbar-div,
-  :root .composer-bar :is(.tpl-pick, .sig-pick) > svg:last-child {
+  :root .composer-bar .sig-pick > svg:last-child {
     display: none;
   }
-  :root .composer-bar :is(.tpl-pick, .sig-pick, .imp-pick) {
+  :root .composer-bar :is(.sig-pick, .imp-pick) {
     position: relative;
     min-width: 34px;
     justify-content: center;
   }
-  :root .composer-bar :is(.tpl-pick, .sig-pick, .imp-pick) select {
+  :root .composer-bar :is(.sig-pick, .imp-pick) select {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -1064,9 +1064,7 @@
   :root :is(.srow select.input, .sender-add .input, .sender-add .btn, .reader-find .input) { height: var(--h-control); min-height: 0; }
   :root .rail-acc { height: 40px; }
 }
-:root .users-list .user .seg button { padding: 0 12px; }
 :root :is(h1, h2, h3, h4):where(:not(.list *, .editor *, .msg-body *, [contenteditable] *)) { font-weight: var(--fw-strong); }
-:root .user-id .pill { font-size: var(--fs-micro); }
 /* Nothing jumps under the mouse. */
 :root .att:hover { transform: none; }
 @media (max-width: 599px) {

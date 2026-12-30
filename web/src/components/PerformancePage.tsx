@@ -1,13 +1,14 @@
 import { usePhoneBack } from '../phone/back'
 import { useMemo, useState } from 'react'
-import { STAFF, aggregate, buildDays, csvCell, fmtClock, fmtDuration } from '../data/performance'
+import { STAFF, aggregate, buildDays, csvCell, dayWord, fmtClock, fmtDuration, lastActivity } from '../data/performance'
 import type { Aggregate, DayStat, StaffMember } from '../data/performance'
 import { initials } from '../util'
 import { BrandLogo } from './BrandLogo'
+import { REF_GENERATOR } from '../features'
 import { Icon } from './Icon'
 
 type Range = 1 | 7 | 30
-type SortKey = 'name' | 'sent' | 'received' | 'cases' | 'avgActiveMin' | 'avgFirst' | 'avgLast' | 'activeDays'
+type SortKey = 'name' | 'sent' | 'received' | 'cases' | 'avgActiveMin' | 'last' | 'activeDays'
 
 interface Props {
   role: 'admin' | 'staff'
@@ -175,7 +176,10 @@ function windowOf(all: Map<string, DayStat[]>, id: string, from: number, to: num
 interface Row {
   staff: StaffMember
   agg: Aggregate
+  /** When they last used Pivot Mail: the real day and time, whatever the period on top */
+  last: { date: string; min: number } | null
 }
+const lastWords = (l: Row['last']): string => (l ? `${dayWord(l.date)}, ${fmtClock(l.min)}` : '–')
 
 export function PerformancePage({ role, onBack, onToast, data, status = 'ready' }: Props) {
   usePhoneBack(onBack)
@@ -183,15 +187,15 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
   const [range, setRange] = useState<Range>(7)
   const [sortKey, setSortKey] = useState<SortKey>('sent')
   const [asc, setAsc] = useState(false)
-  const [selected, setSelected] = useState<string>(staffList[0]?.id ?? '')
+  const [selected, setSelected] = useState<string>('')
 
   const all = useMemo(() => data?.days ?? new Map(STAFF.map((s) => [s.id, buildDays(s, 60)])), [data])
 
-  const rows = useMemo<Row[]>(() => staffList.map((staff) => ({ staff, agg: aggregate(windowOf(all, staff.id, range, 0)) })), [range, all, staffList])
-  const prevRows = useMemo<Row[]>(() => staffList.map((staff) => ({ staff, agg: aggregate(windowOf(all, staff.id, range * 2, range)) })), [range, all, staffList])
+  const rows = useMemo<Row[]>(() => staffList.map((staff) => ({ staff, agg: aggregate(windowOf(all, staff.id, range, 0)), last: lastActivity(all.get(staff.id) ?? []) })), [range, all, staffList])
+  const prevRows = useMemo<Row[]>(() => staffList.map((staff) => ({ staff, agg: aggregate(windowOf(all, staff.id, range * 2, range)), last: null })), [range, all, staffList])
 
   const sorted = useMemo(() => {
-    const val = (r: Row): number | string => (sortKey === 'name' ? r.staff.name : (r.agg[sortKey] ?? -1))
+    const val = (r: Row): number | string => (sortKey === 'name' ? r.staff.name : sortKey === 'last' ? (r.last ? `${r.last.date} ${fmtClock(r.last.min)}` : '') : r.agg[sortKey])
     const out = [...rows].sort((a, b) => {
       const va = val(a)
       const vb = val(b)
@@ -208,7 +212,8 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
   }
   const prevLabel = RANGES.find((r) => r.id === range)?.prev ?? ''
 
-  const person = staffList.find((s) => s.id === selected) ?? staffList[0]
+  // Nobody picked yet: the first of the table, so there is something to see.
+  const person = staffList.find((s) => s.id === selected) ?? sorted[0]?.staff
   const chartDays = person ? windowOf(all, person.id, range === 1 ? 7 : range, 0) : []
 
   const setSort = (k: SortKey) => {
@@ -220,8 +225,8 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
   }
 
   const exportCsv = () => {
-    const header = ['Staff', 'Role', 'Sent', 'Received', data ? 'Cases opened' : 'Cases opened (sample)', 'Avg active minutes per day', 'Typical first open', 'Typical last activity', 'Active days']
-    const lines = [header, ...sorted.map((r) => [r.staff.name, r.staff.role, r.agg.sent, r.agg.received, r.agg.cases, r.agg.avgActiveMin, fmtClock(r.agg.avgFirst), fmtClock(r.agg.avgLast), r.agg.activeDays])]
+    const header = ['Staff', 'Role', 'Sent', 'Received', data ? 'Cases opened' : 'Cases opened (sample)', 'Avg active minutes per day', 'Active days', 'Last activity date', 'Last activity time']
+    const lines = [header, ...sorted.map((r) => [r.staff.name, r.staff.role, r.agg.sent, r.agg.received, r.agg.cases, r.agg.avgActiveMin, r.agg.activeDays, r.last?.date ?? '', r.last ? fmtClock(r.last.min) : ''])]
     const csv = lines.map((l) => l.map(csvCell).join(',')).join('\r\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
@@ -245,15 +250,16 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
     )
   }
 
+  // Cases come from the Reference Generator: while it is hidden there is nothing to count.
+  const cases = REF_GENERATOR || sum(rows, 'cases') + sum(prevRows, 'cases') > 0
   const cols: { key: SortKey; label: string; num: boolean }[] = [
-    { key: 'name', label: 'Staff', num: false },
+    { key: 'name', label: 'Name', num: false },
     { key: 'sent', label: 'Sent', num: true },
     { key: 'received', label: 'Received', num: true },
-    { key: 'cases', label: 'Cases opened', num: true },
-    { key: 'avgActiveMin', label: 'Avg active / day', num: true },
-    { key: 'avgFirst', label: 'First open', num: true },
-    { key: 'avgLast', label: 'Last activity', num: true },
-    { key: 'activeDays', label: 'Active days', num: true },
+    ...(cases ? [{ key: 'cases' as const, label: 'Cases', num: true }] : []),
+    { key: 'avgActiveMin', label: 'Active a day', num: true },
+    { key: 'activeDays', label: 'Days used', num: true },
+    { key: 'last', label: 'Last activity', num: true },
   ]
 
   return (
@@ -279,11 +285,7 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
       </header>
 
       <div className="perf-body">
-        {data ? (
-          <p className="notice" role="note">
-            <strong>How to read this.</strong> Sent and received are counted in each person's own browser from their personal mailbox in Gmail (mail handled elsewhere is included, shared mailboxes are not). Cases come from the case records. Active time counts the minutes Pivot Mail was open and in use; first open and last activity are the first and last of those minutes in your time zone.
-          </p>
-        ) : (
+        {!data && (
           <p className="notice" role="note">
             <strong>Sample data.</strong> These figures are generated for the preview.
           </p>
@@ -291,10 +293,10 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
         {status === 'loading' && <p className="muted" role="status">Loading the figures…</p>}
         {status === 'error' && <p className="err" role="alert">Could not load the figures. Please go back and try again.</p>}
 
-        <section className="tiles" aria-label="Summary">
+        <section className="tiles" data-n={cases ? 4 : 3} aria-label="Summary">
           <Tile label="Emails sent" value={sum(rows, 'sent').toLocaleString()} delta={delta(sum(rows, 'sent'), sum(prevRows, 'sent'), prevLabel)} />
           <Tile label="Emails received" value={sum(rows, 'received').toLocaleString()} delta={delta(sum(rows, 'received'), sum(prevRows, 'received'), prevLabel)} />
-          <Tile label="Cases opened" value={sum(rows, 'cases').toLocaleString()} delta={delta(sum(rows, 'cases'), sum(prevRows, 'cases'), prevLabel)} note={data ? undefined : "Sample figure"} />
+          {cases && <Tile label="Cases opened" value={sum(rows, 'cases').toLocaleString()} delta={delta(sum(rows, 'cases'), sum(prevRows, 'cases'), prevLabel)} note={data ? undefined : "Sample figure"} />}
           <Tile label="Avg active time per day" value={fmtDuration(meanActive(rows))} delta={delta(meanActive(rows), meanActive(prevRows), prevLabel)} />
         </section>
 
@@ -313,10 +315,10 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
               </tr>
             </thead>
             <tbody>
-              {sorted.map(({ staff, agg }) => (
-                <tr key={staff.id} className={staff.id === selected ? 'sel' : ''} onClick={() => setSelected(staff.id)}>
+              {sorted.map(({ staff, agg, last }) => (
+                <tr key={staff.id} className={`${staff.id === person?.id ? 'sel' : ''}${agg.activeDays || agg.sent || agg.received ? '' : ' quiet'}`} onClick={() => setSelected(staff.id)}>
                   <td data-label="Staff">
-                    <button type="button" className="who" aria-pressed={staff.id === selected} onClick={() => setSelected(staff.id)}>
+                    <button type="button" className="who" aria-pressed={staff.id === person?.id} onClick={() => setSelected(staff.id)}>
                       <span className="avatar">{initials(staff.name)}</span>
                       <span>
                         <strong>{staff.name}</strong>
@@ -330,26 +332,24 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
                   <td className="num" data-label="Received">
                     {agg.received.toLocaleString()}
                   </td>
-                  <td className="num" data-label="Cases">
-                    {agg.cases.toLocaleString()}
-                  </td>
-                  <td className="num" data-label="Avg active / day">
+                  {cases && (
+                    <td className="num" data-label="Cases">
+                      {agg.cases.toLocaleString()}
+                    </td>
+                  )}
+                  <td className="num" data-label="Active a day">
                     {agg.activeDays ? fmtDuration(agg.avgActiveMin) : '–'}
                   </td>
-                  <td className="num" data-label="First open">
-                    {fmtClock(agg.avgFirst)}
+                  <td className="num" data-label="Days used">
+                    {agg.activeDays || '–'}
                   </td>
-                  <td className="num" data-label="Last activity">
-                    {fmtClock(agg.avgLast)}
-                  </td>
-                  <td className="num" data-label="Active days">
-                    {agg.activeDays}
+                  <td className="num when" data-label="Last activity">
+                    {lastWords(last)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="muted foot">First open and last activity are the average time of day across active days. Click a person for daily detail.</p>
         </section>
 
         {person && (
@@ -379,7 +379,7 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
               />
             </div>
             <details className="table-view">
-              <summary>Table view</summary>
+              <summary>Day by day</summary>
               <div className="scroll-x">
                 <table className="ptable plain">
                   <thead>
@@ -387,7 +387,7 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
                       <th>Date</th>
                       <th className="num">Sent</th>
                       <th className="num">Received</th>
-                      <th className="num">Cases</th>
+                      {cases && <th className="num">Cases</th>}
                       <th className="num">Active</th>
                       <th className="num">First open</th>
                       <th className="num">Last activity</th>
@@ -399,7 +399,7 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
                         <td>{dayLabel(d.date, true)}</td>
                         <td className="num">{d.sent}</td>
                         <td className="num">{d.received}</td>
-                        <td className="num">{d.cases}</td>
+                        {cases && <td className="num">{d.cases}</td>}
                         <td className="num">{fmtDuration(d.activeMin)}</td>
                         <td className="num">{fmtClock(d.firstOpen)}</td>
                         <td className="num">{fmtClock(d.lastActive)}</td>
@@ -416,19 +416,16 @@ export function PerformancePage({ role, onBack, onToast, data, status = 'ready' 
           <summary>How these numbers are measured</summary>
           <ul>
             <li>
-              <strong>Sent and received:</strong> counted from Gmail message metadata for each person's own mailbox. Spam and trash are excluded. Shared mailboxes are counted separately. Sending is attributed to the signed-in person.
+              <strong>Sent and received:</strong> counted in each person's own mailboxes in Gmail, also mail handled outside Pivot Mail. Junk and deleted mail is not counted.
             </li>
             <li>
-              <strong>Active time:</strong> time the app is in the foreground with input in the last 60 seconds. ⚠️ The 60-second threshold is not confirmed.
+              <strong>Active:</strong> the minutes Pivot Mail was open and in use.
             </li>
             <li>
-              <strong>First open and last activity:</strong> earliest and latest activity each day, in Pivot's timezone. ⚠️ Timezone and weekend days are not confirmed.
+              <strong>Last activity:</strong> the day and time the person last used Pivot Mail, in your time zone, within the last 60 days.
             </li>
             <li>
-              <strong>Cases opened:</strong> references generated by the person. Available once the Reference Generator is live.
-            </li>
-            <li>
-              <strong>Privacy:</strong> only counts and timestamps are stored, never message content. ⚠️ Staff should be told in writing, and local employment and privacy rules apply. Verify with a legal specialist. Use these figures as a guide, not as a single score.
+              <strong>Privacy:</strong> only counts and times are kept, never what a mail says. Tell staff in writing that these figures exist. ⚠️ Verify with a legal specialist.
             </li>
           </ul>
         </details>

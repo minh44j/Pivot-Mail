@@ -29,7 +29,6 @@ export interface Account {
   id: string
   name: string
   email: string
-  shared: boolean
   /** The signature used for new messages (kept for templates and older code). */
   signature: string
   /** All the mailbox's signatures, and which one is added to new messages / to replies and forwards ('' = none) */

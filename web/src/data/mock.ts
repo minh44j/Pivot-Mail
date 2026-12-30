@@ -3,9 +3,9 @@ import type { Account, Attachment, FolderId, Message, Person } from '../types'
 /** Mock data only. All names, addresses and references are fictional. */
 
 export const ACCOUNTS: Account[] = [
-  { id: 'me', name: 'Your Name', email: 'you@pivot.example', shared: false, signature: 'Your Name\nPivot' },
-  { id: 'ops', name: 'Operations', email: 'ops@pivot.example', shared: true, signature: 'Operations Desk\nPivot Shipping' },
-  { id: 'ticketing', name: 'Ticketing', email: 'ticketing@pivot.example', shared: true, signature: 'Ticketing Desk\nPivot Travel Management' },
+  { id: 'me', name: 'Your Name', email: 'you@pivot.example', signature: 'Your Name\nPivot' },
+  { id: 'ops', name: 'Operations', email: 'ops@pivot.example', signature: 'Operations Desk\nPivot Shipping' },
+  { id: 'ticketing', name: 'Ticketing', email: 'ticketing@pivot.example', signature: 'Ticketing Desk\nPivot Travel Management' },
 ]
 
 export const LABELS = ['Clients', 'Clients/Acme Trading', 'Clients/Gulf Cargo', 'Clients/Gulf Cargo/Delivery orders', 'Vendors', 'Finance']

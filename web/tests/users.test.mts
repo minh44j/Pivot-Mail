@@ -59,7 +59,7 @@ let r = await get(who('boss@pivotscl.com'))
 let j = await r.json()
 ok('an administrator sees everyone, both companies', r.status === 200 && j.users.length === 4 && j.you === id(1))
 const ann = j.users.find((u: any) => u.email === 'ann@pivotscl.com')
-ok('role, status, last seen and mailboxes are listed', ann.role === 'staff' && ann.status === 'active' && ann.lastSeenAt && ann.mailboxes.length === 2 && ann.mailboxes[1].kind === 'shared')
+ok('role, status, last seen and mailboxes are listed', ann.role === 'staff' && ann.status === 'active' && ann.lastSeenAt && ann.mailboxes.length === 2 && ann.mailboxes[1].email === 'sales@pivotscl.com')
 ok('an address in the safety list is marked locked', j.users.find((u: any) => u.email === 'boss@pivotscl.com').roleLocked === true && ann.roleLocked === false)
 ok('staff cannot see the list', (await get(who('ann@pivotscl.com'))).status === 403)
 ok('signed out cannot see the list', (await get({})).status === 401)
@@ -90,31 +90,14 @@ ok('a disabled administrator can no longer act at all', (await patch(who('adm@pi
 row(2).status = 'active'
 
 
-// ---- shared mailboxes (start again from a clean state)
+// ---- there are no shared mailboxes any more (Minhaj, 2026-12-30): an administrator cannot hand out anyone's mailbox
 process.env.ADMIN_EMAILS = 'boss@pivotscl.com'
 row(1).role = 'admin'; row(1).status = 'active'; row(2).role = 'admin'; row(2).status = 'active'; row(3).role = 'staff'; row(3).status = 'active'; row(4).status = 'active'
-r = await get(who('boss@pivotscl.com'))
-j = await r.json()
-ok('the list names every shared mailbox so a person can be given one', j.shared.length === 2 && j.shared.some((b: any) => b.email === 'pricing@pivotscl.com') && j.shared.some((b: any) => b.name === 'Sales'))
-ok('each person lists their mailboxes with ids', j.users.find((u: any) => u.email === 'ann@pivotscl.com').mailboxes.some((m: any) => m.id === id(22) && m.kind === 'shared'))
-const sharedOf = (uid: string) => T.mailbox_access!.filter((a) => a.user_id === uid && a.mail_accounts?.kind === 'shared').map((a) => a.account_id)
-r = await patch(who('boss@pivotscl.com'), { id: id(3), shared: [id(22), id(23)] })
-ok('an administrator gives a person another shared mailbox', r.status === 200 && sharedOf(id(3)).sort().join() === [id(22), id(23)].join() && T.audit_log!.some((a) => a.action === 'mailbox.grant' && a.account_id === id(23)))
-r = await patch(who('boss@pivotscl.com'), { id: id(3), shared: [id(23)] })
-ok('and takes one away', r.status === 200 && sharedOf(id(3)).join() === id(23) && T.audit_log!.some((a) => a.action === 'mailbox.revoke' && a.account_id === id(22)))
-ok('their own mailbox is never touched', T.mailbox_access!.some((a) => a.user_id === id(3) && a.account_id === id(21)))
-r = await patch(who('boss@pivotscl.com'), { id: id(3), shared: [] })
-ok('an empty list removes every shared mailbox but not their own', r.status === 200 && sharedOf(id(3)).length === 0 && T.mailbox_access!.some((a) => a.user_id === id(3) && a.account_id === id(21)))
-const n = T.audit_log!.length
-r = await patch(who('boss@pivotscl.com'), { id: id(3), shared: [id(23)] })
-r = await patch(who('boss@pivotscl.com'), { id: id(3), shared: [id(23)] })
-ok('saving the same list again changes nothing and logs nothing more', T.audit_log!.length === n + 1)
-ok('a personal mailbox cannot be handed out as a shared one', (await patch(who('boss@pivotscl.com'), { id: id(4), shared: [id(21)] })).status === 400 && sharedOf(id(4)).length === 0 && !T.mailbox_access!.some((a) => a.user_id === id(4)))
-ok('an unknown mailbox is refused and nothing changes', (await patch(who('boss@pivotscl.com'), { id: id(4), shared: [id(22), id(99)] })).status === 400 && sharedOf(id(4)).length === 0)
-ok('a list that is not ids is refused', (await patch(who('boss@pivotscl.com'), { id: id(4), shared: ['x'] })).status === 400 && (await patch(who('boss@pivotscl.com'), { id: id(4), shared: 'all' })).status === 400)
-ok('an administrator may give themselves a shared mailbox', (await patch(who('boss@pivotscl.com'), { id: id(1), shared: [id(22)] })).status === 200 && sharedOf(id(1)).join() === id(22))
-ok('but still cannot change their own role in the same call', (await patch(who('boss@pivotscl.com'), { id: id(1), role: 'staff', shared: [] })).status === 409 && sharedOf(id(1)).join() === id(22))
-ok('staff cannot give out mailboxes', (await patch(who('ann@pivotscl.com'), { id: id(4), shared: [id(22)] })).status === 403 && sharedOf(id(4)).length === 0)
+j = await (await get(who('boss@pivotscl.com'))).json()
+ok('the list names no mailboxes to give out', j.shared === undefined)
+const before = JSON.stringify(T.mailbox_access)
+r = await patch(who('boss@pivotscl.com'), { id: id(4), shared: [id(22)] })
+ok('asking for it is refused and changes nothing', r.status === 400 && JSON.stringify(T.mailbox_access) === before)
 
 // bad input and origin
 ok('a bad id is refused', (await patch(who('adm@pivotscl.com'), { id: 'x', role: 'admin' })).status === 400)

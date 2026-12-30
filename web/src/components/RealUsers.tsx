@@ -1,46 +1,73 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { fetchPerformance } from '../activity'
+import { dayWord, lastActivity } from '../data/performance'
+import { samplePeople } from '../data/users'
 import { PEOPLE_ERRORS, changePerson, fetchPeople } from '../users'
-import type { PersonRow, SharedBox } from '../users'
-import { Icon } from './Icon'
+import type { PersonRow } from '../users'
+import { initials } from '../util'
 import { ConfirmDialog } from './ConfirmDialog'
+import { ContextMenu } from './ContextMenu'
+import { Icon } from './Icon'
 
 const CO = { scl: 'Shipping', tmc: 'Travel' } as const
-const day = (iso: string): string => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+type Change = { role?: 'admin' | 'staff'; status?: 'active' | 'disabled'; signOut?: true }
 
-/** The people who have signed in: role, access and mailboxes. Real data from the server, administrators only. */
-export function RealUsers({ onToast }: { onToast: (m: string) => void }) {
+/**
+ * The people who can sign in, administrators only: who, role, mailboxes, last active. Everything that changes a person is in the
+ * "…" of their line (Minhaj, 2026-12-30: "so congested, minimal it"). `sample`: the preview, made-up people and nothing saved.
+ */
+export function RealUsers({ onToast, sample }: { onToast: (m: string) => void; sample?: boolean }) {
   const [people, setPeople] = useState<PersonRow[] | null>(null)
   const [you, setYou] = useState('')
-  const [sharedBoxes, setSharedBoxes] = useState<SharedBox[]>([])
-  const [access, setAccess] = useState<PersonRow | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const [confirm, setConfirm] = useState<{ p: PersonRow; to: 'disabled' | 'active' } | null>(null)
+  const [confirm, setConfirm] = useState<PersonRow | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null)
+  /** The day each person last used Pivot Mail (the server's own note is only the last sign-in, which can be weeks earlier). */
+  const [seen, setSeen] = useState<Map<string, string>>(new Map())
 
-  const load = () =>
+  const load = () => {
+    if (sample) {
+      const s = samplePeople()
+      setPeople(s.users)
+      setYou(s.you)
+      return
+    }
     void fetchPeople().then((r) => {
       if (r.ok) {
         setPeople(r.data.users)
         setYou(r.data.you)
-        setSharedBoxes(r.data.shared ?? [])
         setFailed(null)
       } else setFailed(PEOPLE_ERRORS[r.error] ?? PEOPLE_ERRORS.unavailable ?? 'Could not load the people.')
     })
+  }
   useEffect(() => {
     load()
+    if (sample) return
+    void fetchPerformance().then((d) => {
+      if (!d) return
+      const m = new Map<string, string>()
+      for (const [id, days] of d.days) {
+        const at = lastActivity(days)
+        if (at) m.set(id, at.date)
+      }
+      setSeen(m)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase()
     return (people ?? []).filter((p) => !t || `${p.name} ${p.email}`.toLowerCase().includes(t))
   }, [people, q])
-  const count = useMemo(() => {
-    const l = people ?? []
-    return { active: l.filter((p) => p.status !== 'disabled').length, off: l.filter((p) => p.status === 'disabled').length, admins: l.filter((p) => p.role === 'admin' && p.status !== 'disabled').length }
-  }, [people])
 
-  const apply = async (p: PersonRow, change: { role?: 'admin' | 'staff'; status?: 'active' | 'disabled'; shared?: string[]; signOut?: true }, done: string) => {
+  const apply = async (p: PersonRow, change: Change, done: string) => {
+    if (sample) {
+      setPeople((l) => (l ?? []).map((x) => (x.id !== p.id ? x : { ...x, ...(change.role && { role: change.role }), ...(change.status && { status: change.status }) })))
+      return onToast(done)
+    }
     setBusy(p.id)
     const r = await changePerson(p.id, change)
     setBusy(null)
@@ -49,15 +76,23 @@ export function RealUsers({ onToast }: { onToast: (m: string) => void }) {
     load()
   }
 
+  const lastDay = (u: PersonRow): string => {
+    const signIn = u.lastSeenAt ? new Date(u.lastSeenAt).toLocaleDateString('en-CA') : ''
+    const used = seen.get(u.id) ?? ''
+    const at = used > signIn ? used : signIn
+    return at ? dayWord(at) : 'Never'
+  }
+  const target = menu ? (people ?? []).find((u) => u.id === menu.id) : undefined
+
   return (
     <section className="card" aria-labelledby="h-users">
-      <h2 id="h-users" className="card-title">
-        Users and roles
-      </h2>
-      <p className="muted">
-        Everyone with a <strong>pivotscl.com</strong> or <strong>pivottmc.com</strong> account can sign in and starts as Staff. <strong>Administrators</strong> see Staff performance, manage this list, shared templates and shared mailboxes.
-        Turn someone off when they leave: they are signed out at once and nothing is deleted.
-      </p>
+      <div className="users-bar">
+        <h2 id="h-users" className="card-title">
+          Users and roles
+          {people && <small>{people.length}</small>}
+        </h2>
+        <input type="search" className="input users-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a person" aria-label="Find a person" />
+      </div>
 
       {failed && (
         <p className="signin-error" role="alert">
@@ -72,15 +107,8 @@ export function RealUsers({ onToast }: { onToast: (m: string) => void }) {
 
       {people && (
         <>
-          <div className="users-bar">
-            <span className="users-sum">
-              {count.active} with access · {count.off} turned off · {count.admins} administrator{count.admins === 1 ? '' : 's'}
-            </span>
-            <input type="search" className="users-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a person" aria-label="Find a person" />
-          </div>
-
           <div className="users-head" aria-hidden="true">
-            <span>Person</span>
+            <span>Name</span>
             <span>Role</span>
             <span>Mailboxes</span>
             <span>Last active</span>
@@ -90,73 +118,73 @@ export function RealUsers({ onToast }: { onToast: (m: string) => void }) {
             {shown.map((u) => {
               const me = u.id === you
               const off = u.status === 'disabled'
-              const own = u.mailboxes.filter((m) => m.kind === 'personal').length
-              const shared = u.mailboxes.filter((m) => m.kind === 'shared')
+              const who = u.name || u.email
+              const n = u.mailboxes.length
               return (
                 <li key={u.id} className={`user ${off ? 'disabled' : 'active'}`}>
                   <div className="user-id">
                     <span className="avatar" aria-hidden="true" data-tone={u.company === 'tmc' ? 'teal' : 'blue'}>
-                      {u.name
-                        .split(' ')
-                        .map((p) => p[0])
-                        .slice(0, 2)
-                        .join('') || '?'}
+                      {initials(who) || '?'}
                     </span>
                     <div className="user-text">
                       <strong>
-                        {u.name || u.email}
+                        {who}
                         {me && <em> (you)</em>}
                       </strong>
-                      <small>
-                        <span className="email">{u.email}</span>
-                        <span className={`pill co-${u.company}`}>{CO[u.company]}</span>
-                      </small>
+                      <small title={u.email}>{u.email}</small>
                     </div>
                   </div>
-                  <div className="seg" role="group" aria-label={`Role for ${u.name || u.email}`}>
-                    <button type="button" className={u.role === 'staff' ? 'on' : ''} aria-pressed={u.role === 'staff'} disabled={off || me || u.roleLocked || busy === u.id} onClick={() => void apply(u, { role: 'staff' }, `${u.name || u.email} is now staff`)}>
-                      Staff
-                    </button>
-                    <button type="button" className={u.role === 'admin' ? 'on' : ''} aria-pressed={u.role === 'admin'} disabled={off || me || busy === u.id} onClick={() => void apply(u, { role: 'admin' }, `${u.name || u.email} is now an administrator`)}>
-                      Admin
-                    </button>
-                  </div>
-                  <button type="button" className="link user-access" onClick={() => setAccess(u)} aria-label={`Shared mailboxes for ${u.name || u.email}`} disabled={off}>
-                    {own === 0 && shared.length === 0 ? 'No mailbox connected yet' : `${own} own${shared.length > 0 ? ` · shared: ${shared.map((s) => s.email.split('@')[0]).join(', ')}` : ' · no shared mailbox'}`}
-                  </button>
-                  <span className={`status-chip ${off ? 'disabled' : 'active'}`}>
-                    <i aria-hidden="true" />
-                    {off ? 'Turned off' : u.lastSeenAt ? `Active · ${day(u.lastSeenAt)}` : 'Never signed in'}
+                  <span className={`user-role${u.role === 'admin' ? ' admin' : ''}`}>{u.role === 'admin' ? 'Administrator' : 'Staff'}</span>
+                  <span className="user-fact" title={u.mailboxes.map((m) => m.email).join('\n') || undefined}>
+                    {n === 0 ? '–' : n}
+                    <i>{n === 1 ? ' mailbox' : ' mailboxes'}</i>
                   </span>
-                  <div className="user-actions">
-                  {!off && !me && (
-                    <button type="button" className="btn sm" disabled={busy === u.id} onClick={() => void apply(u, { signOut: true }, `${u.name || u.email} is signed out on every device`)} aria-label={`Sign ${u.name || u.email} out on every device`} title="Ends their sessions on every computer and phone. They can sign in again with Google.">
-                      Sign out
+                  <span className="user-fact">{off ? <b>Turned off</b> : lastDay(u)}</span>
+                  {!me && (
+                    <button
+                      type="button"
+                      className="icon-btn user-more"
+                      aria-label={`Change ${who}`}
+                      aria-haspopup="menu"
+                      disabled={busy === u.id}
+                      onClick={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect()
+                        setMenu({ x: r.right - 240, y: r.bottom + 4, id: u.id })
+                      }}
+                    >
+                      <Icon name="more" />
                     </button>
                   )}
-                  <button type="button" className={`btn sm${off ? '' : ' warn'}`} disabled={me || busy === u.id} onClick={() => (off ? void apply(u, { status: 'active' }, `${u.name || u.email} can sign in again`) : setConfirm({ p: u, to: 'disabled' }))}>
-                    {off ? 'Turn on' : 'Turn off'}
-                  </button>
-                  </div>
                 </li>
               )
             })}
             {shown.length === 0 && <li className="empty-row">{people.length === 0 ? 'Nobody has signed in yet.' : `No one matches “${q}”.`}</li>}
           </ul>
+          <p className="muted users-foot">Anyone with a pivotscl.com or pivottmc.com account can sign in. They start as Staff.</p>
         </>
       )}
 
-      {access && (
-        <SharedDialog
-          person={access}
-          boxes={sharedBoxes}
-          onClose={() => setAccess(null)}
-          onSave={(ids) => {
-            const p = access
-            setAccess(null)
-            void apply(p, { shared: ids }, `Shared mailboxes updated for ${p.name || p.email}`)
-          }}
-        />
+      {/* on the page itself: Settings moves as it opens, and a menu inside it would stand in the wrong place */}
+      {menu && target && createPortal(
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          entries={(() => {
+            const who = target.name || target.email
+            if (target.status === 'disabled') return [{ type: 'item', label: 'Turn on access', icon: 'check', onSelect: () => void apply(target, { status: 'active' }, `${who} can sign in again`) }]
+            return [
+              { type: 'head', label: `${who} · ${CO[target.company]}` },
+              target.role === 'admin'
+                ? { type: 'item', label: 'Make staff', icon: 'users', disabled: target.roleLocked, onSelect: () => void apply(target, { role: 'staff' }, `${who} is now staff`) }
+                : { type: 'item', label: 'Make administrator', icon: 'users', onSelect: () => void apply(target, { role: 'admin' }, `${who} is now an administrator`) },
+              { type: 'item', label: 'Sign out everywhere', icon: 'signout', onSelect: () => void apply(target, { signOut: true }, `${who} is signed out on every device`) },
+              { type: 'sep' },
+              { type: 'item', label: 'Turn off access…', icon: 'block', danger: true, onSelect: () => setConfirm(target) },
+            ]
+          })()}
+        />,
+        document.body,
       )}
       {confirm && (
         <ConfirmDialog
@@ -165,75 +193,14 @@ export function RealUsers({ onToast }: { onToast: (m: string) => void }) {
           danger
           onClose={() => setConfirm(null)}
           onConfirm={() => {
-            const c = confirm
+            const p = confirm
             setConfirm(null)
-            void apply(c.p, { status: 'disabled' }, `${c.p.name || c.p.email} can no longer sign in`)
+            void apply(p, { status: 'disabled' }, `${p.name || p.email} can no longer sign in`)
           }}
         >
-          {confirm.p.name || confirm.p.email} is signed out at once and cannot sign in until you turn them on again. Their mail, their Google account and the cases they opened are not touched.
+          {confirm.name || confirm.email} is signed out at once and cannot sign in until you turn them on again. Their mail, their Google account and the cases they opened are not touched.
         </ConfirmDialog>
       )}
     </section>
-  )
-}
-
-/** Tick the shared mailboxes a person may open. Their own mailbox is always theirs and is not listed. */
-function SharedDialog({ person, boxes, onSave, onClose }: { person: PersonRow; boxes: SharedBox[]; onSave: (ids: string[]) => void; onClose: () => void }) {
-  const [picked, setPicked] = useState<string[]>(person.mailboxes.filter((m) => m.kind === 'shared').map((m) => m.id))
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form
-        className="modal small"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sh-title"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave(picked)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation()
-            onClose()
-          }
-        }}
-      >
-        <div className="modal-head">
-          <h2 id="sh-title">Shared mailboxes · {person.name || person.email}</h2>
-          <button type="button" className="icon-btn" style={{ display: 'inline-grid' }} onClick={onClose} aria-label="Close">
-            <Icon name="close" />
-          </button>
-        </div>
-        <div className="modal-body">
-          <p className="muted">Their own mailbox is always theirs. Choose which shared mailboxes they can also open and work in.</p>
-          {boxes.length === 0 ? (
-            <p className="notice" role="note">
-              There is no shared mailbox yet. Add one from the folder list: <strong>Add account</strong>, then choose <strong>Shared mailbox</strong> and sign in as that mailbox.
-            </p>
-          ) : (
-            <fieldset className="checks">
-              <legend>Shared mailboxes</legend>
-              {boxes.map((b) => (
-                <label key={b.id} className="check">
-                  <input type="checkbox" checked={picked.includes(b.id)} onChange={() => toggle(b.id)} />
-                  <span>
-                    {b.name} <small>{b.email}</small>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="btn primary" autoFocus disabled={boxes.length === 0}>
-              Save
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
   )
 }

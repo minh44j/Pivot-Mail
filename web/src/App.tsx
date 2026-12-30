@@ -4,8 +4,6 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { OsSignaturePerson } from './auth'
 import type { CSSProperties } from 'react'
 import type { Account, Attachment, Colour, ComposeInit, Density, FolderId, MobileView, Message, PaneLayout, Person, Row, Signature } from './types'
-import { TEMPLATES } from './data/templates'
-import type { Template } from './data/templates'
 import { ACCOUNTS, INITIAL_MESSAGES, LABELS } from './data/mock'
 import { StatusBanner, StatusScreen } from './components/StatusBanner'
 import type { Problem } from './problems'
@@ -249,8 +247,6 @@ const isSigStore = (v: unknown): v is Record<string, SigSet> =>
 const isOsSigs = (v: unknown): v is Record<string, OsSignaturePerson[]> =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => Array.isArray(x) && x.every((p) => p && typeof p === 'object' && Array.isArray((p as OsSignaturePerson).options)))
 const isRecord = (v: unknown): v is Record<string, string> => typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string')
-const isTemplates = (v: unknown): v is Template[] =>
-  Array.isArray(v) && v.every((t) => typeof t === 'object' && t !== null && typeof (t as Template).id === 'string' && typeof (t as Template).name === 'string' && typeof (t as Template).body === 'string' && typeof (t as Template).category === 'string')
 
 /** Only for someone who is not signed in: fetched then, never part of the mail screen. */
 const Home = lazy(() => import('./home/Home'))
@@ -318,7 +314,6 @@ export default function App() {
   const [view, setView] = useState<MobileView>('list')
   const [compose, setCompose] = useState<ComposeInit | null>(null)
   const [composeKey, setComposeKey] = useState(0)
-  const [pendingTemplate, setPendingTemplate] = useState<Template | null>(null)
   const [notices, setNotices] = useState<Notice[]>([])
   /** The last notices, kept for the bell in the top bar */
   const [noticeLog, setNoticeLog] = useState<HistoryItem[]>([])
@@ -369,9 +364,7 @@ export default function App() {
   }
   const [signatures] = useStored<Record<string, string>>('pm.signatures', {}, isRecord) // the earlier single-signature store, still read for people who have not edited their signatures yet
   const [sigStore, setSigStore] = useStored<Record<string, SigSet>>('pm.sigs', {}, isSigStore)
-  const [customTemplates, setCustomTemplates] = useStored<Template[]>('pm.templates', [], isTemplates)
   const [colourNames, setColourNames] = useStored<Record<string, string>>('pm.colours', {}, isRecord)
-  const [roleState, setRole] = usePersisted<'admin' | 'staff'>('pm.role', 'admin', (v) => v === 'admin' || v === 'staff')
   const [authUser, setAuthUser] = useState<AuthUser | null>(kept?.user ?? null)
   /** False until the server has said whether someone is signed in, so the sign-in page does not flash first. */
   const [sessionChecked, setSessionChecked] = useState(kept !== null)
@@ -415,8 +408,8 @@ export default function App() {
   }, [showLook, showTheme, showGraphite, showPearl])
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null)
   const [authError, setAuthError] = useState<string | null>(() => new URLSearchParams(window.location.search).get('auth_error'))
-  // A signed-in person's role comes from the server. Only administrators may preview the staff view.
-  const role: 'admin' | 'staff' = authUser ? (authUser.role === 'admin' ? roleState : 'staff') : roleState
+  // A signed-in person's role comes from the server (the preview is an administrator).
+  const role: 'admin' | 'staff' = authUser && authUser.role !== 'admin' ? 'staff' : 'admin'
   const [netOnline, setOnline] = useState(() => navigator.onLine)
   const [sim, setSim] = useState<Problem | null>(null)
   const [retrying, setRetrying] = useState(false)
@@ -641,7 +634,7 @@ export default function App() {
   }, [looked, boxesKnown, syncing])
   const [gmailInfo, setGmailInfo] = useState<Record<string, { total: number } | 'error'>>({})
   const [connectProblem, setConnectProblem] = useState<{ text: string; boxes: boolean } | null>(null)
-  const [connectDlg, setConnectDlg] = useState<{ company: CompanyId; kind: 'personal' | 'shared' } | 'new' | null>(null)
+  const [connectDlg, setConnectDlg] = useState<{ company: CompanyId } | 'new' | null>(null)
   const [confirmRemove, setConfirmRemove] = useState<AuthAccount | null>(null)
   // The mailboxes in the order the person dragged them into (kept on this computer).
   const [accOrder, setAccOrder] = usePersisted<string>('pm.accorder', '', (v) => /^[\w,-]*$/.test(v))
@@ -649,7 +642,7 @@ export default function App() {
     () =>
       inOrder(
         realMode
-          ? (realAccounts ?? []).map((a) => ({ id: a.id, name: a.name, email: a.email, shared: a.kind === 'shared', signature: a.name, status: a.status, company: a.company }))
+          ? (realAccounts ?? []).map((a) => ({ id: a.id, name: a.name, email: a.email, signature: a.name, status: a.status, company: a.company }))
           : [...ACCOUNTS.filter((a) => !removedIds.includes(a.id)), ...addedAccounts],
         accOrder ? accOrder.split(',') : [],
       ),
@@ -1525,7 +1518,7 @@ export default function App() {
   useEffect(() => {
     if (!realMode || !hasReal) return
     const run = () => {
-      const ids = realAccountsRef.current.filter((x) => x.kind === 'personal' && x.status === 'active').map((x) => x.id)
+      const ids = realAccountsRef.current.filter((x) => x.status === 'active').map((x) => x.id)
       if (ids.length > 0) void reportMailStats(ids).catch(() => undefined)
     }
     const first = window.setTimeout(run, 8000)
@@ -1634,8 +1627,11 @@ export default function App() {
           // them), and any new official ones are added to choose from.
           list = s.list.flatMap((g) => (g.id.startsWith('os-') && osSigs[a.id] ? (fresh.has(g.id) ? [fresh.get(g.id) as Signature] : []) : [g]))
           for (const g of official) if (!list.some((x) => x.id === g.id)) list.push(g)
-          newId = list.some((g) => g.id === s.newId) ? s.newId : ''
-          replyId = list.some((g) => g.id === s.replyId) ? s.replyId : ''
+          // A chosen official signature that has another number now (Pivot OS gives people new staff numbers) is still the official
+          // one: before, the choice quietly became "No signature" (2026-12-30).
+          const still = (id: string): string => (list.some((g) => g.id === id) ? id : id.startsWith('os-') ? ((official.find((g) => g.id.split('-').pop() === id.split('-').pop()) ?? official[0])?.id ?? '') : '')
+          newId = still(s.newId)
+          replyId = still(s.replyId)
         } else if (signatures[a.id] === undefined && official.length > 0) {
           // Nothing set up here (a real mailbox only carries its name as a stand-in): the official signature, on new
           // mail, replies and forwards.
@@ -1658,7 +1654,7 @@ export default function App() {
     const local = n.email.split('@')[0] ?? n.email
     const name = local.replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
     const co = COMPANIES.find((c) => c.id === n.company)
-    const acc: Account = { id: `acc-${Date.now()}`, name, email: n.email, shared: n.shared, signature: `${name}\n${co?.name ?? ''}` }
+    const acc: Account = { id: `acc-${Date.now()}`, name, email: n.email, signature: `${name}\n${co?.name ?? ''}` }
     setAddedAccounts([...addedAccounts, acc])
     setAccDlg(null)
     setSel({ accountId: acc.id, kind: 'folder', id: 'inbox' })
@@ -1684,12 +1680,11 @@ export default function App() {
   }
   const settingsValue = useMemo(
     () => ({
-      templates: [...TEMPLATES.map((t): Template => ({ ...t, scope: 'builtin' })), ...customTemplates],
       colours: mergeColours(colourNames as Partial<Record<Colour, string>>),
       font: { family: fontFamily, size: fontSize },
       logos,
     }),
-    [customTemplates, colourNames, fontFamily, fontSize, logos],
+    [colourNames, fontFamily, fontSize, logos],
   )
 
   /** Enter in the search box: Gmail's search runs at once (no waiting for the typing pause). */
@@ -4261,9 +4256,6 @@ export default function App() {
         role={role}
         accounts={accounts}
         onSignatures={(id, list, newId, replyId) => setSigStore({ ...sigStore, [id]: { list, newId, replyId } })}
-        templates={settingsValue.templates}
-        onSaveTemplate={(t) => setCustomTemplates(customTemplates.some((x) => x.id === t.id) ? customTemplates.map((x) => (x.id === t.id ? t : x)) : [...customTemplates, t])}
-        onDeleteTemplate={(id) => setCustomTemplates(customTemplates.filter((x) => x.id !== id))}
         colourNames={colourNames as Partial<Record<Colour, string>>}
         onColourName={(c, name) => setColourNames({ ...colourNames, [c]: name })}
         onResetColours={() => setColourNames({})}
@@ -4396,7 +4388,6 @@ export default function App() {
           }
         },
     signedInAs: authUser?.email,
-    canSwitchRole: !authUser || authUser.role === 'admin',
     onSignOut: () => {
           if (authUser && outboxRef.current.some((j) => j.stage === 'send')) {
             showToast('A message is still sending. Try again in a moment.')
@@ -4406,7 +4397,6 @@ export default function App() {
           setEntered(false)
         },
     role,
-    onRole: setRole,
     onPerformance: openPerformance,
     onSettings: () => setScreen('settings'),
     onHelp: () => setHelp(true),
@@ -4452,7 +4442,7 @@ export default function App() {
           onAddAccount={() => (realMode ? setConnectDlg('new') : setAccDlg({ mode: 'add' }))}
           onReconnect={(id) => {
             const x = realAccounts?.find((y) => y.id === id)
-            if (x) setConnectDlg({ company: x.company, kind: x.kind })
+            if (x) setConnectDlg({ company: x.company })
           }}
           onRemoveAccount={(id) => {
             if (realMode) {
@@ -4713,8 +4703,6 @@ export default function App() {
           mailsToAttach={mailsToAttach}
           mailAsFile={mailAsFile}
           onPopOut={popKey ? undefined : popOutCompose}
-          pendingTemplate={pendingTemplate}
-          onTemplateUsed={() => setPendingTemplate(null)}
           onSend={(d, opts) => (opts?.sendAt ? scheduleSend(d, opts.sendAt) : sendNow(d))}
           onClose={(draft, discarded) => {
             const id = compose?.draftId
@@ -4801,7 +4789,7 @@ export default function App() {
           Permanently delete {scope.length} message{scope.length === 1 ? '' : 's'} in {accountList.find((x) => x.id === accountId)?.name}? This cannot be undone.
         </ConfirmDialog>
       )}
-      {connectDlg && <ConnectDialog isAdmin={role === 'admin'} initial={connectDlg === 'new' ? undefined : connectDlg} onClose={() => setConnectDlg(null)} />}
+      {connectDlg && <ConnectDialog initial={connectDlg === 'new' ? undefined : connectDlg} onClose={() => setConnectDlg(null)} />}
       {confirmRemove && (
         <ConfirmDialog
           title="Remove account"
