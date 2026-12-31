@@ -128,3 +128,15 @@ export function fetchPhotos(): Promise<Record<string, string>> {
   })
   return got
 }
+
+/** Your own staff photo; null = none on your staff record, undefined = no answer. */
+export async function fetchMyPhoto(): Promise<string | null | undefined> {
+  try {
+    const r = await fetch('/api/activity?photos=me', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('application/json')) return undefined
+    const { photo } = (await r.json()) as { photo?: string | null }
+    return photo === null ? null : typeof photo === 'string' && photo.startsWith('https://') ? photo : undefined
+  } catch {
+    return undefined
+  }
+}

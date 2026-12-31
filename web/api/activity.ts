@@ -12,6 +12,7 @@ import { currentUser } from './_lib/session.js'
  *       the server log (sends go from the browser straight to Gmail, so without this a failure was seen by no one;
  *       audit 2026-11-23). Only numbers and short codes: never addresses, subjects or content.
  *  GET  ?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Area/City   administrators only: everything Staff performance shows
+ *  GET  ?photos=me                                    everybody: their OWN staff photo, nobody else's
  *  GET  ?photos=1                                     administrators only: the staff photos kept in Pivot OS
  * Mail counts are reported by the person's own browser, so they are advisory: a determined person could change their own numbers.
  */
@@ -32,13 +33,14 @@ function validTz(tz: string | null): string {
 const dayNum = (s: string): number => Date.parse(`${s}T00:00:00Z`)
 
 /** Person's id -> address of their photo. Pivot OS away or without a photo: the screens show initials. */
-async function photosOf(me: { email: string; company: 'scl' | 'tmc' }): Promise<Record<string, string>> {
+async function photosOf(me: { email: string; company: 'scl' | 'tmc' }, only?: { id: string; email: string; name: string }[]): Promise<Record<string, string> | null> {
   const os = osConfig()
-  if (!os) return {}
-  const people = await select<{ id: string; email: string; name: string }>('app_users', 'select=id,email,name&limit=200')
+  if (!os) return null
+  const people = only ?? await select<{ id: string; email: string; name: string }>('app_users', 'select=id,email,name&limit=200')
   const r = await callOs<{ photos?: unknown[] }>(me.company, me.email, 'POST', '/api/integrations/pivot-mail/photos', { body: { people: people.map(({ email, name }) => ({ email, name })) } })
+  if (!r.ok) return null
   const out: Record<string, string> = {}
-  if (r.ok) people.forEach((p, i) => {
+  people.forEach((p, i) => {
     const file = r.data.photos?.[i]
     if (typeof file === 'string' && /^\/staff\/[\w-]+\.(jpe?g|png|webp)$/.test(file)) out[p.id] = os.url + file
   })
@@ -59,9 +61,13 @@ export async function GET(req: Request): Promise<Response> {
   try {
     const me = await currentUser(req)
     if (!me) return err('session', 401)
-    if (me.role !== 'admin') return err('forbidden', 403)
     const q = new URL(req.url).searchParams
-    if (q.get('photos') === '1') return json({ photos: await photosOf(me) })
+    if (q.get('photos') === 'me') {
+      const mine = await photosOf(me, [{ id: 'me', email: me.email, name: me.name }])
+      return json(mine ? { photo: mine.me ?? null } : {}) // (Pivot OS away: says nothing, so the photo already shown stays)
+    }
+    if (me.role !== 'admin') return err('forbidden', 403)
+    if (q.get('photos') === '1') return json({ photos: (await photosOf(me)) ?? {} })
     const from = q.get('from') ?? ''
     const to = q.get('to') ?? ''
     if (!DAY.test(from) || !DAY.test(to) || dayNum(to) < dayNum(from) || dayNum(to) - dayNum(from) > 120 * 86_400_000) return err('invalid', 400)

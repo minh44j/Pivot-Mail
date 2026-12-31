@@ -100,6 +100,13 @@ ok('...in one answer', (await (await get('boss@pivotscl.com', `from=2026-11-01&t
   ok('...asked with a signed call, names and addresses only', osAsked.signed && osAsked.path === '/api/integrations/pivot-mail/photos' && Object.keys(osAsked.body.people[0]).join() === 'email,name')
   osAnswer = () => new Response('{}', { status: 500 })
   ok('Pivot OS in trouble: no photos, no error', (await get('boss@pivotscl.com', 'photos=1')).status === 200)
+  ok('...and no word about the own photo, so the one shown stays', JSON.stringify(await (await get('ann@pivotscl.com', 'photos=me')).json()) === '{}')
+  osAnswer = () => new Response(JSON.stringify({ photos: ['/staff/a1.jpg', '/staff/b2.jpg'] }))
+  ok('everybody gets their own photo', JSON.stringify(await (await get('ann@pivotscl.com', 'photos=me')).json()) === '{"photo":"https://os.example.com/staff/a1.jpg"}')
+  ok('...and only their own is asked for', osAsked.body.people.length === 1 && osAsked.body.people[0].email === 'ann@pivotscl.com')
+  osAnswer = () => new Response(JSON.stringify({ photos: [null] }))
+  ok('no photo on the staff record: says so', JSON.stringify(await (await get('ann@pivotscl.com', 'photos=me')).json()) === '{"photo":null}')
+  ok('sign-in needed for it', (await get(null as never, 'photos=me')).status === 401)
   osAsked = null
   ok('administrators only', (await get('ann@pivotscl.com', 'photos=1')).status === 403 && osAsked === null)
 }

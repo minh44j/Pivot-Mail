@@ -463,7 +463,7 @@ function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertB
   const swipes = useSwipes()
   const [pick, setPick] = useState<null | 'right' | 'left'>(null)
   const [notes, setNotes] = useState(false)
-  const [noPhoto, setNoPhoto] = useState(false)
+  const [noPhoto, setNoPhoto] = useState('')
   const label = (a: SwipeAction) => SWIPE_CHOICES.find((c) => c.id === a)?.label ?? ''
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent)
   const installed = document.documentElement.classList.contains('installed')
@@ -477,7 +477,7 @@ function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertB
   return (
     <div className="ph-you">
       <div className="ph-card ph-me">
-        {bar.userPicture && !noPhoto ? <img src={bar.userPicture} alt="" referrerPolicy="no-referrer" onError={() => setNoPhoto(true)} /> : <span className="ph-ava" data-all>{initials(bar.userName)}</span>}
+        {bar.userPicture && noPhoto !== bar.userPicture ? <img src={bar.userPicture} alt="" referrerPolicy="no-referrer" onError={() => setNoPhoto(bar.userPicture ?? '')} /> : <span className="ph-ava" data-all>{initials(bar.userName)}</span>}
         <span>
           <strong>{bar.userName}</strong>
           <small>{bar.signedInAs ?? 'Preview'}</small>

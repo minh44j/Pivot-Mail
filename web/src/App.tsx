@@ -1,5 +1,6 @@
 /* oxlint-disable react/preserve-manual-memoization -- the React Compiler is not part of this build; the rule only notes that it would skip this large component */
 import type { GMessage } from './gmail/mime'
+import { useMyPhoto } from './components/PersonPic'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue, startTransition } from 'react'
 import type { OsSignaturePerson } from './auth'
 import type { CSSProperties } from 'react'
@@ -174,7 +175,7 @@ async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
   forgetAnswers()
-  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.folders.open']) platform.storage.remove(k)
+  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.photo', 'pm.folders.open']) platform.storage.remove(k)
 }
 
 const bareId = (s: string): string => s.replace(/[<>\s]/g, '')
@@ -423,6 +424,7 @@ export default function App() {
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null)
   const [authError, setAuthError] = useState<string | null>(() => new URLSearchParams(window.location.search).get('auth_error'))
   // A signed-in person's role comes from the server (the preview is an administrator).
+  const myPhoto = useMyPhoto(authUser?.email)
   const role: 'admin' | 'staff' = authUser && authUser.role !== 'admin' ? 'staff' : 'admin'
   const [netOnline, setOnline] = useState(() => navigator.onLine)
   const [sim, setSim] = useState<Problem | null>(null)
@@ -4417,7 +4419,7 @@ export default function App() {
     weather,
     subtitle: authUser?.title?.trim() || [authUser ? (role === 'admin' ? 'Administrator' : 'Staff') : 'Preview', authUser ? (authUser.company === 'tmc' ? 'Pivot Travel Management' : 'Pivot Shipping') : ''].filter(Boolean).join(' · '),
     userName: authUser?.name?.trim() || (authUser ? authUser.email.split('@')[0] ?? '' : 'Staff'),
-    userPicture: authUser?.picture,
+    userPicture: myPhoto ?? authUser?.picture,
     history: noticeLog,
     unseen: noticeLog.filter((h) => h.id > seenLog).length,
     onSeen: () => setSeenLog(noticeLog[0]?.id ?? seenLog),

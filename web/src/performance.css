@@ -102,7 +102,7 @@
 .pf-dot.last b { color: var(--label); font-weight: var(--fw-strong); }
 .pf-axis { position: relative; height: 22px; }
 .pf-axis span { position: absolute; top: 6px; translate: -50% 0; color: var(--label-2); font-size: var(--fs-small); line-height: 16px; white-space: nowrap; }
-.pf-axis span.last { color: var(--label); font-weight: var(--fw-strong); }
+.pf-axis span.last { translate: -38% 0; color: var(--label); font-weight: var(--fw-strong); }
 
 /* heartbeats */
 .pf-row { display: grid; align-items: center; gap: 12px; width: 100%; min-height: 28px; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }

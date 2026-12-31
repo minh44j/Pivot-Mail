@@ -3669,7 +3669,9 @@ a.btn.google.real:hover {
   color: var(--label);
 }
 .tp-avatar-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand-green-tint); color: var(--good-ink); font-size: var(--fs-small); font-weight: var(--fw-strong); }
-.account-head { line-height: 1.35; }
+.account-head { display: flex; align-items: center; gap: 12px; line-height: 1.35; }
+.account-head > span:last-child { min-width: 0; }
+:root:root:root:root .account-head :is(.tp-avatar-icon, .tp-photo) { flex: none; width: 48px; height: 48px; font-size: var(--fs-title); border-radius: 50%; }
 .account-head strong { font-size: var(--fs-title); }
 .hist { display: flex; align-items: flex-start; gap: 8px; }
 .hist small { flex: none; color: var(--label-2); }

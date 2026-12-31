@@ -338,11 +338,14 @@ function AccountMenu({ p, side }: Part) {
             {(close) => (
               <>
                 <div className="menu-note account-head">
-                  <strong>
-                    {greeting()}, {first}
-                  </strong>
-                  {p.signedInAs && <small className="block">{p.signedInAs}</small>}
-                  <small className="block">{p.role === 'admin' ? 'Administrator' : 'Staff'}</small>
+                  <Avatar name={p.userName} picture={p.userPicture} />
+                  <span>
+                    <strong>
+                      {greeting()}, {first}
+                    </strong>
+                    {p.signedInAs && <small className="block">{p.signedInAs}</small>}
+                    <small className="block">{p.role === 'admin' ? 'Administrator' : 'Staff'}</small>
+                  </span>
                 </div>
                 <div className="menu-sep" role="separator" />
                 {p.role === 'admin' && (
@@ -472,11 +475,11 @@ export function Toolbar(p: BarProps) {
   )
 }
 
-/** The person's photo from their Google sign-in; their initials when there is none or it does not load. */
+/** The person's photo: the one on their staff record in Pivot OS, else from their Google sign-in; their initials when there is none or it does not load. */
 function Avatar({ name, picture }: { name: string; picture?: string }) {
-  const [failed, setFailed] = useState(false)
-  if (picture && !failed)
-    return <img className="tp-avatar-icon tp-photo" src={picture} alt="" referrerPolicy="no-referrer" width={34} height={34} onError={() => setFailed(true)} />
+  const [failed, setFailed] = useState('')
+  if (picture && failed !== picture)
+    return <img className="tp-avatar-icon tp-photo" src={picture} alt="" referrerPolicy="no-referrer" width={34} height={34} draggable={false} onError={() => setFailed(picture)} />
   return (
     <span className="tp-avatar-icon" aria-hidden="true">
       {name.trim() ? initials(name) : <Icon name="user" size={16} />}
