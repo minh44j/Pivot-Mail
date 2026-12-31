@@ -362,7 +362,8 @@ export default function App() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
-  const [ctx, setCtx] = useState<{ id: string; x: number; y: number } | null>(null)
+  /** `short`: opened with the right mouse button, only the everyday actions; the whole menu stands behind the "…" of a mail (Minhaj, 2026-12-31). */
+  const [ctx, setCtx] = useState<{ id: string; x: number; y: number; short?: boolean } | null>(null)
   const [refOpen, setRefOpen] = useState(false)
   const [refAnchor, setRefAnchor] = useState<RefAnchor | null>(null)
   const [help, setHelp] = useState(false)
@@ -3592,6 +3593,12 @@ export default function App() {
   const rowsFor = (id: string): string[] => (multi && pickedRows.includes(id) ? pickedRows : [id])
 
   const rowsToMids = (rowIds: string[]): string[] => midsOfRows(messages, rowIds, threaded)
+  /** What the list shows: a conversation carries its flag on the mail its row stands for, never on every mail in it. */
+  const flagShown = (rowIds: string[]): boolean => {
+    const ids = new Set(rowIds)
+    const shown = messages.filter((m) => ids.has(m.id))
+    return shown.length > 0 && shown.every((m) => m.flagged)
+  }
   /** Every message behind the ticked rows, worked out once per render (it was worked out again for every message). */
   const pickedMidSet = multi ? new Set(rowsToMids(pickedRows)) : EMPTY_SET
 
@@ -3652,6 +3659,10 @@ export default function App() {
     const ids = new Set(mids)
     const patchLocal = (f: (m: Message) => Partial<Message>) => setMessages((prev) => prev.map((m) => (ids.has(m.id) ? { ...m, ...f(m) } : m)))
     const newest = new Set(threads.map((t) => `${t.accountId}:${t.newestGid}`))
+    // The mails the rows stand for: they get the flag. (The newest of a conversation can be one's own answer, which the Inbox does not show.)
+    const heads = group.filter((m) => rowIds.includes(m.id))
+    const headIds = new Set(heads.map((m) => m.id))
+    const star = (on: boolean) => byAccount((acc) => labelsOn(acc, heads.filter((m) => m.accountId === acc).map(gid), on ? ['STARRED'] : [], on ? [] : ['STARRED']))
     const byAccount = (fn: (accountId: string, ts: typeof threads) => Promise<unknown>) => Promise.all([...new Set(threads.map((t) => t.accountId))].map((acc) => fn(acc, threads.filter((t) => t.accountId === acc))))
 
     let label = ''
@@ -3717,8 +3728,7 @@ export default function App() {
         break
       }
       case 'toggleFlag': {
-        const unflag = group.every((m) => m.flagged)
-        if (unflag) {
+        if (flagShown(rowIds)) {
           const was = group.filter((m) => m.flagged).map((m) => m.id)
           label = 'Flag removed'
           updateMeta(mids, { dueAt: undefined })
@@ -3727,9 +3737,9 @@ export default function App() {
           inverse = async () => void (await byAccount((acc) => labelsOn(acc, was.filter((i) => i.startsWith(`${acc}:`)).map((i) => i.slice(acc.length + 1)), ['STARRED'], [])))
         } else {
           label = 'Flagged'
-          patchLocal((m) => (newest.has(m.id) ? { flagged: true } : {}))
-          remote = () => byAccount((acc, ts) => labelsOn(acc, ts.map((t) => t.newestGid), ['STARRED'], []))
-          inverse = async () => void (await byAccount((acc, ts) => labelsOn(acc, ts.map((t) => t.newestGid), [], ['STARRED'])))
+          patchLocal((m) => (headIds.has(m.id) ? { flagged: true } : {}))
+          remote = () => star(true)
+          inverse = async () => void (await star(false))
         }
         finish = () => undefined
         break
@@ -3787,12 +3797,12 @@ export default function App() {
       case 'followup': {
         // The flag is Gmail's star (seen everywhere); the date stays on this device.
         label = op.due ? `Follow up ${fmtWhen(op.due)}` : 'Flagged'
-        updateMeta(mids.filter((i) => newest.has(i)), { dueAt: op.due ?? undefined })
-        patchLocal((m) => (newest.has(m.id) ? { flagged: true, dueAt: op.due ?? undefined } : {}))
-        remote = () => byAccount((acc, ts) => labelsOn(acc, ts.map((t) => t.newestGid), ['STARRED'], []))
+        updateMeta([...headIds], { dueAt: op.due ?? undefined })
+        patchLocal((m) => (headIds.has(m.id) ? { flagged: true, dueAt: op.due ?? undefined } : {}))
+        remote = () => star(true)
         inverse = async () => {
           updateMeta(mids, { dueAt: undefined })
-          await byAccount((acc, ts) => labelsOn(acc, ts.map((t) => t.newestGid), [], ['STARRED']))
+          await star(false)
         }
         break
       }
@@ -4104,7 +4114,7 @@ export default function App() {
         patch(mids, { unread: !op.read })
         break
       case 'toggleFlag':
-        patch(mids, group.every((m) => m.flagged) ? { flagged: false, dueAt: undefined } : { flagged: true })
+        patch(mids, flagShown(rowIds) ? { flagged: false, dueAt: undefined } : { flagged: true })
         break
       case 'snooze':
         patch(mids, { folder: 'snoozed', snoozedUntil: op.until })
@@ -4225,17 +4235,38 @@ export default function App() {
     const mids = new Set(rowsToMids(rowIds))
     const group = messages.filter((x) => mids.has(x.id))
     const anyUnread = group.some((x) => x.unread)
-    const allFlagged = group.every((x) => x.flagged)
+    const allFlagged = flagShown(rowIds)
     const targets = (['inbox', 'archive', 'deleted'] as const).filter((f) => f !== m.folder)
     const out: MenuEntry[] = []
+    const readItem: MenuEntry = { type: 'item', label: anyUnread ? 'Mark as read' : 'Mark as unread', icon: 'eye', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'toggleRead' }) }
+    const flagItem: MenuEntry = { type: 'item', label: allFlagged ? 'Remove flag' : 'Flag', icon: 'flag', tone: 'orange', onSelect: () => runOp(rowIds, { kind: 'toggleFlag' }) }
+    const colourItem: MenuEntry = { type: 'colour', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }), onNew: () => setNewFilter({ rowIds, x: ctx.x, y: ctx.y }) }
+    const snoozeItem: MenuEntry = { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' }
+    const answers: MenuEntry[] = [
+      { type: 'item', label: 'Reply', icon: 'reply', tone: 'blue', hint: 'R', onSelect: () => reply(false, m) },
+      { type: 'item', label: 'Reply all', icon: 'replyAll', tone: 'blue', hint: 'A', onSelect: () => reply(true, m) },
+      { type: 'item', label: 'Forward', icon: 'forward', tone: 'blue', hint: 'F', onSelect: () => forward(m) },
+    ]
+    if (ctx.short && wide) {
+      const go = (id: 'inbox' | 'archive' | 'deleted', label: string, icon: 'inbox' | 'archive' | 'trash' | 'safe'): MenuEntry => ({ type: 'item', label, icon, danger: id === 'deleted', onSelect: () => runOp(rowIds, { kind: 'move', target: { accountId: m.accountId, kind: 'folder', id } }) })
+      return [
+        ...(bulkMode ? [{ type: 'head', label: `${rowIds.length} ${threaded ? 'conversations' : 'mails'} selected` } as MenuEntry] : [...answers, { type: 'sep' } as MenuEntry]),
+        readItem,
+        flagItem,
+        colourItem,
+        snoozeItem,
+        { type: 'sep' },
+        ...(m.folder === 'junk' ? [go('inbox', 'Not junk', 'safe')] : m.folder === 'archive' || m.folder === 'deleted' ? [go('inbox', 'Move to Inbox', 'inbox')] : []),
+        ...(m.folder !== 'archive' ? [go('archive', 'Archive', 'archive')] : []),
+        ...(m.folder !== 'deleted' ? [go('deleted', 'Delete', 'trash')] : []),
+      ]
+    }
     // The phone's own screen already has Reply and Forward; it has no second window.
     const phoneHas = new Set(['Reply', 'Reply all', 'Forward', 'Open in new window'])
     if (bulkMode) out.push({ type: 'head', label: `${rowIds.length} conversations selected` })
     else
       out.push(
-        { type: 'item', label: 'Reply', icon: 'reply', tone: 'blue', hint: 'R', onSelect: () => reply(false, m) },
-        { type: 'item', label: 'Reply all', icon: 'replyAll', tone: 'blue', hint: 'A', onSelect: () => reply(true, m) },
-        { type: 'item', label: 'Forward', icon: 'forward', tone: 'blue', hint: 'F', onSelect: () => forward(m) },
+        ...answers,
         { type: 'item', label: 'Forward as attachment', icon: 'clip', tone: 'blue', onSelect: () => void forwardAsAttachment(m) },
         { type: 'item', label: 'Copy email', icon: 'copy', tone: 'purple', onSelect: () => void copyEmail(m) },
         { type: 'item', label: 'Copy subject', icon: 'copy', onSelect: () => void platform.copyText(m.subject).then((ok) => showToast(ok ? 'Subject copied' : 'Copy was blocked by the browser')) },
@@ -4249,11 +4280,11 @@ export default function App() {
         { type: 'sep' },
       )
     out.push(
-      { type: 'item', label: anyUnread ? 'Mark as read' : 'Mark as unread', icon: 'eye', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'toggleRead' }) },
-      { type: 'item', label: allFlagged ? 'Remove flag' : 'Flag', icon: 'flag', tone: 'orange', onSelect: () => runOp(rowIds, { kind: 'toggleFlag' }) },
-      { type: 'colour', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }), onNew: () => setNewFilter({ rowIds, x: ctx.x, y: ctx.y }) },
+      readItem,
+      flagItem,
+      colourItem,
       { type: 'item', label: 'Follow up…', icon: 'flag', tone: 'orange', onSelect: () => setWhen({ mode: 'followup', rowIds }) },
-      { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
+      snoozeItem,
       { type: 'item', label: m.pinned ? 'Unpin' : 'Pin to top', icon: 'pin', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'pin' }) },
       { type: 'item', label: 'Ignore conversation', icon: 'trash', tone: 'red', onSelect: () => runOp(rowIds, { kind: 'ignore' }), disabled: m.folder === 'deleted' || m.folder === 'drafts' },
       m.folder === 'junk'
@@ -4469,7 +4500,7 @@ export default function App() {
         e.preventDefault()
         const el = document.querySelector<HTMLElement>('.row.sel')
         const r = el?.getBoundingClientRect()
-        setCtx({ id: selectedRow.msg.id, x: (r?.left ?? 240) + 48, y: (r?.bottom ?? 200) - 8 })
+        setCtx({ id: selectedRow.msg.id, x: (r?.left ?? 240) + 48, y: (r?.bottom ?? 200) - 8, short: true })
       } else if (k === 'Enter' && selectedRow && selectedRow.msg.folder === 'drafts') {
         e.preventDefault()
         openDraft(selectedRow.msg)
@@ -4947,9 +4978,9 @@ export default function App() {
           kidSelected={single && single === selectedId ? single : null}
           onToggle={toggleRow}
           onBack={() => setView('folders')}
-          onContext={(id, x, y) => {
+          onContext={(id, x, y, full) => {
             // The menu comes first; opening the mail behind it (it can be a heavy one) waits its turn instead of delaying the menu.
-            setCtx({ id, x, y })
+            setCtx({ id, x, y, short: !full })
             if (!(multi && pickedRows.includes(id))) startTransition(() => select(id))
           }}
           onRowAction={rowAction}
@@ -4975,7 +5006,7 @@ export default function App() {
             count={pickedRows.length}
             subjects={pickedRows.map((id) => rows.find((r) => r.msg.id === id)?.msg.subject ?? '')}
             anyUnread={pickedMidSet.size > 0 && messages.some((m) => pickedMidSet.has(m.id) && m.unread)}
-            allFlagged={messages.filter((m) => pickedMidSet.has(m.id)).every((m) => m.flagged)}
+            allFlagged={flagShown(pickedRows)}
             onDelete={() => runOp(pickedRows, { kind: 'delete' })}
             onArchive={() => runOp(pickedRows, { kind: 'archive' })}
             onMove={() => setJump('move')}

@@ -43,7 +43,8 @@ interface Props {
   kidSelected?: string | null
   onToggle: (id: string) => void
   onBack: () => void
-  onContext: (id: string, x: number, y: number) => void
+  /** `full`: from the "…" of a row, the whole menu */
+  onContext: (id: string, x: number, y: number, full?: boolean) => void
   onRowAction: (id: string, action: 'delete' | 'archive' | 'flag' | 'unread') => void
   emptyText: string
   /** What the empty list looks like: picks the picture and the short hint */
@@ -396,7 +397,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
               aria-haspopup="menu"
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect()
-                onContext(msg.id, r.left - 180, r.bottom + 4)
+                onContext(msg.id, r.left - 180, r.bottom + 4, true)
               }}
             >
               <Icon name="more" size={15} />
