@@ -116,7 +116,7 @@ export async function POST(req: Request): Promise<Response> {
 
     if (b.kind === 'sendproblem') {
       const code = Number.isInteger(b.code) && (b.code as number) >= 0 && (b.code as number) < 1000 ? b.code : -1
-      const stage = b.stage === 'draft' ? 'draft' : 'send'
+      const stage = b.stage === 'draft' || b.stage === 'sync' ? b.stage : 'send'
       const attempts = Number.isInteger(b.attempts) ? Math.min(Math.max(b.attempts as number, 0), 9999) : -1
       const why = typeof b.why === 'string' ? b.why.replace(/[^a-z0-9 ._-]/gi, '').slice(0, 60) : ''
       console.error(`[pivot-mail] send problem: user=${me.email} stage=${stage} code=${code} attempts=${attempts} refused=${b.refused === true} why=${why}`)

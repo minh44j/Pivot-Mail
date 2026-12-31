@@ -94,6 +94,9 @@ Fast means no waiting; the movements themselves keep their soft timings. After a
   conversation). It never waits for a sync or looks through mailboxes.
 - Mailboxes sync, poll and open **side by side**, never one after another; one key request per mailbox (all through `gmail/client.ts`); the
   newest 100 are shown before the rest is asked for; the top 8 mails are fetched ahead when things are quiet.
+- **Google's allowance** (his report 2026-12-31, "too many requests"): 6,000 units a MINUTE for each person, all devices together, and the prices of May 2026 (a mail's headers 20, with its text 60, a conversation 40 / 120); projects younger than May 2026, like ours, have no other. All in `spend` /
+  `costOf` (`gmail/client.ts`): a person first, syncing next, counting answers last. Anything new that asks Gmail goes through there. The newest 100 are re-read only where the change log does not reach back, else 20. Check: `audit/tools/quota.cjs`.
+- **Trouble at Google is never shown** ("even there is an error - it shouldnt show", same day): no line, no banner; it tries again by itself, and "Synced 18:42" at the foot tells the time. Only "You are offline" and a mailbox that must be signed in again are said. For us: one line an hour in the server log (`stage=sync`).
 - **Drawing**: thousands of mails are gone through at every change, so no `localeCompare` on dates (`newestFirst`), no new `Intl` / `toLocale…`
   per row, counts in one `useMemo`, no joined-text keys. Never wrap `setMessages` in `startTransition` (it goes round without end with the
   layout effect for scheduled mails: React error 185).

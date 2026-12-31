@@ -2912,19 +2912,6 @@ kbd {
   background: var(--warn-bg);
   color: var(--warn-ink);
 }
-.status-banner.syncfail {
-  background: var(--bad-bg);
-  color: var(--bad-ink);
-}
-.status-banner.ratelimit {
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-}
-.status-banner .link {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-}
 .list-error {
   display: flex;
   flex-direction: column;

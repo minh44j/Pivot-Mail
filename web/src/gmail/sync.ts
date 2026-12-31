@@ -101,7 +101,7 @@ export async function syncQuery(p: {
     const need = xs.filter((x, i) => i + from < refresh || !known.has(`${p.accountId}:${x.id}`))
     for (let i = 0; i < need.length; i += 40) {
       if (p.isCancelled?.()) return false
-      const got = await getMetadataMany(p.accountId, need.slice(i, i + 40).map((x) => x.id), p.now)
+      const got = await getMetadataMany(p.accountId, need.slice(i, i + 40).map((x) => x.id), p.now && from + i < 80) // (the first screens of a search go first, the rest behind)
       const msgs = got.map((g) => toMessage(p.accountId, g, p.labelNames)).filter((m): m is Message => m !== null)
       for (const m of msgs) m.hasAttachments = withAtt.has(m.id.split(':')[1] ?? '')
       p.onBatch(msgs)

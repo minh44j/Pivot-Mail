@@ -1,36 +1,11 @@
 import { Icon } from './Icon'
 
-interface BannerProps {
-  kind: 'offline' | 'syncfail' | 'ratelimit'
-  detail?: string
-  /** Real mail: changes and sending need a connection (nothing is queued) */
-  real?: boolean
-  last: Date
-  seconds: number
-  busy: boolean
-  onRetry: () => void
-}
-
-/** One slim banner under the toolbar. Polite live region so screen readers hear it once. */
-export function StatusBanner({ kind, detail, real, last, seconds, busy, onRetry }: BannerProps) {
-  const time = last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  const text =
-    kind === 'offline'
-      ? real
-        ? 'You are offline. Reading works. Mail you send goes when you are back online.'
-        : 'You are offline. You can keep reading and organising. Changes sync when you reconnect, and sending waits until then.'
-      : kind === 'syncfail'
-        ? `Couldn't sync with Google${detail ? ` (${detail})` : ''}. Showing mail from ${time}.`
-        : `Google is limiting requests. Sync is paused and retries automatically in ${seconds}s.`
+/** Only "you are offline" is said; trouble at Google never is (Minhaj, 2026-12-31). Polite live region so screen readers hear it once. */
+export function StatusBanner({ real }: { /** Real mail: changes and sending need a connection */ real?: boolean }) {
   return (
-    <div className={`status-banner ${kind}`} role="status" aria-live="polite">
-      <Icon name={kind === 'offline' ? 'lock' : kind === 'ratelimit' ? 'bell' : 'important'} size={16} />
-      <span className="grow">{text}</span>
-      {kind !== 'offline' && (
-        <button type="button" className="link" onClick={onRetry} disabled={busy}>
-          {busy ? 'Retrying…' : kind === 'ratelimit' ? 'Retry now' : 'Retry'}
-        </button>
-      )}
+    <div className="status-banner offline" role="status" aria-live="polite">
+      <Icon name="lock" size={16} />
+      <span className="grow">{real ? 'You are offline. Reading works. Mail you send goes when you are back online.' : 'You are offline. You can keep reading and organising. Changes sync when you reconnect, and sending waits until then.'}</span>
     </div>
   )
 }

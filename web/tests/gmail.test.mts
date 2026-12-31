@@ -2,7 +2,7 @@ import { looksTwiceRead } from '../src/arabicFix'
 import { decodeWords, extractBodies, folderOf, parseAddresses, b64urlToBytes } from '../src/gmail/mime'
 import type { GMessage, GPart } from '../src/gmail/mime'
 import { toMessage, unescapeSnippet, unsubscribeOf } from '../src/gmail/map'
-import { buildBatch, parseBatch, costOf, spend, slowDown, resetBudgets, BURST_UNITS, RATE_UNITS_PER_SECOND, ACTION_DEBT, sendRaw, GmailError, SEND_UNCONFIRMED } from '../src/gmail/client'
+import { buildBatch, parseBatch, costOf, spend, slowDown, resetBudgets, CAPS, GOOGLE_PER_MINUTE, sendRaw, GmailError, SEND_UNCONFIRMED } from '../src/gmail/client'
 
 let pass = 0, fail = 0
 const ok = (n: string, c: boolean) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + n) }
@@ -178,59 +178,39 @@ ok('several Reply-To addresses are all kept', rt?.replyTo?.length === 2)
   ok('batch answer without a boundary is refused (the app then falls back to one by one)', threw)
 }
 
-// ---- staying under Gmail's speed limit (regression 2026-11-19: "too many requests" while 4 mailboxes did their first sync)
-ok('costs follow Gmail\'s table: list/get 5, conversation 10, history 2, labels 1, send 100, batchModify 50', costOf('GET', '/messages') === 5 && costOf('GET', '/messages/abc') === 5 && costOf('GET', '/threads/t1') === 10 && costOf('GET', '/history') === 2 && costOf('GET', '/labels') === 1 && costOf('POST', '/messages/send') === 100 && costOf('POST', '', ) === 100 && costOf('POST', '/messages/batchModify') === 50 && costOf('POST', '/threads/t1/modify') === 10)
-// 2026-11-23: background 80/s + burst 400, actions up to 400 below zero: in any 5 s one copy of the app stays under Gmail's
-// 1,250 even with a search in the middle of the first sync (at 150/500 the sync alone filled it and the search was refused).
-ok('one copy of the app, sync and actions together, stays under Gmail\'s 1,250 units per 5 s', BURST_UNITS + RATE_UNITS_PER_SECOND * 5 + ACTION_DEBT <= 1250)
-ok('...and the background sync alone leaves room for others on a shared mailbox (under 100 a second)', RATE_UNITS_PER_SECOND < 100)
+// ---- staying under Google's allowance (regression 2026-11-19: "too many requests" while 4 mailboxes did their first sync; 2026-12-31: the
+// table of before May 2026 was still used here, four times too cheap, and people saw "too many requests" again and again).
+ok('costs follow Google\'s table of May 2026', costOf('GET', '/messages') === 5 && costOf('GET', '/messages/abc', 'metadata') === 20 && costOf('GET', '/messages/abc', 'full') === 60 && costOf('GET', '/messages/abc', 'raw') === 60 && costOf('GET', '/threads/t1', 'metadata') === 40 && costOf('GET', '/threads/t1', 'full') === 120 && costOf('GET', '/history') === 2 && costOf('GET', '/labels') === 1 && costOf('POST', '/messages/send') === 100 && costOf('POST', '') === 100)
+ok('everything together stays under 6,000 a minute; the background leaves room for a person', GOOGLE_PER_MINUTE === 6000 && Math.max(...Object.values(CAPS)) < 6000 && CAPS.sync + 1500 <= CAPS.now && CAPS.spare < CAPS.sync)
 {
-  resetBudgets()
+  resetBudgets(1500) // a "minute" of 1.5 s
   const t0 = Date.now()
-  for (let i = 0; i < 80; i++) await spend('A', 5) // the newest 80 messages: the burst, at once
-  const burstMs = Date.now() - t0
-  const t1 = Date.now()
-  for (let i = 0; i < 16; i++) await spend('A', 5) // 80 more units: about a second at 80 a second
-  const paced = Date.now() - t1
-  ok(`the first 80 messages go at once (${burstMs} ms), then the pace is held (80 units took ${paced} ms)`, burstMs < 50 && paced >= 850 && paced < 1300)
-  const t2 = Date.now(); await spend('B', 5)
-  ok('each mailbox has its own budget', Date.now() - t2 < 20)
-  slowDown('B', 700)
-  const t3 = Date.now(); await spend('B', 1)
-  ok('"slow down" from Gmail pauses that whole mailbox', Date.now() - t3 >= 650)
+  for (let i = 0; i < CAPS.sync / 400; i++) await spend('A', 400) // the newest 180 mails
+  ok('the first 180 mails go at once', Date.now() - t0 < 50)
+  const t1 = Date.now(); await spend('A', 400)
+  const waited = Date.now() - t1
+  ok(`then the background waits until the minute has passed (${waited} ms of 1500)`, waited >= 1300 && waited < 1800)
+  resetBudgets(1500)
+  await spend('A', CAPS.sync)
+  const t2 = Date.now(); await spend('A', 120, 'now'); await spend('A', 100, 'now'); await spend('A', 2)
+  ok('a person opening or sending, and "is there new mail?", never wait behind it', Date.now() - t2 < 30)
+  const t3 = Date.now(); await spend('B', 400)
+  ok('each mailbox has its own budget', Date.now() - t3 < 20)
+  let no = false
+  await spend('A', 120, 'maybe').catch(() => (no = true))
+  ok('mail fetched early is left out when there is no room', no)
+  const t4 = Date.now(); await spend('C', 1000); await spend('C', 400, 'spare')
+  ok('counting for Staff performance waits while anything else happens', Date.now() - t4 >= 1300)
   resetBudgets()
-}
-
-// ---- a person's action never waits behind the background sync (2026-11-22: "sending takes too much time").
-// A send costs 100 units; the sync's small requests (5 units) kept the budget near empty, and each time the send woke up a
-// small request had already taken the refill, so the send could wait as long as the sync ran.
-{
-  resetBudgets()
-  let running = true
-  let synced = 0
-  const worker = async () => {
-    while (running) {
-      await spend('S', 5)
-      synced++
-      await new Promise((r) => setTimeout(r, 1))
-    }
-  }
-  const workers = Array.from({ length: 8 }, () => worker())
-  await new Promise((r) => setTimeout(r, 600)) // the sync is busy and the burst is used up
-  const t0 = Date.now()
-  const sendDone = Promise.race([spend('S', 100, true).then(() => Date.now() - t0), new Promise<number>((r) => setTimeout(() => r(-1), 5000))])
-  const ms = await sendDone
-  ok(`send goes ahead of a busy sync (${ms} ms; -1 = still waiting after 5 s)`, ms >= 0 && ms < 300)
-  const before = synced
-  await new Promise((r) => setTimeout(r, 300))
-  ok(`...and the sync then pays for it: it slows down instead of overspending (${synced - before} requests in 0.3 s)`, synced - before <= 3)
-  const t1 = Date.now(); await spend('S', 100, true)
-  ok('even when the budget is already spent ahead, the next action still goes at once', Date.now() - t1 < 50)
-  running = false
-  await Promise.all(workers)
-  slowDown('S', 400)
-  const t2 = Date.now(); await spend('S', 100, true)
-  ok('but "slow down" from Gmail is still obeyed by actions too', Date.now() - t2 >= 350)
+  await spend('D', CAPS.now, 'now')
+  const t5 = Date.now(); await spend('D', 120, 'now')
+  const patience = Date.now() - t5
+  ok(`even with everything spent a person waits 1.5 s at most (${patience} ms)`, patience >= 1400 && patience < 1800)
+  slowDown('E', 500)
+  const t6 = Date.now(); await spend('E', 100, 'now')
+  const p1 = Date.now() - t6
+  await spend('E', 20)
+  ok(`"slow down" from Google pauses that whole mailbox, the background twice as long (${p1}, ${Date.now() - t6} ms)`, p1 >= 450 && p1 < 700 && Date.now() - t6 >= 950)
   resetBudgets()
 }
 

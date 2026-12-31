@@ -137,26 +137,17 @@ import type { Look, Shade } from './themes'
 const POLL_VISIBLE_MS = 5_000
 
 /** Short, plain reason shown in the sync banner (and logged) so a failure can be told apart from the next one. */
-const BUSY_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'RESOURCE_EXHAUSTED'])
-/** What Google's reason words mean, in plain language. */
-const REASONS: Record<string, string> = {
-  dailyLimitExceeded: 'the daily request limit of this app was reached',
-  quotaExceeded: 'a quota was reached',
-  accessNotConfigured: 'the Gmail API is switched off for this app in Google Cloud',
-  SERVICE_DISABLED: 'the Gmail API is switched off for this app in Google Cloud',
-  domainPolicy: 'your Google Workspace administrator blocks this app',
-  forbidden: 'Google says this account may not do that',
-  appNotAuthorizedToFile: 'the app is not allowed to use this mailbox',
-}
-function describeError(e: unknown): string {
+/**
+ * Mail that could not be fetched is never announced (Minhaj, 2026-12-31: "even there is an error - it shouldnt show"): it is tried again by
+ * itself, and the time beside "Synced" at the foot of the list says how old the list is. For us a line in the server's log, once an hour
+ * at most: who, and Google's code; nothing of a mail.
+ */
+let noted = 0
+function noteTrouble(e: unknown): void {
   console.warn('Pivot Mail sync problem', e)
-  if (e instanceof GmailError) {
-    const why = REASONS[e.reason]
-    if (e.status === 429 || (e.status === 403 && BUSY_REASONS.has(e.reason))) return 'Google says there were too many requests for a moment. It will try again by itself'
-    if (e.status === 403) return `Google refused the request (403${e.reason ? `: ${why ?? e.reason}` : ''})`
-    return `Google answered with error ${e.status}${e.reason ? ` (${e.reason})` : ''}`
-  }
-  return 'the connection to Google failed'
+  if (!(e instanceof GmailError) || Date.now() - noted < 3_600_000) return
+  noted = Date.now()
+  void fetch('/api/activity', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'sendproblem', code: e.status, stage: 'sync', attempts: 1, refused: false, why: e.reason }) }).catch(() => undefined)
 }
 
 const stamp = (): number => Date.now()
@@ -437,7 +428,6 @@ export default function App() {
   const [netOnline, setOnline] = useState(() => navigator.onLine)
   const [sim, setSim] = useState<Problem | null>(null)
   const [retrying, setRetrying] = useState(false)
-  const [wait, setWait] = useState(30)
   const online = netOnline && sim !== 'offline'
   const [syncing, setSyncing] = useState(false)
   const [lastSync, setLastSync] = useState(() => new Date())
@@ -715,7 +705,6 @@ export default function App() {
   /** True when the server is connected to Pivot OS: numbers and pick-lists then come from there. */
   const [osLinked, setOsLinked] = useState(false)
   const [osFacts, setOsFacts] = useState<Record<string, OsFacts>>({})
-  const [syncDetail, setSyncDetail] = useState('')
   const [caseCompanies, setCaseCompanies] = useState<('scl' | 'tmc')[]>([])
   const loadCases = useCallback(async () => {
     casesAt.current = Date.now()
@@ -922,14 +911,19 @@ export default function App() {
     }
   }, [markReconnect])
 
+  const again = useRef<{ timer: number | undefined; tries: number }>({ timer: undefined, tries: 0 })
+  /** Mailboxes whose change log was lost: nothing about their mail can be assumed. */
+  const lost = useRef(new Set<string>())
+  const syncRef = useRef<(s: FolderSel, force?: boolean) => Promise<boolean>>(async () => false)
   /** Bring a folder (or the inboxes of all mailboxes, or a case) up to date. A newer choice cancels an older one still running. */
   const syncTarget = useCallback(
-    /** False when it failed (the banner then explains); "Sync now" reports it too. */
+    /** False when it failed (tried again by itself); only "Sync now" says so. */
     async (s: FolderSel, force = false): Promise<boolean> => {
       const accounts = realAccountsRef.current
       const jobs: { accountId: string; t: Target }[] =
         s.kind === 'all' ? accounts.map((x) => ({ accountId: x.id, t: { kind: 'folder', id: s.id } })) : [{ accountId: s.accountId, t: { kind: s.kind, id: s.id } }]
       const my = ++runId.current
+      window.clearTimeout(again.current.timer)
       setSyncing(true)
       /** One mailbox. Its folder on screen comes up to date whatever happens in the others. */
       const one = async ({ accountId, t }: { accountId: string; t: Target }): Promise<void> => {
@@ -948,10 +942,9 @@ export default function App() {
           known,
           labelNames: Object.fromEntries(labels.map((l) => [l.id, l.name])),
           isCancelled: () => runId.current !== my,
-          // The newest 100 are re-read the first time a folder is synced in this session (catches anything changed while the
-          // app was closed; batched, a few requests). After that Gmail's change log, followed every few seconds, brings
-          // read/flag/move changes, so re-reading them on every visit would only repeat that work.
-          refreshNewest: historyIds.current.has(accountId) && freshened.current.has(key) ? 0 : 100,
+          // What changed since the last visit, also while the app was closed, comes from Gmail's change log (followed every few seconds). So the
+          // first time a folder is opened in this session only its newest 20 are read again; all 100 where that log does not reach back.
+          refreshNewest: !historyIds.current.has(accountId) ? 100 : freshened.current.has(key) ? 0 : lost.current.has(accountId) ? 100 : 20,
           onBatch: mergeSoon,
           // A folder view also checks that nothing is listed here which Gmail has moved or deleted.
           reconcile: t.kind === 'folder' && ['inbox', 'sent', 'drafts', 'deleted', 'archive'].includes(t.id) ? { folder: t.id as Message['folder'], windowDays: t.id === 'drafts' ? 0 : acc.syncWindowDays } : undefined,
@@ -976,19 +969,23 @@ export default function App() {
       for (const { accountId, e } of failed) if (e instanceof GmailError && e.status === 401) markReconnect(accountId)
       if (failed.length === 0) {
         setLastSync(new Date())
-        setSim((v) => (v === 'syncfail' ? null : v))
+        again.current.tries = 0
         return true
       }
       const bad = failed.find(({ e }) => e instanceof GmailError && e.status === SESSION_ENDED) ?? failed.find(({ e }) => !(e instanceof GmailError && e.status === 401))
       if (bad?.e instanceof GmailError && bad.e.status === SESSION_ENDED) setSim('expired')
       else if (bad) {
-        setSyncDetail(describeError(bad.e))
-        setSim('syncfail')
+        noteTrouble(bad.e)
+        // Again by itself: after half a minute, then 1, 2, 4 minutes; another folder opened meanwhile takes its place.
+        again.current.timer = window.setTimeout(() => runId.current === my && void syncRef.current(s, true), Math.min(240_000, 30_000 * 2 ** again.current.tries++))
       }
       return false
     },
     [ensureLabels, mergeSoon, settleIn, markReconnect, dropGone],
   )
+  useEffect(() => {
+    syncRef.current = syncTarget
+  }, [syncTarget])
 
   /** Fetch the whole conversation (bodies, attachments) when it is opened. */
   const bccAsked = useRef(new Set<string>())
@@ -1017,7 +1014,7 @@ export default function App() {
       }
       try {
         const labels = await ensureLabels(m.accountId)
-        const full = await getThreadFull(m.accountId, m.threadId, !quiet)
+        const full = await getThreadFull(m.accountId, m.threadId, quiet ? (force ? 'sync' : 'maybe') : 'now')
         const names = Object.fromEntries(labels.map((l) => [l.id, l.name]))
         const msgs = full.map((g) => toMessage(m.accountId, g, names)).filter((x): x is Message => x !== null)
         mergeIn(msgs)
@@ -1083,7 +1080,10 @@ export default function App() {
         id,
         platform.cache.getMeta(`hist:${id}`).then((v) => {
           if (v) historyIds.current.set(id, v)
-          else return getProfile(id).then((p) => setHistory(id, p.historyId))
+          else {
+            lost.current.add(id)
+            return getProfile(id).then((p) => setHistory(id, p.historyId))
+          }
         }).catch(() => undefined),
       )
       void ensureLabels(id).catch(() => undefined)
@@ -1398,7 +1398,7 @@ export default function App() {
 
       let added: Message[] = []
       if (fetchIds.length > 0) {
-        const got = await getMetadataMany(accountId, fetchIds)
+        const got = await getMetadataMany(accountId, fetchIds, fetchIds.length <= 40) // (new mail goes first)
         awaited.current.settle(accountId, fetchIds, new Set(got.map((g) => g.id)), r, stamp())
         added = got.map((g) => toMessage(accountId, g, names)).filter((x): x is Message => x !== null)
         mergeIn(added)
@@ -1437,6 +1437,7 @@ export default function App() {
       let start = historyIds.current.get(a.id)
       if (!start) {
         start = (await getProfile(a.id)).historyId
+        lost.current.add(a.id)
         setHistory(a.id, start)
         return
       }
@@ -1444,6 +1445,7 @@ export default function App() {
       await stored.current.get(a.id) // a change to a mail this device holds must find it
       if (r === 'expired') {
         // Gmail no longer remembers that point: read the open folders again from scratch.
+        lost.current.add(a.id)
         setHistory(a.id, (await getProfile(a.id)).historyId)
         lastSynced.current.clear()
         freshened.current.clear() // nothing can be assumed: re-read the newest mail of every folder
@@ -1484,16 +1486,12 @@ export default function App() {
       }
       failStreak.current = 0
       setLastSync(new Date())
-      setSim((v) => (v === 'syncfail' ? null : v))
     } catch (e) {
       failStreak.current += 1
       if (e instanceof GmailError && e.status === SESSION_ENDED) setSim('expired')
       else if (e instanceof GmailError && e.status === 401) {
         /* the key is refreshed by the next call */
-      } else if (failStreak.current >= 3) {
-        setSyncDetail(describeError(e))
-        setSim('syncfail')
-      }
+      } else if (failStreak.current >= 3) noteTrouble(e)
     } finally {
       polling.current = false
     }
@@ -3497,24 +3495,11 @@ export default function App() {
     setRetrying(true)
     window.setTimeout(() => {
       setRetrying(false)
-      setSim((s) => (s === 'syncfail' || s === 'ratelimit' || s === 'listerror' ? null : s))
+      setSim((s) => (s === 'listerror' ? null : s))
       setLastSync(new Date())
       showToast('Back in sync')
     }, 1000)
   }
-  useEffect(() => {
-    if (sim !== 'ratelimit') return
-    let left = 30
-    const t = window.setInterval(() => {
-      left -= 1
-      setWait(left)
-      if (left <= 0) setSim(null)
-    }, 1000)
-    return () => {
-      window.clearInterval(t)
-      setWait(30)
-    }
-  }, [sim])
 
   // Real mailboxes: snoozed mail comes back to the Inbox, unread, when its time arrives (checked every 15 s).
   useEffect(() => {
@@ -4857,7 +4842,7 @@ export default function App() {
     </a>
     )}
     <div
-      className={`app${sim === 'offline' || !netOnline || sim === 'syncfail' || sim === 'ratelimit' ? ' has-banner' : ''}`}
+      className={`app${!online ? ' has-banner' : ''}`}
       data-density={density}
       style={paneStyle}
     >
@@ -4873,9 +4858,7 @@ export default function App() {
       ) : (
         noMailbox && <Toolbar {...bar} />
       )}
-      {(wide || noMailbox) && (!online || sim === 'syncfail' || sim === 'ratelimit') && (
-        <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
-      )}
+      {(wide || noMailbox) && !online && <StatusBanner real={realMode} />}
       {!wide && !noMailbox ? (
         <PhoneMail
           bar={bar}
@@ -4888,11 +4871,7 @@ export default function App() {
           subtitle={sel.kind === 'all' ? (accountList.length === 1 ? (accountList[0]?.email ?? '') : `${accountList.length} mailboxes`) : (accountList[selIndex]?.email ?? '')}
           sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
           onRefresh={refresh}
-          banner={
-            !online || sim === 'syncfail' || sim === 'ratelimit' ? (
-              <StatusBanner kind={!online ? 'offline' : sim === 'ratelimit' ? 'ratelimit' : 'syncfail'} real={realMode} detail={syncDetail} last={lastSync} seconds={wait} busy={retrying} onRetry={retry} />
-            ) : undefined
-          }
+          banner={online ? undefined : <StatusBanner real={realMode} />}
           rows={rows}
           accounts={sel.kind === 'all' || (query.trim() !== '' && accountList.length > 1) ? Object.fromEntries(accountList.map((x, i) => [x.id, { name: x.name, colour: accountColour(i) }])) : undefined}
           showFolder={query.trim() !== '' && searchIn === 'all'}

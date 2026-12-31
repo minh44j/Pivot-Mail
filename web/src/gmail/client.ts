@@ -74,98 +74,110 @@ interface Req {
   /** full address instead of the usual API base (media upload) */
   url?: string
   /** Something a person is waiting for: ahead of the background sync (see spend). Changes (anything but GET) always are. */
-  now?: boolean
+  now?: boolean | Tier
 }
+
+const tierOf = (now: boolean | Tier | undefined): Tier => (typeof now === 'string' ? now : now ? 'now' : 'sync')
 
 /* ---------- staying under Gmail's speed limit ---------- */
 
 /**
- * Gmail lets each mailbox spend about 250 "quota units" a second (a moving average over a few seconds); a message costs 5,
- * a send 100 (Google's published table). Above it Gmail answers "too many requests". Every request here first spends from
- * its mailbox's budget. The background sync gets 80 units a second with a burst of 400 (the newest 80 messages at once);
- * what a person is waiting for (send, search, open) may go up to 400 below zero on top. In any 5 seconds one copy of the app
- * therefore stays at or under 400 + 5×80 + 400 = 1,200 of Gmail's 1,250, and in normal use far below: room for a shared
- * mailbox open by several people and for a search or send in the middle of a sync (audit 2026-11-23: at 150/500 the sync
- * filled Gmail's allowance by itself, so the first search after opening was refused and waited ~3 s). When Gmail still
- * says "slow down", the whole mailbox pauses (not each request on its own, which made it worse).
+ * Google's allowance since 1 May 2026 for projects younger than that (ours is from November 2026): 6,000 "quota units" a MINUTE for each
+ * person, all devices together, and dearer requests (costOf). Until 31 December 2026 this file still counted with the old, cheaper table:
+ * it took four times too much, and Google answered "too many requests" (Minhaj: "why still there is error coming up").
+ *
+ * Every request first asks here. What was spent in the last minute decides:
+ *  now    what a person is waiting for (open, send, search), and every tiny question (5 units and less: is there new mail?)
+ *  sync   bringing folders up to date; leaves room for what a person does and for their phone
+ *  spare  counting answers for Staff performance: only while little else happens; it can take all day
+ *  maybe  mail fetched early, before anyone asked: only if there is room this moment, else not at all
  */
-export const RATE_UNITS_PER_SECOND = 80
-export const BURST_UNITS = 400
-/** How far below zero an action may take the budget */
-export const ACTION_DEBT = 400
-const buckets = new Map<string, { tokens: number; at: number; pausedUntil: number }>()
+export type Tier = 'now' | 'sync' | 'spare' | 'maybe'
+export const GOOGLE_PER_MINUTE = 6000
+export const CAPS: Record<Tier, number> = { now: 5400, sync: 3600, spare: 1200, maybe: 2400 }
+const MINUTE = 60_000
+/** A person never waits longer than this for our own counting; Google decides then. */
+const PATIENCE = 1500
+interface Budget {
+  spent: { at: number; units: number }[]
+  used: number
+  /** Google said "slow down": nothing at all until then… */
+  pausedUntil: number
+  /** …and only what a person waits for until then */
+  quietUntil: number
+}
+const buckets = new Map<string, Budget>()
+/** How long a minute is (tests make it short). */
+let minute = MINUTE
 
-function bucketOf(accountId: string) {
+function bucketOf(accountId: string): Budget {
   let b = buckets.get(accountId)
-  if (!b) {
-    b = { tokens: BURST_UNITS, at: Date.now(), pausedUntil: 0 }
-    buckets.set(accountId, b)
-  }
+  if (!b) buckets.set(accountId, (b = { spent: [], used: 0, pausedUntil: 0, quietUntil: 0 }))
   return b
 }
 
-/**
- * Waits until this mailbox may spend `units` (a request's cost), then spends them.
- *
- * `now` is for something a person just did (send, archive, open a mail): it goes at once and the budget may go below zero,
- * so the background sync waits to pay it back. Without it a send (100 units) could wait as long as the sync ran, because the
- * sync's small requests always took the refill first (2026-11-22, "sending takes too much time"). Gmail's own pause after
- * "too many requests" is still obeyed.
- */
-export async function spend(accountId: string, units: number, now = false): Promise<void> {
-  const need = Math.max(1, Math.min(units, BURST_UNITS))
+/** Waits until this mailbox may spend `units` (a request's cost), then spends them. */
+export async function spend(accountId: string, units: number, who: Tier = 'sync'): Promise<void> {
+  const tier: Tier = units <= 5 && who === 'sync' ? 'now' : who
+  const asked = Date.now()
   for (;;) {
     const b = bucketOf(accountId)
     const t = Date.now()
-    b.tokens = Math.min(BURST_UNITS, b.tokens + ((t - b.at) / 1000) * RATE_UNITS_PER_SECOND)
-    b.at = t
-    if (t < b.pausedUntil) {
-      await wait(b.pausedUntil - t)
+    while (b.spent[0] && b.spent[0].at <= t - minute) b.used -= b.spent.shift()?.units ?? 0
+    const held = Math.max(b.pausedUntil, tier === 'now' ? 0 : b.quietUntil) - t
+    if (held > 0) {
+      if (tier === 'maybe') throw new GmailError(429, 'not now')
+      await wait(held)
       continue
     }
-    // An action never pushes the debt past one burst: Gmail allows 250 a second, this budget runs at 150. When it would,
-    // it waits only until it fits under that floor again (it used to wait for the budget to refill to +need: a search's
-    // fifth batch after a folder sync waited 3.4 s instead of 0.07 s — audit 2026-11-23).
-    if (now) {
-      if (b.tokens - need >= -ACTION_DEBT) {
-        b.tokens -= need
-        return
-      }
-      await wait(Math.ceil(((need - ACTION_DEBT - b.tokens) / RATE_UNITS_PER_SECOND) * 1000))
-      continue
-    }
-    if (b.tokens >= need) {
-      b.tokens -= need
+    if (b.used + units <= CAPS[tier] || b.spent.length === 0 || (tier === 'now' && t - asked >= PATIENCE)) {
+      const last = b.spent[b.spent.length - 1]
+      if (last && t - last.at < minute / 240) last.units += units
+      else b.spent.push({ at: t, units })
+      b.used += units
       return
     }
-    await wait(Math.ceil(((need - b.tokens) / RATE_UNITS_PER_SECOND) * 1000))
+    if (tier === 'maybe') throw new GmailError(429, 'not now')
+    // Until enough of the last minute has passed.
+    let free = b.used + units - CAPS[tier]
+    let until = t
+    for (const x of b.spent) {
+      free -= x.units
+      until = x.at + minute
+      if (free <= 0) break
+    }
+    await wait(Math.max(20, tier === 'now' ? Math.min(until - t, PATIENCE - (t - asked)) : until - t))
   }
 }
 
-/** Gmail said "slow down": this mailbox sends nothing for `ms`, and starts again with an empty budget. */
+/** Google said "slow down": this mailbox sends nothing for a moment (4 s at most for a person), and the background keeps still for longer. */
 export function slowDown(accountId: string, ms: number): void {
   const b = bucketOf(accountId)
-  b.pausedUntil = Math.max(b.pausedUntil, Date.now() + ms)
-  b.tokens = 0
-  b.at = Date.now()
+  b.pausedUntil = Math.max(b.pausedUntil, Date.now() + Math.min(ms, 4000))
+  b.quietUntil = Math.max(b.quietUntil, Date.now() + ms * 2)
 }
 
 /** Tests only: forget every mailbox's budget. */
-export function resetBudgets(): void {
+export function resetBudgets(minuteMs = MINUTE): void {
   buckets.clear()
+  minute = minuteMs
 }
 
-/** What a request costs in Gmail's quota units (Gmail API usage-limits table). */
-export function costOf(method: string, path: string): number {
+/** What a request costs (Google's table of May 2026; what it does not say is guessed on the dear side). `format`: a mail with its text costs three times its headers. */
+export function costOf(method: string, path: string, format = ''): number {
   const p = path.replace(/\?.*$/, '')
+  const whole = format === 'full' || format === 'raw'
   if (/\/messages\/send$/.test(p) || /\/upload\//.test(p) || p === '') return 100
   if (/\/messages\/batchModify$/.test(p)) return 50
-  if (/\/threads\/[^/]+(\/modify|\/trash|\/untrash)?$/.test(p)) return 10
-  if (/\/drafts/.test(p)) return method === 'PUT' ? 15 : method === 'GET' ? 5 : 10
+  if (/\/threads\/[^/]+$/.test(p)) return whole ? 120 : 40
+  if (/\/threads\/[^/]+\/(modify|trash|untrash)$/.test(p)) return 20
+  if (/\/(messages|drafts)\/[^/]+$/.test(p)) return whole ? 60 : 20
+  if (/\/drafts$/.test(p)) return method === 'GET' ? 5 : 20
   if (/\/labels/.test(p)) return method === 'GET' ? 1 : 5
   if (/\/history$/.test(p)) return 2
   if (/\/profile$/.test(p)) return 1
-  return 5 // messages.list, messages.get, attachments.get
+  if (/\/(messages|threads)$/.test(p)) return 5
+  return 20 // attachments, and anything new
 }
 
 /** A request with the mailbox's key. One refresh on 401, and polite retries when Gmail asks us to slow down (429) or is busy (5xx). */
@@ -174,9 +186,10 @@ async function greq<T>(accountId: string, path: string, o: Req = {}): Promise<T>
   for (const [k, v] of o.params ?? []) url.searchParams.append(k, v)
   const idempotent = o.idempotent ?? (o.method ?? 'GET') === 'GET'
   let refreshed = false
-  const units = costOf(o.method ?? 'GET', o.url ? new URL(o.url).pathname : path)
+  const units = costOf(o.method ?? 'GET', o.url ? new URL(o.url).pathname : path, url.searchParams.get('format') ?? '')
+  const tier = tierOf(o.now ?? (o.method ?? 'GET') !== 'GET')
   for (let attempt = 0; ; attempt++) {
-    await spend(accountId, units, o.now ?? (o.method ?? 'GET') !== 'GET')
+    await spend(accountId, units, tier)
     const token = await accessToken(accountId, false)
     const headers: Record<string, string> = { authorization: `Bearer ${token}` }
     if (o.body !== undefined) headers['content-type'] = 'application/json'
@@ -202,11 +215,12 @@ async function greq<T>(accountId: string, path: string, o: Req = {}): Promise<T>
     const reason = res.status === 403 ? await reasonOf(res) : ''
     const busy = res.status === 429 || (res.status === 403 && BUSY.has(reason))
     const retryable = busy || (idempotent && res.status >= 500)
-    if (retryable && attempt < 4) {
+    // (Google counts by the minute: "too many requests" may need most of one to pass, a server hiccup a few seconds)
+    if (retryable && tier !== 'maybe' && attempt < (busy ? 8 : 4)) {
       const ra = Number(res.headers.get('retry-after'))
       if (busy) {
-        // "Too many requests": the whole mailbox waits (1, 2, 4, 8 s), not just this request.
-        slowDown(accountId, Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : 1000 * 2 ** attempt)
+        // "Too many requests": the whole mailbox waits (1, 2, 4 … 20 s), not just this request.
+        slowDown(accountId, Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : Math.min(20_000, 1000 * 2 ** attempt))
       } else {
         // A Gmail server hiccup: quick retries (0.5, 1, 2, 4 s); after about 7 s a change the person made is put back and
         // explained, instead of leaving them waiting.
@@ -220,7 +234,7 @@ async function greq<T>(accountId: string, path: string, o: Req = {}): Promise<T>
   }
 }
 
-const gget = <T>(accountId: string, path: string, params: Params = [], now = false): Promise<T> => greq<T>(accountId, path, { params, now })
+const gget = <T>(accountId: string, path: string, params: Params = [], now: boolean | Tier = false): Promise<T> => greq<T>(accountId, path, { params, now })
 
 export interface GLabel {
   id: string
@@ -309,7 +323,7 @@ async function batchOnce(accountId: string, ids: string[], now = false): Promise
   const paths = ids.map((id) => `/gmail/v1/users/me/messages/${encodeURIComponent(id)}?${qs}`)
   const boundary = `pm_batch_${Math.random().toString(36).slice(2)}`
   for (let attempt = 0; attempt < 2; attempt++) {
-    await spend(accountId, 5 * ids.length, now)
+    await spend(accountId, 20 * ids.length, tierOf(now))
     const token = await accessToken(accountId, attempt > 0)
     let res: Response
     try {
@@ -347,7 +361,7 @@ async function batchOnce(accountId: string, ids: string[], now = false): Promise
       else if (isBusy(x)) busy.push(ids[i] as string)
       else retry.push(ids[i] as string)
     })
-    if (busy.length > 0) slowDown(accountId, 1000)
+    if (busy.length > 0) slowDown(accountId, 2000)
     return { ok, busy, retry }
   }
   throw new Error('batch not authorised')
@@ -406,7 +420,7 @@ export async function getMetadataMany(accountId: string, ids: string[], now = fa
 export const getMessageFull = (accountId: string, id: string): Promise<GMessage> => gget<GMessage>(accountId, `/messages/${encodeURIComponent(id)}`, [['format', 'full']], true)
 
 /** The whole conversation with bodies and attachment details. */
-export async function getThreadFull(accountId: string, threadId: string, now = true): Promise<GMessage[]> {
+export async function getThreadFull(accountId: string, threadId: string, now: boolean | Tier = true): Promise<GMessage[]> {
   // now = false: a mail fetched early, before anyone asked for it, waits its turn behind everything a person is waiting for.
   return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'full']], now)).messages ?? []
 }
@@ -414,7 +428,7 @@ export async function getThreadFull(accountId: string, threadId: string, now = t
 /** Who wrote when in a conversation (no texts but Gmail's one-line summary), in the background: for counting answers (replies.ts). */
 export async function getThreadMeta(accountId: string, threadId: string): Promise<GMessage[]> {
   const heads = ['From', 'To', 'Cc', 'Reply-To', 'List-Id', 'List-Unsubscribe', 'Auto-Submitted', 'Precedence'].map((h): [string, string] => ['metadataHeaders', h])
-  return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'metadata'], ...heads, ['fields', 'messages(id,threadId,labelIds,internalDate,snippet,payload/headers)']])).messages ?? []
+  return (await gget<{ messages?: GMessage[] }>(accountId, `/threads/${encodeURIComponent(threadId)}`, [['format', 'metadata'], ...heads, ['fields', 'messages(id,threadId,labelIds,internalDate,snippet,payload/headers)']], 'spare')).messages ?? []
 }
 
 export async function getAttachmentBytes(accountId: string, messageId: string, attachmentId: string): Promise<Uint8Array> {
