@@ -33,6 +33,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const filters = [...url.searchParams.entries()].filter(([, v]) => v.startsWith('eq.'))
   const match = (r: Row) => filters.every(([k, v]) => String(r[k]) === decodeURIComponent(v.slice(3)))
   if (method === 'GET') return res(rows.filter(match))
+  if (method === 'PATCH') { const hit = rows.filter(match); for (const x of hit) Object.assign(x, body); return res(hit) }
   if (method === 'POST') {
     const cols = (url.searchParams.get('on_conflict') ?? '').split(',').filter(Boolean)
     const ex = cols.length ? rows.find((r) => cols.every((c) => r[c] === body[c])) : undefined
@@ -123,6 +124,16 @@ ok('...in one answer', (await (await get('boss@pivotscl.com', `from=2026-11-01&t
   ok('a refused send is written to the server log with who, the code and the tries', r.status === 200 && /send problem: user=ann@pivotscl\.com stage=send code=400 attempts=1 refused=true/.test(l))
   ok('...and nothing else gets in (no addresses, no markup)', !/<|boss@x\.com/.test(l))
   ok('...signed-in people only, from this site only', (await post(null, { kind: 'sendproblem', code: 1 })).status === 401 && (await post('ann@pivotscl.com', { kind: 'sendproblem', code: 1 }, 'https://evil.example')).status === 403)
+}
+
+{
+  const list = [{ key: 'unread' }, { key: 'blue', name: 'Client' }]
+  const mine = async (e: string) => ((await (await get(e, 'filters=1')).json()) as { filters: unknown }).filters
+  ok('filters: nothing kept yet = null', (await mine('ann@pivotscl.com')) === null)
+  ok('filters: kept for this person only', (await post('ann@pivotscl.com', { kind: 'filters', filters: list })).status === 200 && JSON.stringify(await mine('ann@pivotscl.com')) === JSON.stringify(list) && (await mine('boss@pivotscl.com')) === null)
+  const bad = [null, 'x', [{ key: 'A b' }], [{ key: 'blue', name: 'x'.repeat(25) }], [{ key: 'blue' }, { key: 'blue' }], Array.from({ length: 41 }, (_, i) => ({ key: 'a'.repeat(i + 2) }))]
+  ok('filters: anything else is refused and changes nothing', (await Promise.all(bad.map((f) => post('ann@pivotscl.com', { kind: 'filters', filters: f })))).every((r) => r.status === 400) && JSON.stringify(await mine('ann@pivotscl.com')) === JSON.stringify(list))
+  ok('filters: signed-in people only, from this site only', (await get(null, 'filters=1')).status === 401 && (await post(null, { kind: 'filters', filters: list })).status === 401 && (await post('ann@pivotscl.com', { kind: 'filters', filters: list }, 'https://evil.example')).status === 403)
 }
 
 console.log(`${pass} pass, ${fail} fail`)

@@ -54,8 +54,8 @@ export function setMeta(map: MetaMap, ids: string[], change: Partial<LocalMeta>)
 }
 
 /** The message with its local entry laid over it (null when nothing changes). */
-export function withMeta(m: Message, e: LocalMeta | undefined): Message | null {
-  const colour = e?.colour
+/** `colour`: worked out by the caller (from the mail's marks in Gmail, else the entry of before 31 December 2026). */
+export function withMeta(m: Message, e: LocalMeta | undefined, colour: Colour | undefined = e?.colour): Message | null {
   const dueAt = e?.dueAt
   const pinned = e?.pinned || undefined
   const snoozed = e?.snoozedUntil

@@ -1,20 +1,23 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Colour } from '../types'
+import type { FilterItem } from '../filters'
 import { useBack } from '../phone/back'
 import { useDragAway } from '../phone/drag'
 import { TEXT_STEPS, stepText, useTextSize } from '../phone/prefs'
 import { useSettings } from '../settings'
 import { useWide } from '../wide'
+import { FilterFace } from './FilterRow'
 import { Icon } from './Icon'
 import type { IconName, Tone } from './Icon'
 
 export type MenuEntry =
-  | { type: 'item'; label: string; icon?: IconName; tone?: Tone; onSelect: () => void; disabled?: boolean; danger?: boolean; /** The key that does the same */ hint?: string }
+  | { type: 'item'; label: string; icon?: IconName; /** A filter or colour instead of an icon */ face?: FilterItem; tone?: Tone; onSelect: () => void; disabled?: boolean; danger?: boolean; /** The key that does the same */ hint?: string; /** On or off, for a choice */ checked?: boolean }
   | { type: 'sep' }
   | { type: 'head'; label: string }
   | { type: 'size' }
-  | { type: 'swatches'; current?: Colour; onPick: (c: Colour | undefined) => void }
+  /** A line that opens the person's colours, by name */
+  | { type: 'colour'; current?: Colour; onPick: (c: Colour | undefined) => void; onNew: () => void }
 
 interface Props {
   x: number
@@ -46,8 +49,21 @@ function TextSize() {
 }
 
 /** Right-click menu: keyboard (arrows, Enter, Esc) and pointer, clamped inside the viewport. */
-export function ContextMenu({ x, y, entries, onClose }: Props) {
+export function ContextMenu({ x, y, entries: given, onClose }: Props) {
   const { colours } = useSettings()
+  // "Colour" opens its names in the place of the menu.
+  const [inside, setInside] = useState(false)
+  const paint = given.find((e) => e.type === 'colour')
+  const entries: MenuEntry[] =
+    inside && paint
+      ? [
+          { type: 'head', label: 'Colour' },
+          ...colours.map((c): MenuEntry => ({ type: 'item', label: c.label, face: { key: c.id, name: c.label }, checked: paint.current === c.id, onSelect: () => paint.onPick(paint.current === c.id ? undefined : c.id) })),
+          { type: 'sep' },
+          ...(paint.current ? [] : [{ type: 'item', label: 'No colour', icon: 'close', onSelect: () => paint.onPick(undefined) } as MenuEntry]),
+          { type: 'item', label: 'New colour', icon: 'plus', onSelect: paint.onNew },
+        ]
+      : given
   const ref = useRef<HTMLDivElement>(null)
   // On a phone the same menu is a sheet from the bottom, over a dark ground.
   const phone = !useWide()
@@ -68,7 +84,7 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
   // arrow-key highlight back to the top every few seconds, the same flaw as the Reference number window, 2026-11-22).
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-  }, [])
+  }, [inside])
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -116,43 +132,22 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
           )
         }
         if (en.type === 'size') return <TextSize key={i} />
-        if (en.type === 'swatches') {
+        if (en.type === 'colour') {
+          const now = colours.find((c) => c.id === en.current)
           return (
-            <div key={i} className="swatches" role="group" aria-label="Colour category">
-              {colours.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="menuitemradio"
-                  className={`swatch c-${c.id}${en.current === c.id ? ' on' : ''}`}
-                  aria-label={c.label}
-                  aria-checked={en.current === c.id}
-                  onClick={() => {
-                    en.onPick(c.id)
-                    onClose()
-                  }}
-                />
-              ))}
-              <button
-                type="button"
-                role="menuitem"
-                className="swatch none"
-                aria-label="Clear category"
-                onClick={() => {
-                  en.onPick(undefined)
-                  onClose()
-                }}
-              >
-                <Icon name="close" size={12} />
-              </button>
-            </div>
+            <button key="colour" type="button" role="menuitem" aria-haspopup="menu" className="ctx-item f-open" onClick={() => setInside(true)}>
+              <span className="ph">{now ? <i className={`f-dot c-${now.id}`} aria-hidden="true" /> : <Icon name="painter" size={15} />}</span>
+              <span className="grow">{now ? `Colour: ${now.label}` : 'Colour'}</span>
+              <Icon name="chevron" size={12} />
+            </button>
           )
         }
         return (
           <button
             key={i}
             type="button"
-            role="menuitem"
+            role={en.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={en.checked}
             className={`ctx-item${en.danger ? ' danger' : ''}`}
             disabled={en.disabled}
             onClick={() => {
@@ -160,8 +155,9 @@ export function ContextMenu({ x, y, entries, onClose }: Props) {
               onClose()
             }}
           >
-            <span className="ph">{en.icon && <Icon name={en.icon} size={15} tone={en.tone} />}</span>
+            <span className="ph">{en.face ? <FilterFace item={en.face} size={15} /> : en.icon && <Icon name={en.icon} size={15} tone={en.tone} />}</span>
             <span className="grow">{en.label}</span>
+            {en.checked && <Icon name="check" size={14} />}
             {en.hint && <kbd aria-hidden="true">{en.hint}</kbd>}
           </button>
         )

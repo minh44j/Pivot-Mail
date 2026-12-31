@@ -2,7 +2,7 @@ import type { Message } from './types'
 import { dayStarts } from './util'
 
 /**
- * Smart categories: optional one-click filters that cut across folders' content.
+ * The fixed filters of the list above the mails (filters.ts).
  * They are views over the current folder, not folders: nothing is moved or labelled.
  */
 export type SmartKey = 'unread' | 'important' | 'followup' | 'attachments' | 'today'
@@ -10,8 +10,6 @@ export type SmartKey = 'unread' | 'important' | 'followup' | 'attachments' | 'to
 export interface SmartDef {
   id: SmartKey
   label: string
-  /** CSS custom property for the dot, from the icon tone palette */
-  dot: string
   test: (m: Message, now: Date) => boolean
 }
 
@@ -22,14 +20,9 @@ const sameDay = (iso: string, now: Date): boolean => {
 }
 
 export const SMART: SmartDef[] = [
-  { id: 'unread', label: 'Unread', dot: '--ic-green', test: (m) => m.unread },
-  { id: 'important', label: 'Important', dot: '--ic-red', test: (m) => Boolean(m.senderHigh) },
-  { id: 'followup', label: 'Follow up', dot: '--ic-orange', test: (m) => m.flagged },
-  { id: 'attachments', label: 'Attachments', dot: '--ic-purple', test: (m) => m.attachments.length > 0 || m.hasAttachments === true },
-  { id: 'today', label: 'Today', dot: '--ic-blue', test: (m, now) => sameDay(m.date, now) },
+  { id: 'unread', label: 'Unread', test: (m) => m.unread },
+  { id: 'important', label: 'Important', test: (m) => Boolean(m.senderHigh) },
+  { id: 'followup', label: 'Follow up', test: (m) => m.flagged },
+  { id: 'attachments', label: 'Attachments', test: (m) => m.attachments.length > 0 || m.hasAttachments === true },
+  { id: 'today', label: 'Today', test: (m, now) => sameDay(m.date, now) },
 ]
-
-export function smartMatches(m: Message, active: ReadonlySet<SmartKey>, now: Date): boolean {
-  for (const def of SMART) if (active.has(def.id) && !def.test(m, now)) return false
-  return true
-}

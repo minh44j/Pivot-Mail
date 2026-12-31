@@ -63,8 +63,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['Ctrl+Q'], desc: 'Mark as read' },
       { keys: ['Ctrl+U'], desc: 'Mark as unread' },
       { keys: ['Insert'], desc: 'Flag for follow up, or remove' },
-      { keys: ['Ctrl+Alt+1…6'], desc: 'Apply colour category 1 to 6' },
-      { keys: ['Ctrl+Alt+0'], desc: 'Clear colour category' },
+      { keys: ['Ctrl+Alt+1…9'], desc: 'Give the mail one of your colours, in the order of your list' },
+      { keys: ['Ctrl+Alt+0'], desc: 'Take the colour off' },
     ],
   },
   {

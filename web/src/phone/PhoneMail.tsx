@@ -11,7 +11,9 @@ import { EmptyState } from '../components/EmptyState'
 import type { EmptyKind } from '../components/EmptyState'
 import { suggestContacts } from '../data/contacts'
 import { reduced } from '../motion'
-import type { SmartKey } from '../smart'
+import { labelOf } from '../filters'
+import type { FilterItem, FilterKey } from '../filters'
+import { PhoneFilters } from './PhoneFilters'
 import { SEARCH_SCOPES } from '../searchScope'
 import type { MobileView, Row } from '../types'
 import { initials } from '../util'
@@ -45,9 +47,13 @@ export interface PhoneProps {
   loading: boolean
   searchingMore: boolean
   error?: { onRetry: () => void; busy: boolean }
-  smart: SmartKey[]
+  filters: FilterItem[]
+  smart: FilterKey[]
   showSmart: boolean
-  onSmart: (k: SmartKey) => void
+  onSmart: (k: FilterKey) => void
+  onAllMail: () => void
+  onNewFilter: () => void
+  onEditFilters: () => void
   picked: string[]
   setPicked: (ids: string[]) => void
   onOpen: (id: string) => void
@@ -65,15 +71,6 @@ export interface PhoneProps {
 }
 
 type Tab = 'mail' | 'you'
-
-/** The views in the filter button, in the order they are used most (a button, not a row of them: Minhaj, 2026-12-23). */
-const VIEWS: { id: SmartKey; label: string; icon: IconName }[] = [
-  { id: 'unread', label: 'Unread', icon: 'mail' },
-  { id: 'followup', label: 'Flagged', icon: 'flag' },
-  { id: 'attachments', label: 'Files', icon: 'clip' },
-  { id: 'important', label: 'Important', icon: 'important' },
-  { id: 'today', label: 'Today', icon: 'clock' },
-]
 
 export function PhoneMail(p: PhoneProps) {
   const { bar, view, setView, picked, setPicked } = p
@@ -117,14 +114,9 @@ export function PhoneMail(p: PhoneProps) {
   }
 
   const offline = p.sync.state === 'offline'
-  const only = VIEWS.find((d) => p.smart.includes(d.id))
-  const under = offline ? 'Offline' : only ? `${only.label} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : p.rows.length > 0 && !p.rows.some((r) => r.unread) ? 'Nothing unread' : '', p.subtitle].filter(Boolean).join(' · ')
-  /** One view at a time: All, or one of the others. */
-  const showOnly = (k: SmartKey | null) => {
-    for (const on of p.smart) if (on !== k) p.onSmart(on)
-    if (k && !p.smart.includes(k)) p.onSmart(k)
-    document.getElementById('message-list')?.scrollTo({ top: 0 })
-  }
+  const only = p.filters.filter((f) => p.smart.includes(f.key)).map(labelOf).join(' and ')
+  const under = offline ? 'Offline' : only ? `${only} only` : p.mailbox ? p.subtitle : [p.unread > 0 ? `${p.unread} unread` : p.rows.length > 0 && !p.rows.some((r) => r.unread) ? 'Nothing unread' : '', p.subtitle].filter(Boolean).join(' · ')
+  const top = () => document.getElementById('message-list')?.scrollTo({ top: 0 })
   // Back in the list, the mail just read glows for a moment: the eye finds its place again.
   const read = useRef('')
   useEffect(() => {
@@ -219,7 +211,7 @@ export function PhoneMail(p: PhoneProps) {
                   <Icon name="search" size={20} />
                 </button>
                 {p.showSmart && (
-                  <button type="button" aria-label={only ? `Filter: ${only.label}` : 'Filter'} aria-haspopup="menu" data-on={!!only || undefined} onClick={() => setFilters(true)}>
+                  <button type="button" aria-label={only ? `Filter: ${only}` : 'Filter'} aria-haspopup="dialog" data-on={!!only || undefined} onClick={() => setFilters(true)}>
                     <Icon name="filter" size={20} />
                   </button>
                 )}
@@ -347,18 +339,7 @@ export function PhoneMail(p: PhoneProps) {
         {p.reader}
       </div>
 
-      {filters && (
-        <ContextMenu
-          x={0}
-          y={0}
-          onClose={() => setFilters(false)}
-          entries={[
-            { type: 'head', label: 'Show' },
-            { type: 'item', label: 'All mails', icon: only ? 'inbox' : 'check', onSelect: () => showOnly(null) },
-            ...VIEWS.map((d): MenuEntry => ({ type: 'item', label: d.label, icon: p.smart.includes(d.id) ? 'check' : d.icon, onSelect: () => showOnly(d.id) })),
-          ]}
-        />
-      )}
+      {filters && <PhoneFilters list={p.filters} on={p.smart} onToggle={(k) => (p.onSmart(k), top())} onAll={() => (p.onAllMail(), top())} onNew={p.onNewFilter} onEdit={p.onEditFilters} onClose={() => setFilters(false)} />}
       {more && (
         <ContextMenu
           x={0}

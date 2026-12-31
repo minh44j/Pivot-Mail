@@ -459,7 +459,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                             {msg.sendAt && <span className="pr-tag">Sends {fmtWhen(msg.sendAt)}</span>}
                             {msg.snoozedUntil && <span className="pr-tag">Until {fmtWhen(msg.snoozedUntil)}</span>}
                             {msg.dueAt && <span className="pr-tag">Due {fmtWhen(msg.dueAt)}</span>}
-                            {msg.colour && <i className={`dot c-${msg.colour}`} role="img" aria-label={`Category: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />}
+                            {msg.colour && <i className={`dot c-${msg.colour}`} role="img" aria-label={`Colour: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />}
                             {showFolder && FOLDER_TAG[msg.folder] && <span className="pr-tag">{FOLDER_TAG[msg.folder]}</span>}
                             {acc && (
                               <span className="pr-tag pr-acc" style={{ ['--ac' as string]: acc.colour }}>

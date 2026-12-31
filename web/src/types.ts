@@ -1,6 +1,6 @@
 export type FolderId = 'inbox' | 'drafts' | 'sent' | 'archive' | 'deleted' | 'scheduled' | 'snoozed' | 'junk'
 
-export type Colour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple'
+export type Colour = 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink' | 'brown' | 'grey' | 'navy'
 
 export interface Person {
   name: string
@@ -47,6 +47,8 @@ export interface Message {
   accountId: string
   folder: FolderId
   labels: string[]
+  /** The colours this mail has in Gmail (names, filters.ts); `colour` is what they mean in this person's list */
+  marks?: string[]
   from: Person
   to: Person[]
   /** Where replies should go when it is not the sender (contact forms, notification systems) */

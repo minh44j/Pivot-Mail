@@ -1,4 +1,4 @@
-import { dbConfigured, eq, insert, rpc, select } from './_lib/db.js'
+import { dbConfigured, eq, insert, rpc, select, update } from './_lib/db.js'
 import { hostOf, json, originOf, logFail } from './_lib/http.js'
 import { callOs, osConfig } from './_lib/pivotos.js'
 import { currentUser } from './_lib/session.js'
@@ -12,6 +12,7 @@ import { currentUser } from './_lib/session.js'
  *       the server log (sends go from the browser straight to Gmail, so without this a failure was seen by no one;
  *       audit 2026-11-23). Only numbers and short codes: never addresses, subjects or content.
  *  GET  ?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Area/City   administrators only: everything Staff performance shows
+ *  GET  ?filters=1 / POST {kind:'filters'}           everybody: their OWN list of filters and colours
  *  GET  ?photos=me                                    everybody: their OWN staff photo, nobody else's
  *  GET  ?photos=1                                     administrators only: the staff photos kept in Pivot OS
  * Mail counts are reported by the person's own browser, so they are advisory: a determined person could change their own numbers.
@@ -31,6 +32,18 @@ function validTz(tz: string | null): string {
 }
 
 const dayNum = (s: string): number => Date.parse(`${s}T00:00:00Z`)
+
+/** A person's filters and colours (src/filters.ts): short names and known kinds of words only. Null = not a list. */
+function filterList(v: unknown): { key: string; name?: string }[] | null {
+  if (!Array.isArray(v) || v.length > 40) return null
+  const out: { key: string; name?: string }[] = []
+  for (const x of v as { key?: unknown; name?: unknown }[]) {
+    if (typeof x?.key !== 'string' || !/^[a-z]{2,20}$/.test(x.key) || out.some((o) => o.key === x.key)) return null
+    if (x.name !== undefined && (typeof x.name !== 'string' || !x.name.trim() || x.name.length > 24)) return null
+    out.push(x.name === undefined ? { key: x.key } : { key: x.key, name: x.name })
+  }
+  return out
+}
 
 /** Person's id -> address of their photo. Pivot OS away or without a photo: the screens show initials. */
 async function photosOf(me: { email: string; company: 'scl' | 'tmc' }, only?: { id: string; email: string; name: string }[]): Promise<Record<string, string> | null> {
@@ -62,6 +75,7 @@ export async function GET(req: Request): Promise<Response> {
     const me = await currentUser(req)
     if (!me) return err('session', 401)
     const q = new URL(req.url).searchParams
+    if (q.get('filters') === '1') return json({ filters: (await select<{ filters: unknown }>('app_users', `id=${eq(me.id ?? '')}&select=filters`))[0]?.filters ?? null })
     if (q.get('photos') === 'me') {
       const mine = await photosOf(me, [{ id: 'me', email: me.email, name: me.name }])
       return json(mine ? { photo: mine.me ?? null } : {}) // (Pivot OS away: says nothing, so the photo already shown stays)
@@ -90,6 +104,13 @@ export async function POST(req: Request): Promise<Response> {
     if (b.kind === 'heartbeat') {
       const minute = new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString()
       await insert('activity_minutes', { user_id: me.id, minute }, 'user_id,minute')
+      return json({ ok: true })
+    }
+
+    if (b.kind === 'filters') {
+      const list = filterList(b.filters)
+      if (!list) return err('invalid', 400)
+      await update('app_users', `id=${eq(me.id)}`, { filters: list })
       return json({ ok: true })
     }
 

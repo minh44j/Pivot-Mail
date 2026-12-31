@@ -2,9 +2,7 @@ import { addBlocked, addSafe, blockedSenders, picturePref, removeBlocked, remove
 import type { PicturePref } from '../trust'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Account, Colour, Density, PaneLayout, Signature } from '../types'
-import { COLOURS } from '../data/colours'
-import { mergeColours } from '../settings'
+import type { Account, Density, PaneLayout, Signature } from '../types'
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, fontStack } from '../composeFont'
 import type { ComposeFont } from '../composeFont'
 import { playSound, setSoundPrefs, soundPrefs, type SoundKind } from '../sounds'
@@ -21,7 +19,7 @@ import { ThemePick } from './ThemePick'
 import { RealUsers } from './RealUsers'
 import { SignatureSet } from './SignatureSet'
 
-type Section = 'general' | 'look' | 'signatures' | 'colours' | 'users'
+type Section = 'general' | 'look' | 'signatures' | 'users'
 
 interface Props {
   /** Opens on this section */
@@ -34,9 +32,8 @@ interface Props {
   role: 'admin' | 'staff'
   accounts: Account[]
   onSignatures: (accountId: string, list: Signature[], newId: string, replyId: string) => void
-  colourNames: Partial<Record<Colour, string>>
-  onColourName: (c: Colour, name: string) => void
-  onResetColours: () => void
+  /** Opens the list of filters and colours */
+  onEditFilters: () => void
   threaded: boolean
   onThreaded: (v: boolean) => void
   pane: PaneLayout
@@ -66,7 +63,6 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'look', label: 'Theme' },
   { id: 'signatures', label: 'Signatures' },
-  { id: 'colours', label: 'Colour categories' },
   { id: 'users', label: 'Users and roles' },
 ]
 
@@ -240,7 +236,6 @@ export function SettingsPage(p: Props) {
   useEffect(() => {
     dialog.current?.focus()
   }, [])
-  const colourLabels = mergeColours(p.colourNames)
 
   return (
     <div className={`modal-backdrop settings-backdrop${leaving ? ' leaving' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -290,8 +285,11 @@ export function SettingsPage(p: Props) {
               <Row title="Group messages by conversation" hint="Show a thread as one line in the message list.">
                 <Switch checked={p.threaded} onChange={p.onThreaded} label="Group messages by conversation" />
               </Row>
-              <Row title="Smart categories" hint="Show one-click filters above the message list: Unread, Important, Follow up, Attachments, Today.">
-                <Switch checked={p.showSmart} onChange={p.onShowSmart} label="Show smart categories" />
+              <Row title="Filters and colours" hint="One row above the message list: Unread, Follow up and your own colours. Add, rename or delete them here.">
+                <button type="button" className="btn" onClick={p.onEditFilters}>
+                  Edit
+                </button>
+                <Switch checked={p.showSmart} onChange={p.onShowSmart} label="Show filters above the list" />
               </Row>
               {!phone && canSizeScreen() && (
                 <Row title="Screen size" hint={`Everything larger or smaller. Also with ${isMac ? '⌘ and + or −' : 'Ctrl and + or −'}. The text of a mail has its own buttons above it.`}>
@@ -411,31 +409,6 @@ export function SettingsPage(p: Props) {
             </section>
           )}
 
-          {section === 'colours' && (
-            <section className="card" aria-labelledby="h-col">
-              <h2 id="h-col" className="card-title">
-                Colour categories
-              </h2>
-              <p className="muted">Rename the six colours so they match how your team works. Colours also show as a text label, never colour alone.</p>
-              {COLOURS.map((c) => (
-                <label key={c.id} className="srow col-row">
-                  <span className={`dot c-${c.id}`} aria-hidden="true" />
-                  <input
-                    className="col-input"
-                    value={p.colourNames[c.id] ?? ''}
-                    placeholder={c.label}
-                    maxLength={24}
-                    onChange={(e) => p.onColourName(c.id, e.target.value)}
-                    aria-label={`Name for the ${c.id} category`}
-                  />
-                  <small>{colourLabels.find((x) => x.id === c.id)?.label}</small>
-                </label>
-              ))}
-              <button type="button" className="btn" onClick={p.onResetColours}>
-                Reset to defaults
-              </button>
-            </section>
-          )}
         </div>
       </div>
     </div>

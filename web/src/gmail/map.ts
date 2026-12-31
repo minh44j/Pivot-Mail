@@ -1,6 +1,7 @@
 import type { Attachment, Message } from '../types'
 import { decodeWords, extractBodies, folderOf, header, isUserLabel, parseAddresses } from './mime'
 import type { GMessage, GPart } from './mime'
+import { splitLabels } from '../filters'
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', zwnj: '', zwj: '', shy: '', ensp: ' ', emsp: ' ', thinsp: ' ', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·', copy: '©', reg: '®', trade: '™', euro: '€', lrm: '', rlm: '' }
 
@@ -42,7 +43,7 @@ export function toMessage(accountId: string, g: GMessage, labelNames: Record<str
   const folder = folderOf(g.labelIds)
   const p = g.payload
   const from = parseAddresses(header(p, 'from'))[0] ?? { name: 'Unknown sender', email: '' }
-  const labels = (g.labelIds ?? []).filter(isUserLabel).map((id) => labelNames[id]).filter((n): n is string => Boolean(n))
+  const { labels, marks } = splitLabels((g.labelIds ?? []).filter(isUserLabel).map((id) => labelNames[id]).filter((n): n is string => Boolean(n)))
   const full = Boolean(p && (p.parts || p.body?.data))
   const bodies = full ? extractBodies(p) : null
   const attachments: Attachment[] = (bodies?.attachments ?? []).map((a, i) => ({
@@ -60,6 +61,7 @@ export function toMessage(accountId: string, g: GMessage, labelNames: Record<str
     accountId,
     folder,
     labels,
+    marks,
     from,
     to: parseAddresses(header(p, 'to')),
     replyTo: replyToOf(p, from.email),
@@ -109,7 +111,7 @@ export function applyLabelIds(m: Message, labelIds: string[], labelNames: Record
   return {
     ...m,
     folder,
-    labels: labelIds.filter(isUserLabel).map((id) => labelNames[id]).filter((n): n is string => Boolean(n)),
+    ...splitLabels(labelIds.filter(isUserLabel).map((id) => labelNames[id]).filter((n): n is string => Boolean(n))),
     unread: labelIds.includes('UNREAD'),
     flagged: labelIds.includes('STARRED'),
   }

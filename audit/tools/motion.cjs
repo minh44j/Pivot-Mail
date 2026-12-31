@@ -31,7 +31,7 @@ const T = {
     ok((await scene(p, 'reader')).startsWith('Good'), 'reader')
     await folder(p, 'Junk Email'); seen.junk = await scene(p, 'junk')
     await p.locator('.tb-search input').fill('zzqq'); seen.search = await scene(p, 'search'); await p.getByLabel('Clear search').click(); await p.keyboard.press('Escape'); await scene(p, 'junk')
-    await p.locator('.smart-chip', { hasText: 'Attachments' }).click(); seen.attachments = await scene(p, 'attachments'); await p.locator('.smart-chip', { hasText: 'Unread' }).click(); seen.filter = await scene(p, 'filter')
+    const files = async () => { const c = p.locator('.smart-chip', { hasText: 'Attachments' }); if (await c.count()) return c.click(); await p.locator('.f-more').click(); await p.getByRole('menuitem', { name: 'Attachments' }).click() }; await files(); seen.attachments = await scene(p, 'attachments'); await p.locator('.smart-chip', { hasText: 'Unread' }).click(); seen.filter = await scene(p, 'filter')
     ok(new Set(Object.values(seen)).size === 4, JSON.stringify(seen))
   },
   '↓ really starts at the top, as the picture says': async (p) => { await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); ok(await p.locator('.reader h2').first().innerText(), 'nothing opened'); ok(!(await p.locator('.scene').count()), 'scene') },

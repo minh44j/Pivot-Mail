@@ -41,12 +41,12 @@ export function BulkPanel(p: Props) {
             <Icon name="flag" size={16} tone="orange" /> {p.allFlagged ? 'Remove flag' : 'Flag'}
           </button>
         </div>
-        <div className="bulk-colours" role="group" aria-label="Colour category">
-          <span className="muted">Colour category</span>
+        <div className="bulk-colours" role="group" aria-label="Colour">
+          <span className="muted">Colour</span>
           {colours.map((c) => (
-            <button key={c.id} type="button" className={`swatch-btn c-${c.id}`} aria-label={`Apply ${c.label}`} onClick={() => p.onColour(c.id)} />
+            <button key={c.id} type="button" className={`swatch-btn c-${c.id}`} aria-label={`Mark ${c.label}`} title={c.label} onClick={() => p.onColour(c.id)} />
           ))}
-          <button type="button" className="swatch-btn none" aria-label="Clear colour category" onClick={() => p.onColour(undefined)}>
+          <button type="button" className="swatch-btn none" aria-label="Take the colour off" onClick={() => p.onColour(undefined)}>
             <Icon name="close" size={12} />
           </button>
         </div>

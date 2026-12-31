@@ -460,6 +460,15 @@ export async function modifyMessages(accountId: string, ids: string[], add: stri
 export const createLabel = (accountId: string, name: string) =>
   greq<GLabel>(accountId, '/labels', { method: 'POST', body: { name, labelListVisibility: 'labelShow', messageListVisibility: 'show' }, idempotent: false })
 export const renameLabel = (accountId: string, id: string, name: string) => greq<GLabel>(accountId, `/labels/${enc(id)}`, { method: 'PATCH', body: { name }, idempotent: true })
+/** A colour's label (filters.ts). Gmail allows only its own colours: should it refuse one, the label is made without. */
+export async function createMark(accountId: string, name: string, color: { backgroundColor: string; textColor: string }): Promise<GLabel> {
+  const make = (extra: object) => greq<GLabel>(accountId, '/labels', { method: 'POST', body: { name, labelListVisibility: 'labelShow', messageListVisibility: 'show', ...extra }, idempotent: false })
+  return make({ color }).catch((e: unknown) => {
+    if (e instanceof GmailError && e.status === 400) return make({})
+    throw e
+  })
+}
+export const paintLabel = (accountId: string, id: string, color: { backgroundColor: string; textColor: string }) => greq(accountId, `/labels/${enc(id)}`, { method: 'PATCH', body: { color }, idempotent: true })
 export const deleteLabel = (accountId: string, id: string) => greq(accountId, `/labels/${enc(id)}`, { method: 'DELETE', idempotent: true })
 
 /**
@@ -674,4 +683,4 @@ export async function listHistory(accountId: string, startHistoryId: string, pag
   return gget(accountId, '/history', params)
 }
 
-export const getLabel = (accountId: string, id: string) => gget<{ messagesUnread?: number; threadsUnread?: number }>(accountId, `/labels/${enc(id)}`)
+export const getLabel = (accountId: string, id: string) => gget<{ messagesUnread?: number; threadsUnread?: number; messagesTotal?: number }>(accountId, `/labels/${enc(id)}`)

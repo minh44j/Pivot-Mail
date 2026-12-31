@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import type { Density, Message, Row } from '../types'
 import { formatListTime, groupLabel } from '../util'
 import { useSettings } from '../settings'
-import { SMART } from '../smart'
-import type { SmartKey } from '../smart'
+import type { FilterItem, FilterKey } from '../filters'
+import { FilterRow } from './FilterRow'
 import { fmtWhen } from '../when'
 import { SolidIcon as Icon } from './Icon'
 import { EmptyState, type EmptyKind } from './EmptyState'
@@ -25,10 +25,14 @@ interface Props {
   rows: Row[]
   selectedId: string | null
   density: Density
-  smart: SmartKey[]
-  smartCounts: Record<SmartKey, number>
+  /** Filters and colours in the person's own order; `smart`: those that are on */
+  filters: FilterItem[]
+  smart: FilterKey[]
+  smartCounts: Partial<Record<FilterKey, number>>
   showSmart: boolean
-  onToggleSmart: (k: SmartKey) => void
+  onToggleSmart: (k: FilterKey) => void
+  onNewFilter: (x: number, y: number) => void
+  onEditFilters: () => void
   title: string
   subtitle: string
   picked: string[]
@@ -80,7 +84,7 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
-export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, smart, smartCounts, showSmart, onToggleSmart, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', searchingMore = false, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
+export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, filters, smart, smartCounts, showSmart, onToggleSmart, onNewFilter, onEditFilters, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', searchingMore = false, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
   const { colours } = useSettings()
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -417,7 +421,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
             {msg.snoozedUntil && <span className="pill">Until {fmtWhen(msg.snoozedUntil)}</span>}
             {msg.dueAt && <span className={`pill${new Date(msg.dueAt).getTime() < nowMs ? ' warn' : ''}`}>Due {fmtWhen(msg.dueAt)}</span>}
             {msg.colour && (
-              <span className={`dot c-${msg.colour}`} role="img" aria-label={`Category: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />
+              <span className={`dot c-${msg.colour}`} role="img" aria-label={`Colour: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />
             )}
           </div>
           {density === 'comfortable' && (
@@ -465,20 +469,7 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
           ))}
         </div>
       )}
-      {showSmart && (
-        <div className="smart-row" role="group" aria-label="Smart categories">
-          {SMART.map((d) => {
-            const on = smart.includes(d.id)
-            const n = smartCounts[d.id]
-            return (
-              <button key={d.id} type="button" className={`smart-chip${on ? ' on' : ''}`} aria-pressed={on} aria-label={`${d.label}, ${n} message${n === 1 ? '' : 's'}`} onClick={() => onToggleSmart(d.id)} style={{ ['--dot' as string]: `var(${d.dot})` }}>
-                <i aria-hidden="true" />
-                {d.label}
-              </button>
-            )
-          })}
-        </div>
-      )}
+      {showSmart && <FilterRow list={filters} on={smart} counts={smartCounts} onToggle={onToggleSmart} onNew={onNewFilter} onEdit={onEditFilters} />}
       {searchingMore && <div className="deep-bar" aria-hidden="true" />}
       <div className="scroller" id="message-list" ref={scroller} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} role={rows.length > 0 ? 'list' : 'region'} aria-label="Messages" tabIndex={0}>
         {error ? (

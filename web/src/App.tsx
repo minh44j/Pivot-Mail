@@ -35,7 +35,7 @@ import { addBlocked, isBlockedSender, isOwnDomain, removeBlocked, setKnownFrom }
 import { loadIgnored, loadMeta, saveIgnored, saveMeta, setMeta, withMeta } from './localMeta'
 import type { MetaMap } from './localMeta'
 import type { OutJob } from './outbox'
-import { createLabel, createDraft, deleteDraft, deleteFolder, findDrafts, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameFolder, sendRaw, updateDraft } from './gmail/client'
+import { createLabel, createMark, createDraft, deleteDraft, deleteFolder, deleteLabel, paintLabel, renameLabel, findDrafts, getRawMessage, listDrafts, listPeople, modifyMessages, modifyThread, renameFolder, sendRaw, updateDraft } from './gmail/client'
 import { buildMime, extractInlineImages, outgoingHtml, parseRecipients, toRaw } from './gmail/compose'
 import { inlineImageUri } from './gmail/inline'
 import type { OutAttachment } from './gmail/compose'
@@ -111,12 +111,15 @@ import type { RefAnchor } from './components/RefGenerator'
 import { SignIn } from './components/SignIn'
 import { PerformancePage } from './components/PerformancePage'
 import { SettingsPage } from './components/SettingsPage'
-import { SettingsContext, mergeColours } from './settings'
+import { SettingsContext } from './settings'
 import { MAC_SYSTEM_KEYS, combo, isMac } from './shortcuts'
 import { watchForUpdates } from './update'
 import { rememberCopiedEmail } from './emailClipboard'
-import { SMART, smartMatches } from './smart'
-import type { SmartKey } from './smart'
+import { SMART } from './smart'
+import { PALETTE, coloursOf, filterMatches, isColour, isMark, isMarkOf, labelOf, markIndex, markLabel, remark, sameName, splitLabels, tidyName } from './filters'
+import type { FilterItem, FilterKey } from './filters'
+import { fetchFilters, keepFilters, keptFilters, saveFilters } from './filterSync'
+import { FiltersWindow, NewFilter } from './components/FiltersWindow'
 import { GMAIL_SCOPE, SEARCH_SCOPES, defaultSearchIn, isNamedScope } from './searchScope'
 import type { SearchIn } from './searchScope'
 import { inOrder, moveBefore } from './accountOrder'
@@ -176,7 +179,7 @@ async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
   forgetAnswers()
-  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.photo', 'pm.folders.open']) platform.storage.remove(k)
+  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.photo', 'pm.filters', 'pm.marks.gone', 'pm.folders.open']) platform.storage.remove(k)
 }
 
 const bareId = (s: string): string => s.replace(/[<>\s]/g, '')
@@ -291,7 +294,7 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [recent, setRecent] = useStored<string[]>('pm.recent', [], isStrings)
   const [saved, setSaved] = useStored<string[]>('pm.saved', [], isStrings)
-  const [smart, setSmart] = useState<SmartKey[]>([])
+  const [smart, setSmart] = useState<FilterKey[]>([])
   const [showSmart, setShowSmart] = usePersisted<boolean>('pm.smart', true, (v) => v === 'true' || v === 'false')
   // Every mail on its own row until the person groups them (Minhaj, 2026-12-28).
   const [threaded, setThreaded] = usePersisted<boolean>('pm.threaded', false, (v) => v === 'true' || v === 'false')
@@ -380,7 +383,10 @@ export default function App() {
   }
   const [signatures] = useStored<Record<string, string>>('pm.signatures', {}, isRecord) // the earlier single-signature store, still read for people who have not edited their signatures yet
   const [sigStore, setSigStore] = useStored<Record<string, SigSet>>('pm.sigs', {}, isSigStore)
-  const [colourNames, setColourNames] = useStored<Record<string, string>>('pm.colours', {}, isRecord)
+  /** Filters and colours, one list of the person's own (filters.ts), the same on every device. */
+  const [filters, setFilters] = useState<FilterItem[]>(() => keptFilters().list)
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
   const [authUser, setAuthUser] = useState<AuthUser | null>(kept?.user ?? null)
   /** False until the server has said whether someone is signed in, so the sign-in page does not flash first. */
   const [sessionChecked, setSessionChecked] = useState(kept !== null)
@@ -588,20 +594,23 @@ export default function App() {
   }, [messages])
 
   // The local entries laid over the mail from Gmail, again whenever either changes.
+  const colourOf = useMemo(() => markIndex(filters), [filters])
   useEffect(() => {
     if (!realMode) return
+    const known = new Set(coloursOf(filtersRef.current).map((c) => c.id))
     setMessages((prev) => {
       let changed = false
       const out = prev.map((m) => {
         const e = meta[m.id]
-        if (!e && !m.colour && !m.dueAt && !m.pinned && !m.snoozedUntil && m.folder !== 'snoozed') return m
-        const n = withMeta(m, e)
+        if (!e && !m.colour && !m.marks?.length && !m.dueAt && !m.pinned && !m.snoozedUntil && m.folder !== 'snoozed') return m
+        // Its colour: the label it has in Gmail, or one given here before colours went to Gmail (moved there by itself, below).
+        const n = withMeta(m, e, colourOf(m.marks) ?? (e?.colour && known.has(e.colour) ? e.colour : undefined))
         if (n) changed = true
         return n ?? m
       })
       return changed ? out : prev
     })
-  }, [messages, meta, realMode])
+  }, [messages, meta, realMode, colourOf])
 
   /* ---------- Send later, kept by our server (away.ts): the same on every device ---------- */
   // The last list is remembered (ids and times only): a scheduled mail must not stand in Drafts until the server has answered.
@@ -773,7 +782,7 @@ export default function App() {
       const guarded = msgs.map((x) => {
         if (now - (recentlyChanged.current.get(x.id) ?? 0) >= 8000) return x
         const mine = prev.find((y) => y.id === x.id)
-        return mine ? { ...x, folder: mine.folder, labels: mine.labels, unread: mine.unread, flagged: mine.flagged, senderHigh: mine.senderHigh } : x
+        return mine ? { ...x, folder: mine.folder, labels: mine.labels, marks: mine.marks, unread: mine.unread, flagged: mine.flagged, senderHigh: mine.senderHigh } : x
       })
       return mergeMessages(prev, guarded)
     })
@@ -832,7 +841,7 @@ export default function App() {
         const cur = byId.get(m.id)
         let next: Message | null = null
         if (!cur || (firstOnes.current.has(cur) && !lines)) next = m // (a first line gives way to the real copy)
-        else if (!cur.loaded && m.loaded) next = { ...m, folder: cur.folder, labels: cur.labels, unread: cur.unread, flagged: cur.flagged, senderHigh: cur.senderHigh }
+        else if (!cur.loaded && m.loaded) next = { ...m, folder: cur.folder, labels: cur.labels, marks: cur.marks, unread: cur.unread, flagged: cur.flagged, senderHigh: cur.senderHigh }
         if (next) {
           fromStore.current.add(next)
           if (lines) firstOnes.current.add(next)
@@ -860,7 +869,12 @@ export default function App() {
       else if (name !== l.name) moved.set(l.name, name)
     }
     if (moved.size + gone.size > 0) {
-      setMessages((prev) => prev.map((m) => (m.accountId === accountId && m.labels.some((n) => moved.has(n) || gone.has(n)) ? { ...m, labels: m.labels.filter((n) => !gone.has(n)).map((n) => moved.get(n) ?? n) } : m)))
+      const now2 = (names: string[]) => names.filter((n) => !gone.has(n)).map((n) => moved.get(n) ?? n)
+      setMessages((prev) => prev.map((m) => {
+        if (m.accountId !== accountId) return m
+        const had = [...m.labels, ...(m.marks ?? []).map(markLabel)]
+        return had.some((n) => moved.has(n) || gone.has(n)) ? { ...m, ...splitLabels(now2(had)) } : m
+      }))
       foldersMoved(accountId, moved)
       setSel((s) => (s.kind !== 'label' || s.accountId !== accountId ? s : gone.has(s.id) ? { accountId, kind: 'folder', id: 'inbox' } : moved.has(s.id) ? { ...s, id: moved.get(s.id) ?? s.id } : s))
     }
@@ -1710,11 +1724,11 @@ export default function App() {
   }
   const settingsValue = useMemo(
     () => ({
-      colours: mergeColours(colourNames as Partial<Record<Colour, string>>),
+      colours: coloursOf(filters),
       font: { family: fontFamily, size: fontSize },
       logos,
     }),
-    [colourNames, fontFamily, fontSize, logos],
+    [filters, fontFamily, fontSize, logos],
   )
 
   /** Enter in the search box: Gmail's search runs at once (no waiting for the typing pause). */
@@ -1749,7 +1763,7 @@ export default function App() {
   const caseNames = useMemo(() => (realMode ? Object.fromEntries((casesDb ?? []).map((c) => [c.ref, c.client])) : undefined), [realMode, casesDb])
   /** Real mailboxes show their Gmail labels as folders; the preview keeps its own list. */
   const foldersView = useMemo<Record<string, string[]>>(
-    () => (realMode ? Object.fromEntries(Object.entries(labelsByAccount).map(([id, ls]) => [id, ls.filter((l) => l.type === 'user').map((l) => l.name)])) : folders),
+    () => (realMode ? Object.fromEntries(Object.entries(labelsByAccount).map(([id, ls]) => [id, ls.filter((l) => l.type === 'user' && !isMark(l.name)).map((l) => l.name)])) : folders),
     [realMode, labelsByAccount, folders],
   )
   const [folderDlg, setFolderDlg] = useState<FolderDialogState | null>(null)
@@ -1979,8 +1993,15 @@ export default function App() {
     return n
   }, [messages, accountList, wide])
   // (the phone has no row of filters with numbers)
-  const smartCounts = useMemo(() => Object.fromEntries(SMART.map((d) => [d.id, wide ? scope.reduce((n, m) => n + (d.test(m, now) ? 1 : 0), 0) : 0])) as Record<SmartKey, number>, [scope, now, wide])
-  const toggleSmart = (k: SmartKey) => {
+  const smartCounts = useMemo(() => {
+    const n: Partial<Record<FilterKey, number>> = {}
+    if (wide) for (const m of scope) {
+      for (const d of SMART) if (d.test(m, now)) n[d.id] = (n[d.id] ?? 0) + 1
+      if (m.colour) n[m.colour] = (n[m.colour] ?? 0) + 1
+    }
+    return n
+  }, [scope, now, wide])
+  const toggleSmart = (k: FilterKey) => {
     setStay(null)
     setSmart((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
   }
@@ -1996,7 +2017,7 @@ export default function App() {
     const stays = keepRow ? messages.filter((m) => m.id === keepRow || m.id === keepWas) : []
     const keep = (m: Message) => stays.some((x) => m.accountId === x.accountId && (threaded ? m.threadId === x.threadId : m.id === x.id))
     const blank = listQuery.trim() === ''
-    const inScope = scope.filter((m) => ((liveOn || blank || matchesMemo(m, parsed, rowsMemo.current)) && smartMatches(m, active, now)) || keep(m))
+    const inScope = scope.filter((m) => ((liveOn || blank || matchesMemo(m, parsed, rowsMemo.current)) && filterMatches(m, active, now)) || keep(m))
     inScope.sort((a, b) => (!!a.pinned === !!b.pinned ? newestFirst(a, b) : a.pinned ? -1 : 1))
     if (!threaded) return inScope.map((msg) => ({ msg, count: 1, unread: msg.unread }))
     // Two steps (mailbox, then conversation) rather than one joined key: joining text for every mail was the slowest part of a change.
@@ -3714,10 +3735,30 @@ export default function App() {
         break
       }
       case 'colour': {
-        updateMeta(mids, { colour: op.c })
-        const cl = settingsValue.colours.find((c) => c.id === op.c)?.label
-        showToast(op.c ? `Category: ${cl}${many}` : `Category cleared${many}`)
-        return
+        // In Gmail a colour is a label ("Pivot Mail/Client"), so every device shows it. One colour a mail: the one before comes off.
+        const list = filtersRef.current
+        const name = coloursOf(list).find((c) => c.id === op.c)?.label
+        if (op.c && !name) return
+        label = name ? `Marked ${name}` : 'Colour taken off'
+        const was = group.map((m) => ({ acc: m.accountId, g: gid(m), marks: (m.marks ?? []).filter((x) => coloursOf(list).some((c) => sameName(c.label, x))) }))
+        const old = group.filter((m) => meta[m.id]?.colour).map((m) => ({ id: m.id, colour: meta[m.id]?.colour }))
+        patchLocal((m) => ({ marks: remark(m.marks, list, name), colour: op.c }))
+        const marksOf = (acc: string) => (labelsRef.current[acc] ?? []).filter((l) => coloursOf(list).some((c) => isMarkOf(l.name, c.label)))
+        remote = () => byAccount(async (acc, ts) => {
+          await ensureLabels(acc)
+          const add = name && op.c ? await markIn(acc, op.c, name) : ''
+          await labelsOn(acc, ts.flatMap((t) => t.gids), add ? [add] : [], marksOf(acc).map((l) => l.id).filter((i) => i !== add))
+          updateMeta(mids.filter((i) => i.startsWith(`${acc}:`)), { colour: undefined })
+        })
+        inverse = async () => {
+          await byAccount((acc, ts) => {
+            const off = marksOf(acc).filter((l) => name && isMarkOf(l.name, name)).map((l) => l.id)
+            return off.length ? labelsOn(acc, ts.flatMap((t) => t.gids), [], off) : Promise.resolve()
+          })
+          for (const acc of new Set(was.map((x) => x.acc))) for (const l of marksOf(acc)) await labelsOn(acc, was.filter((x) => x.acc === acc && x.marks.some((n) => isMarkOf(l.name, n))).map((x) => x.g), [l.id], [])
+          for (const o of old) updateMeta([o.id], { colour: o.colour })
+        }
+        break
       }
       case 'pin': {
         const unpin = group.every((m) => m.pinned)
@@ -3791,7 +3832,243 @@ export default function App() {
     }
   }
 
-  const runOp = (rowIds: string[], op: BulkOp) => {
+  /* ---------- Filters and colours, one list (filters.ts; Minhaj, 2026-12-31) ---------- */
+  const [filterEdit, setFilterEdit] = useState(false)
+  /** The little "New filter" window; `rowIds`: the mails that get the new colour at once (made from a mail's own menu). */
+  const [newFilter, setNewFilter] = useState<{ rowIds?: string[]; x?: number; y?: number } | null>(null)
+  const filterSave = useRef(0)
+  /** The list as it is now: here at once, on the server a moment later (kept as "not sent yet" until it has it). */
+  const saveList = (next: FilterItem[]) => {
+    filtersRef.current = next
+    setFilters(next)
+    setSmart((cur) => (cur.every((k) => next.some((f) => f.key === k)) ? cur : cur.filter((k) => next.some((f) => f.key === k))))
+    keepFilters(next, Boolean(authUser))
+    if (!authUser) return
+    window.clearTimeout(filterSave.current)
+    filterSave.current = window.setTimeout(() => void saveFilters(next).then((ok) => ok && filtersRef.current === next && keepFilters(next, false)), 500)
+  }
+  const pullFilters = useCallback(async () => {
+    const kept = keptFilters()
+    if (kept.dirty) {
+      if ((await saveFilters(kept.list)) && !(JSON.stringify(keptFilters().list) !== JSON.stringify(kept.list))) keepFilters(kept.list, false)
+      return
+    }
+    const got = await fetchFilters()
+    if (!got || keptFilters().dirty || JSON.stringify(got) === JSON.stringify(filtersRef.current)) return
+    keepFilters(got, false)
+    filtersRef.current = got
+    setFilters(got)
+    setSmart((cur) => cur.filter((k) => got.some((f) => f.key === k)))
+  }, [])
+  const signedInAs = authUser?.email
+  useEffect(() => {
+    if (!signedInAs) return
+    let last = Date.now()
+    void pullFilters()
+    const look = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return
+      last = Date.now()
+      void pullFilters()
+    }
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [signedInAs, pullFilters])
+
+  const paintOf = (c: Colour) => {
+    const p = PALETTE.find((x) => x.id === c)
+    return { backgroundColor: p?.gmail ?? '#999999', textColor: p?.ink ?? '#ffffff' }
+  }
+  const marking = useRef(new Map<string, Promise<string>>())
+  /** The label of a colour in this mailbox, made the first time a mail there gets it. */
+  const markIn = (acc: string, c: Colour, name: string): Promise<string> => {
+    const have = () => labelsRef.current[acc]?.find((l) => isMarkOf(l.name, name))?.id
+    const id = have()
+    if (id) return Promise.resolve(id)
+    const k = `${acc}/${markLabel(name).toLowerCase()}`
+    const running = marking.current.get(k)
+    if (running) return running
+    const made = createMark(acc, markLabel(name), paintOf(c))
+      .then((l) => {
+        takeLabels(acc, [...(labelsRef.current[acc] ?? []), { id: l.id, name: l.name ?? markLabel(name), type: 'user' }])
+        return l.id
+      })
+      .catch(async (e: unknown) => {
+        await askLabels(acc) // (made on another device a moment ago)
+        const there = have()
+        if (there) return there
+        throw e
+      })
+      .finally(() => marking.current.delete(k))
+    marking.current.set(k, made)
+    return made
+  }
+  const boxesWith = (name: string) => (realAccountsRef.current ?? []).flatMap((a) => (labelsRef.current[a.id] ?? []).filter((l) => isMarkOf(l.name, name)).map((l) => ({ acc: a.id, label: l })))
+
+  /** "Undo" puts back only this one, where it stood: what was changed since stays. */
+  const undoGone = (item: FilterItem, at: number) => ({
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        const now2 = filtersRef.current
+        if (!now2.some((f) => f.key === item.key || (f.name && item.name && sameName(f.name, item.name)))) saveList([...now2.slice(0, at), item, ...now2.slice(at)])
+      },
+    },
+    duration: 6000,
+  })
+  const addColour = (name: string, key: Colour, rowIds?: string[]) => {
+    const was = filtersRef.current
+    const item: FilterItem = { key, name: tidyName(name) }
+    saveList([...was.slice(0, 1), item, ...was.slice(1)])
+    if (rowIds?.length) runOp(rowIds, { kind: 'colour', c: key })
+    else showToast(`${item.name} added`)
+  }
+  const renameColour = async (key: Colour, to: string) => {
+    const was = filtersRef.current
+    const old = coloursOf(was).find((c) => c.id === key)?.label
+    const name = tidyName(to)
+    if (!old || !name || name === old) return
+    if (realMode && online) for (const a of realAccountsRef.current) await ensureLabels(a.id).catch(() => undefined) // (one that must be signed in again keeps the old name)
+    const boxes = realMode ? boxesWith(old) : []
+    const call = (from: string, into: string) => {
+      for (const acc of new Set(boxes.map((b) => b.acc))) takeLabels(acc, (labelsRef.current[acc] ?? []).map((l) => (isMarkOf(l.name, from) ? { ...l, name: markLabel(into) } : l)))
+    }
+    if (boxes.length > 0 && !online) return showToast('You are offline, so this cannot be done yet. Try again when you are back online.')
+    call(old, name)
+    saveList(was.map((f) => (f.key === key ? { ...f, name } : f)))
+    const done: typeof boxes = []
+    try {
+      for (const b of boxes) {
+        await renameLabel(b.acc, b.label.id, markLabel(name))
+        done.push(b)
+      }
+    } catch {
+      for (const b of done) await renameLabel(b.acc, b.label.id, markLabel(old)).catch(() => undefined)
+      call(name, old)
+      saveList(filtersRef.current.map((f) => (f.key === key ? { ...f, name: old } : f)))
+      showToast('Gmail did not accept that name. Please try again.')
+    }
+  }
+  const recolour = (from: Colour, to: Colour) => {
+    const name = coloursOf(filtersRef.current).find((c) => c.id === from)?.label
+    if (!name || from === to) return
+    setSmart((cur) => cur.map((k) => (k === from ? to : k)))
+    const mine = Object.keys(meta).filter((id) => meta[id]?.colour === from)
+    if (mine.length > 0) updateMeta(mine, { colour: to })
+    if (!realMode) setMessages((prev) => prev.map((m) => (m.colour === from ? { ...m, colour: to } : m)))
+    const next = filtersRef.current.map((f) => (f.key === from ? { ...f, key: to } : f))
+    filtersRef.current = next
+    keepFilters(next, Boolean(authUser))
+    saveList(next)
+    if (realMode) for (const b of boxesWith(name)) void paintLabel(b.acc, b.label.id, paintOf(to)).catch(() => undefined) // (only how it looks in Gmail)
+  }
+  const GONE = 'pm.marks.gone'
+  const goneMarks = (): { name: string; key: Colour }[] => {
+    try {
+      const v: unknown = JSON.parse(platform.storage.get(GONE) ?? '[]')
+      return Array.isArray(v) ? (v as { name: string; key: Colour }[]).filter((x) => typeof x?.name === 'string') : []
+    } catch {
+      return []
+    }
+  }
+  /** A deleted colour's label goes from Gmail once "Undo" has passed; should the app be closed before, at the next start. No mail is deleted. */
+  const dropMarks = async () => {
+    const left: { name: string; key: Colour }[] = []
+    for (const g of goneMarks()) {
+      if (coloursOf(filtersRef.current).some((c) => sameName(c.label, g.name))) continue // (taken back, or made again)
+      try {
+        for (const a of realAccountsRef.current ?? []) await ensureLabels(a.id)
+        for (const b of boxesWith(g.name)) {
+          await deleteLabel(b.acc, b.label.id).catch((e: unknown) => {
+            if (!(e instanceof GmailError && e.status === 404)) throw e
+          })
+          takeLabels(b.acc, (labelsRef.current[b.acc] ?? []).filter((l) => l.id !== b.label.id))
+        }
+        const now2 = loadMeta()
+        const ids = Object.keys(now2).filter((id) => now2[id]?.colour === g.key)
+        if (ids.length > 0 && !filtersRef.current.some((f) => f.key === g.key)) updateMeta(ids, { colour: undefined })
+      } catch {
+        left.push(g)
+      }
+    }
+    if (left.length > 0) platform.storage.set(GONE, JSON.stringify(left))
+    else platform.storage.remove(GONE)
+  }
+  const dropRef = useRef(dropMarks)
+  useEffect(() => {
+    dropRef.current = dropMarks
+  })
+  const removeFilter = (key: FilterKey) => {
+    const was = filtersRef.current
+    const item = was.find((f) => f.key === key)
+    if (!item) return
+    saveList(was.filter((f) => f.key !== key))
+    if (!isColour(key)) return showToast(`${labelOf(item)} taken off`, undoGone(item, was.indexOf(item)))
+    if (realMode) {
+      platform.storage.set(GONE, JSON.stringify([...goneMarks().filter((g) => !sameName(g.name, labelOf(item))), { name: labelOf(item), key }]))
+      window.setTimeout(() => void dropRef.current(), 7000)
+    }
+    showToast(`${labelOf(item)} deleted`, undoGone(item, was.indexOf(item)))
+  }
+  /** How many mails have each colour, in all mailboxes (Gmail's own count; mail on this device alone would be too few). */
+  const countMarks = async (): Promise<Partial<Record<Colour, number>>> => {
+    const out: Partial<Record<Colour, number>> = {}
+    if (realMode)
+      await Promise.all(coloursOf(filtersRef.current).flatMap((c) => boxesWith(c.label).map(async (b) => {
+        const n = await getLabel(b.acc, b.label.id).then((l) => l.messagesTotal ?? 0).catch(() => 0)
+        out[c.id] = (out[c.id] ?? 0) + n
+      })))
+    return out
+  }
+  const loadedCounts = useMemo(() => {
+    const n: Partial<Record<FilterKey, number>> = {}
+    if (filterEdit) for (const m of messages) if (m.colour) n[m.colour] = (n[m.colour] ?? 0) + 1
+    return n
+  }, [filterEdit, messages])
+
+  // Colours given before 31 December 2026 were known to one device only: they move to Gmail once, so the other devices show them too.
+  const movedOld = useRef(false)
+  const moveOldColours = async () => {
+    const list = coloursOf(filtersRef.current)
+    const now2 = loadMeta()
+    const by = new Map<string, { acc: string; c: { id: Colour; label: string }; ids: string[] }>()
+    for (const [id, e] of Object.entries(now2)) {
+      const c = list.find((x) => x.id === e.colour)
+      const acc = realAccountsRef.current?.find((a) => a.status !== 'needs_reconnect' && id.startsWith(`${a.id}:`))?.id
+      if (!c || !acc) continue
+      const k = `${acc}/${c.id}`
+      by.set(k, { acc, c, ids: [...(by.get(k)?.ids ?? []), id] })
+    }
+    for (const { acc, c, ids } of by.values()) {
+      try {
+        await ensureLabels(acc)
+        await labelsOn(acc, ids.map((i) => i.slice(acc.length + 1)), [await markIn(acc, c.id, c.label)], [])
+        const here = new Set(ids)
+        setMessages((prev) => prev.map((m) => (here.has(m.id) ? { ...m, marks: remark(m.marks, filtersRef.current, c.label) } : m)))
+        updateMeta(ids, { colour: undefined })
+      } catch {
+        /* stays on this device; tried again at the next start */
+      }
+    }
+  }
+  const moveRef = useRef(moveOldColours)
+  useEffect(() => {
+    moveRef.current = moveOldColours
+  })
+  const anyBox = Boolean(realAccounts && realAccounts.length > 0)
+  useEffect(() => {
+    if (!realMode || !anyBox || !online || movedOld.current) return
+    const t = window.setTimeout(() => {
+      movedOld.current = true
+      void dropRef.current().then(() => moveRef.current())
+    }, 8000)
+    return () => window.clearTimeout(t)
+  }, [realMode, anyBox, online])
+
+  function runOp(rowIds: string[], op: BulkOp) {
     if ((op.kind === 'delete' || (op.kind === 'move' && op.target.kind === 'folder' && op.target.id === 'deleted')) && (online || !realMode)) playSound('delete')
     if (realMode) {
       void runReal(rowIds, op)
@@ -3849,8 +4126,8 @@ export default function App() {
         break
       case 'colour': {
         patch(mids, { colour: op.c })
-        const label = settingsValue.colours.find((c) => c.id === op.c)?.label
-        showToast(op.c ? `Category: ${label}${many}` : `Category cleared${many}`)
+        const label = coloursOf(filtersRef.current).find((c) => c.id === op.c)?.label
+        showToast(op.c ? `Marked ${label}${many}` : `Colour taken off${many}`)
         break
       }
       case 'move': {
@@ -3974,6 +4251,7 @@ export default function App() {
     out.push(
       { type: 'item', label: anyUnread ? 'Mark as read' : 'Mark as unread', icon: 'eye', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'toggleRead' }) },
       { type: 'item', label: allFlagged ? 'Remove flag' : 'Flag', icon: 'flag', tone: 'orange', onSelect: () => runOp(rowIds, { kind: 'toggleFlag' }) },
+      { type: 'colour', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }), onNew: () => setNewFilter({ rowIds, x: ctx.x, y: ctx.y }) },
       { type: 'item', label: 'Follow up…', icon: 'flag', tone: 'orange', onSelect: () => setWhen({ mode: 'followup', rowIds }) },
       { type: 'item', label: 'Snooze…', icon: 'clock', tone: 'orange', onSelect: () => setWhen({ mode: 'snooze', rowIds }), disabled: m.folder === 'drafts' || m.folder === 'sent' || m.folder === 'scheduled' },
       { type: 'item', label: m.pinned ? 'Unpin' : 'Pin to top', icon: 'pin', tone: 'blue', onSelect: () => runOp(rowIds, { kind: 'pin' }) },
@@ -3984,8 +4262,6 @@ export default function App() {
       ...(bulkMode || !m.from.email || isOwnDomain(m.from.email) || m.folder === 'sent' || m.folder === 'drafts'
         ? []
         : [{ type: 'item', label: isBlockedSender(m.from.email) ? `Unblock ${m.from.email}` : `Block ${m.from.email}`, icon: 'block', tone: 'red', onSelect: () => blockSender(m, rowIds) } as MenuEntry]),
-      { type: 'head', label: 'Colour category' },
-      { type: 'swatches', current: bulkMode ? undefined : m.colour, onPick: (c) => runOp(rowIds, { kind: 'colour', c }) },
       { type: 'sep' },
       { type: 'head', label: 'Move to' },
       ...targets.map((f): MenuEntry => ({
@@ -4087,12 +4363,13 @@ export default function App() {
         const row = rows[Math.max(0, Math.min(rows.length - 1, n))]
         if (row) select(row.msg.id)
       }
-      const colourKey = /^Digit[0-6]$/.test(e.code) ? Number(e.code.slice(5)) : -1
+      const colourKey = /^Digit[0-9]$/.test(e.code) ? Number(e.code.slice(5)) : -1
 
       if (mod && e.altKey && colourKey >= 0) {
-        if (selRows().length === 0) return
+        const c = colourKey === 0 ? undefined : settingsValue.colours[colourKey - 1]?.id
+        if (selRows().length === 0 || (colourKey > 0 && !c)) return
         e.preventDefault()
-        runOp(selRows(), { kind: 'colour', c: colourKey === 0 ? undefined : settingsValue.colours[colourKey - 1]?.id })
+        runOp(selRows(), { kind: 'colour', c })
       } else if (mod && !e.altKey && !e.shiftKey && lk === 'a' && !inReader) {
         e.preventDefault()
         setPicked(rows.map((r) => r.msg.id))
@@ -4284,9 +4561,7 @@ export default function App() {
         role={role}
         accounts={accounts}
         onSignatures={(id, list, newId, replyId) => setSigStore({ ...sigStore, [id]: { list, newId, replyId } })}
-        colourNames={colourNames as Partial<Record<Colour, string>>}
-        onColourName={(c, name) => setColourNames({ ...colourNames, [c]: name })}
-        onResetColours={() => setColourNames({})}
+        onEditFilters={() => setFilterEdit(true)}
         threaded={threaded}
         onThreaded={setThreaded}
         pane={pane}
@@ -4483,7 +4758,7 @@ export default function App() {
   )
   const manyBoxes = accountList.length > 1
   /** From the empty reading area: a view over all mailboxes, with a filter. */
-  const openView = (id: 'inbox' | 'drafts', filter: SmartKey[]) => {
+  const openView = (id: 'inbox' | 'drafts', filter: FilterKey[]) => {
     pickFolder(manyBoxes ? { accountId: sel.accountId, kind: 'all', id } : { accountId: sel.accountId, kind: 'folder', id })
     setSmart(filter)
   }
@@ -4596,9 +4871,13 @@ export default function App() {
           loading={listLoading}
           searchingMore={searchingDeep}
           error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
+          filters={filters}
           smart={smart}
           showSmart={showSmart}
           onSmart={toggleSmart}
+          onAllMail={() => (setStay(null), setSmart([]))}
+          onNewFilter={() => setNewFilter({})}
+          onEditFilters={() => setFilterEdit(true)}
           picked={pickedRows}
           setPicked={setPicked}
           onOpen={(id) => {
@@ -4656,8 +4935,11 @@ export default function App() {
           smartCounts={smartCounts}
           showSmart={showSmart}
           onToggleSmart={toggleSmart}
+          filters={filters}
+          onNewFilter={(x, y) => setNewFilter({ x, y })}
+          onEditFilters={() => setFilterEdit(true)}
           title={query.trim() !== '' ? 'Results' : title}
-          subtitle={sel.kind === 'all' ? (accountList.length === 1 ? (accountList[0]?.email ?? '') : `${accountList.length} mailboxes`) : (accountList.find((a) => a.id === accountId)?.email ?? '')}
+          subtitle={showSmart && smart.length > 0 ? `${rows.length} ${threaded ? `conversation${rows.length === 1 ? '' : 's'}` : `mail${rows.length === 1 ? '' : 's'}`}, ${filters.filter((f) => smart.includes(f.key)).map(labelOf).join(' and ')}` : sel.kind === 'all' ? (accountList.length === 1 ? (accountList[0]?.email ?? '') : `${accountList.length} mailboxes`) : (accountList.find((a) => a.id === accountId)?.email ?? '')}
           accountNames={sel.kind === 'all' ? Object.fromEntries(accountList.map((x) => [x.id, x.name])) : undefined}
           picked={pickedRows}
           onRowClick={rowClick}
@@ -4676,7 +4958,7 @@ export default function App() {
           searchingMore={searchingDeep}
           onOpen={openMessage}
           sample={!realMode}
-          actions={headActions}
+          actions={showSmart && smart.length > 0 ? [{ label: 'Show all', onClick: () => (setStay(null), setSmart([])) }] : headActions}
           error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
           sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
           loading={listLoading}
@@ -4767,6 +5049,21 @@ export default function App() {
       {/* The entries only read state; the ref the linter sees is the undo stack used inside the actions, called on click. */}
       {/* oxlint-disable-next-line react/refs */}
       {ctx && <ContextMenu x={ctx.x} y={ctx.y} entries={ctxEntries()} onClose={() => setCtx(null)} />}
+      {filterEdit && (
+        <FiltersWindow
+          list={filters}
+          here={loadedCounts}
+          count={countMarks}
+          onNew={() => setNewFilter({})}
+          onRename={(k, n) => void renameColour(k, n)}
+          onColour={recolour}
+          onUp={(i) => saveList([...filters.slice(0, i - 1), ...filters.slice(i, i + 1), ...filters.slice(i - 1, i), ...filters.slice(i + 1)])}
+          onRemove={removeFilter}
+          onBack={(k) => saveList([...filters, { key: k }])}
+          onClose={() => setFilterEdit(false)}
+        />
+      )}
+      {newFilter && <NewFilter list={filters} at={newFilter.x === undefined ? undefined : { x: newFilter.x, y: newFilter.y ?? 0 }} onAdd={(n, c) => (addColour(n, c, newFilter.rowIds), setNewFilter(null))} onClose={() => setNewFilter(null)} />}
       {when && (
         <WhenDialog
           mode={when.mode}

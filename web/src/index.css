@@ -65,6 +65,12 @@
   --c-green: #34c759;
   --c-blue: #007aff;
   --c-purple: #af52de;
+  --c-teal: #00a99d;
+  --c-indigo: #5856d6;
+  --c-pink: #ff2d7a;
+  --c-brown: #a2734c;
+  --c-grey: #8e8e93;
+  --c-navy: #1f3a68;
 
   /* radii: concentric steps */
   --r-sm: 6px;
@@ -312,6 +318,24 @@ small {
 }
 .c-purple {
   background: var(--c-purple);
+}
+.c-teal {
+  background: var(--c-teal);
+}
+.c-indigo {
+  background: var(--c-indigo);
+}
+.c-pink {
+  background: var(--c-pink);
+}
+.c-brown {
+  background: var(--c-brown);
+}
+.c-grey {
+  background: var(--c-grey);
+}
+.c-navy {
+  background: var(--c-navy);
 }
 
 /* ---------- workspace (mobile-first: one pane at a time) ---------- */
@@ -696,12 +720,36 @@ small {
 .tint-purple {
   background: color-mix(in srgb, var(--c-purple) 9%, transparent);
 }
+.tint-teal {
+  background: color-mix(in srgb, var(--c-teal) 9%, transparent);
+}
+.tint-indigo {
+  background: color-mix(in srgb, var(--c-indigo) 9%, transparent);
+}
+.tint-pink {
+  background: color-mix(in srgb, var(--c-pink) 9%, transparent);
+}
+.tint-brown {
+  background: color-mix(in srgb, var(--c-brown) 9%, transparent);
+}
+.tint-grey {
+  background: color-mix(in srgb, var(--c-grey) 9%, transparent);
+}
+.tint-navy {
+  background: color-mix(in srgb, var(--c-navy) 9%, transparent);
+}
 .row.sel.tint-red,
 .row.sel.tint-orange,
 .row.sel.tint-yellow,
 .row.sel.tint-green,
 .row.sel.tint-blue,
-.row.sel.tint-purple {
+.row.sel.tint-purple,
+.row.sel.tint-teal,
+.row.sel.tint-indigo,
+.row.sel.tint-pink,
+.row.sel.tint-brown,
+.row.sel.tint-grey,
+.row.sel.tint-navy {
   background: var(--selection);
 }
 .empty {
@@ -1505,36 +1553,6 @@ small {
 .ctx .ctx-item.danger:not(:hover):not(:focus-visible) {
   color: var(--ink-red);
 }
-.swatches {
-  display: flex;
-  gap: 8px;
-  padding: 6px 10px 8px;
-}
-.ctx .swatches button.swatch {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 22px;
-  min-height: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
-.ctx .swatches button.swatch.on {
-  box-shadow:
-    0 0 0 2px var(--content),
-    0 0 0 4px var(--label);
-}
-.ctx .swatches button.swatch.none {
-  background: var(--content);
-  color: var(--label-2);
-}
-.ctx .swatches button.swatch:hover:not(:disabled) {
-  filter: brightness(0.92);
-  background: inherit;
-  color: inherit;
-}
 
 /* ---------- reference number popup ---------- */
 .modal-backdrop {
@@ -1737,24 +1755,6 @@ small {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.ctx .swatches button.swatch.c-red {
-  background: var(--c-red);
-}
-.ctx .swatches button.swatch.c-orange {
-  background: var(--c-orange);
-}
-.ctx .swatches button.swatch.c-yellow {
-  background: var(--c-yellow);
-}
-.ctx .swatches button.swatch.c-green {
-  background: var(--c-green);
-}
-.ctx .swatches button.swatch.c-blue {
-  background: var(--c-blue);
-}
-.ctx .swatches button.swatch.c-purple {
-  background: var(--c-purple);
 }
 
 /* ---------- cards ---------- */

@@ -1549,14 +1549,6 @@
   padding: 10px 14px 6px;
   font-size: 13px;
 }
-.sheet .swatches {
-  gap: 12px;
-  padding: 6px 14px 12px;
-}
-.sheet .swatch {
-  width: 34px;
-  height: 34px;
-}
 
 /* ---------- You ---------- */
 .ph-youpage .ph-you {
