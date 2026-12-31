@@ -23,6 +23,7 @@ import { GmailError, SEND_UNCONFIRMED, SESSION_ENDED, findDraftByMessageId, find
 import type { GLabel } from './gmail/client'
 import { toMessage } from './gmail/map'
 import { mergeMessages, queryFor, syncQuery } from './gmail/sync'
+import { Awaited } from './gmail/awaited'
 import { fetchChanges } from './gmail/history'
 import type { Changes } from './gmail/history'
 import { applyLabelIds } from './gmail/map'
@@ -1341,6 +1342,7 @@ export default function App() {
     else platform.notify(`${fresh.length} new messages`, fresh.map((m) => m.from.name || m.from.email).slice(0, 3).join(', '), () => alertOpen.current({ ...one, id: '' }), chime)
   }, [])
 
+  const awaited = useRef(new Awaited())
   const applyChanges = useCallback(
     async (accountId: string, r: Changes) => {
       const labels = await ensureLabels(accountId)
@@ -1382,6 +1384,7 @@ export default function App() {
       let added: Message[] = []
       if (fetchIds.length > 0) {
         const got = await getMetadataMany(accountId, fetchIds)
+        awaited.current.settle(accountId, fetchIds, new Set(got.map((g) => g.id)), r, stamp())
         added = got.map((g) => toMessage(accountId, g, names)).filter((x): x is Message => x !== null)
         mergeIn(added)
         lastSynced.current.delete(`${accountId}/folder/inbox`)
@@ -1433,7 +1436,8 @@ export default function App() {
         void syncTarget(s, true)
         return
       }
-      const changed = r.added.size + r.deleted.size + r.labels.size > 0
+      const again = awaited.current.join(a.id, r, stamp()) // new mail Gmail could not hand over at the last look
+      const changed = again || r.added.size + r.deleted.size + r.labels.size > 0
       // The folders themselves: every five minutes, or at once when a mail carries one that is not known here yet.
       const names = new Set((labelsRef.current[a.id] ?? []).map((l) => l.id))
       const strange = [...r.labels.values()].some((v) => v.labelIds.some((i) => i.startsWith('Label_') && !names.has(i)))

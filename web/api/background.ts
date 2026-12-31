@@ -204,7 +204,12 @@ async function lookAt(box: Box, mark: { history_id: string; checked_at: string }
 
   const mails: Meta[] = []
   await each([...found.keys()].slice(0, 25), 5, 'background/mail', async (id) => {
-    const m = await gmail<Meta>(box, token, `/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`)
+    const ask = () => gmail<Meta>(box, token, `/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`)
+    let m = await ask()
+    if (!m.data) {
+      await new Promise((go) => setTimeout(go, 1500)) // announced, not there yet: once more, or its alert would never come
+      m = await ask()
+    }
     // Read or moved meanwhile (on the computer): no alert.
     if (m.data?.labelIds?.includes('INBOX') && m.data.labelIds.includes('UNREAD')) mails.push(m.data)
   })
