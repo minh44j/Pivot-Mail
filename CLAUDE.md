@@ -87,6 +87,7 @@ Fast means no waiting; the movements themselves keep their soft timings. After a
 `audit/tools/speed.cjs` (limits in ms with a slow phone, 5 mailboxes, thousands of mails; plus the safety stories).
 - **Server region**: `web/vercel.json` `regions: ["bom1"]` (Mumbai), beside the database (Supabase `ap-south-1`) and the people. It ran in
   Washington until then: every database question crossed the ocean, 1.6-2 s an answer. Never take it out.
+- **Never a blank window** (his report 2027-01-01): `public/theme.js` fetches the program again if it is lost on the way (3 times), then says "Pivot Mail did not finish opening. Open again". Check: `audit/tools/blank.cjs`.
 - **Opening** (`instant.ts`): who is signed in and their mailboxes, as the server last confirmed (`pm.me`), plus the first screenful of each
   mailbox (`front:<id>` beside the mail) show at once; the server is asked meanwhile and still decides (signed out = sign-in page, another
   person = everything wiped first, 14 days at most without its word). No answer (offline) = the mails stay and it asks again.
