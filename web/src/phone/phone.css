@@ -348,7 +348,7 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: #1a2230 url('/icon-192.png?v=4') center / 128%; /* the envelope a little larger than in the icon, to be seen this small */
+  background: #1a2230 url('../assets/logo.webp?inline') center / 128%; /* the envelope a little larger than in the icon, to be seen this small */
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.24), 0 4px 14px rgb(0 0 0 / 0.35);
 }
 .ph-title {

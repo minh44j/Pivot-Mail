@@ -285,7 +285,7 @@
     width: 40px;
     height: 40px;
     border-radius: 11px;
-    background: #1a2230 url('/icon-192.png?v=4') center / 128%;
+    background: #1a2230 url('../assets/logo.webp?inline') center / 128%;
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 4px 14px rgb(0 0 0 / 0.35);
   }
   :root .side-title .brand-word {
