@@ -9,6 +9,10 @@ if (q.get('reason') === 'server') {
   $('lead').textContent = 'The internet works, but the Pivot Mail server did not answer. This is usually short.'
   $('far-label').textContent = 'Pivot Mail server'
 }
+if (q.get('reason') === 'changing') {
+  $('title').textContent = 'The network keeps changing'
+  $('lead').textContent = 'This computer keeps switching its network, often because of a VPN. Turn it off for a moment.'
+}
 var code = q.get('code')
 if (code) $('code').textContent = 'For IT: ' + code
 var timer = null

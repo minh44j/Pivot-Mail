@@ -51,15 +51,19 @@ try {
     box.appendChild(go)
     document.body.appendChild(box)
   }
-  var again = function () {
+  var again = function (lost) {
     if (!empty()) return
     var n = tries()
-    if (n >= 3) return say()
+    if (n >= 3) {
+      say()
+      if (lost === true) window.setTimeout(function () { location.reload() }, 10000) // only the line: it keeps trying
+      return
+    }
     try { sessionStorage.setItem(KEY, String(n + 1)) } catch { return say() }
     window.setTimeout(function () { location.reload() }, [800, 2500, 6000][n])
   }
   var isApp = function (t) { return t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && String(t.src || t.href).indexOf('/assets/') >= 0 }
-  window.addEventListener('error', function (e) { if (isApp(e.target)) again() }, true)
+  window.addEventListener('error', function (e) { if (isApp(e.target)) again(true) }, true)
   window.addEventListener('load', function () {
     window.setTimeout(function () {
       if (empty()) return again()

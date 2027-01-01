@@ -88,6 +88,7 @@ Fast means no waiting; the movements themselves keep their soft timings. After a
 - **Server region**: `web/vercel.json` `regions: ["bom1"]` (Mumbai), beside the database (Supabase `ap-south-1`) and the people. It ran in
   Washington until then: every database question crossed the ocean, 1.6-2 s an answer. Never take it out.
 - **Never a blank window** (his report 2027-01-01): `public/theme.js` fetches the program again if it is lost on the way (3 times), then says "Pivot Mail did not finish opening. Open again". Check: `audit/tools/blank.cjs`.
+- **A computer whose network keeps changing** (his Mac, 2027-01-01: ERR_NETWORK_CHANGED, "there is a proper connection"): Chromium drops everything on its shared connections at each change. The app (`netTrouble` in `desktop/src/main.ts`) loads the page again without a word and, after three changes in ten minutes, starts with plain connections (`steadyUntil`, 30 days): 24 of 80 answers lost before, 0 of 72 after. Check: `desktop/test/netchange.cjs` (really changes the network here; root on Linux).
 - **Opening** (`instant.ts`): who is signed in and their mailboxes, as the server last confirmed (`pm.me`), plus the first screenful of each
   mailbox (`front:<id>` beside the mail) show at once; the server is asked meanwhile and still decides (signed out = sign-in page, another
   person = everything wiped first, 14 days at most without its word). No answer (offline) = the mails stay and it asks again.

@@ -68,6 +68,8 @@ interface Settings {
   macMoveDeclined?: boolean
   /** Secret carried by the links in new-mail alerts, so only alerts from this app can open or mark mail (not a website). */
   toastKey?: string
+  /** This computer's network settings keep changing (a VPN, a dock …): plain connections until then (see netTrouble). */
+  steadyUntil?: number
 }
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
@@ -79,6 +81,26 @@ function readSettings(): Settings {
   }
 }
 let settings: Settings = {}
+
+/*
+ * A computer whose network settings keep changing (Minhaj's Mac, 2027-01-01: "there is a proper connection, then why keep asking"): at every
+ * change Chromium drops all that travels over its shared connections (HTTP/2, QUIC) with ERR_NETWORK_CHANGED, although the internet works:
+ * a blank window, a missing logo, "Sync failed". Plain connections carry on through it (measured with a change every 2.5 s: 24 of 80 answers
+ * lost, then 0 of 72). They are a little less quick, so only for a computer where it was seen, from its next start, for 30 days at a time.
+ */
+const NET_CHANGED = -21
+const STEADY_MS = 30 * 86_400_000
+let netMoments: number[] = []
+/** One change now and then is normal (Wi-Fi after the cable); three apart within ten minutes are not. */
+function netTrouble(): void {
+  const now = Date.now()
+  if (now - (netMoments.at(-1) ?? 0) < 400) return // (one change drops many answers at the same time)
+  netMoments = [...netMoments.filter((t) => now - t < 600_000), now]
+  if (netMoments.length < 3 || (settings.steadyUntil ?? 0) > now + STEADY_MS - 86_400_000) return
+  settings.steadyUntil = now + STEADY_MS
+  saveSettings()
+}
+
 function saveSettings(): void {
   try {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true })
@@ -672,9 +694,16 @@ function createWindow(hidden = false, load = true): void {
     } catch {
       return
     }
-    if (isSameSite(u)) showOffline('offline', `${desc || 'ERR'} (${code})`, u)
+    // The network settings changed while the page was on its way: the internet is there, so simply once more, without a word.
+    if (code === NET_CHANGED && isSameSite(u) && netRetries < 12) {
+      const w = win
+      setTimeout(() => win && win === w && openApp(u.href), Math.min(1500, 250 * ++netRetries))
+      return
+    }
+    if (isSameSite(u)) showOffline(code === NET_CHANGED ? 'changing' : 'offline', `${desc || 'ERR'} (${code})`, u)
   })
   win.webContents.on('did-navigate', (_e, url, status) => {
+    if (!url.startsWith('file:')) netRetries = 0
     if (status < 500) return
     try {
       const u = new URL(url)
@@ -691,6 +720,8 @@ function createWindow(hidden = false, load = true): void {
 
 let reconnect: NodeJS.Timeout | null = null
 let resumeAt: string | null = null
+/** How often the page was asked for again because the network settings changed (see netTrouble). */
+let netRetries = 0
 
 function openApp(url: string): void {
   win?.loadURL(url).catch(() => {
@@ -698,7 +729,7 @@ function openApp(url: string): void {
   })
 }
 
-function showOffline(reason: 'offline' | 'server', code: string, failed: URL): void {
+function showOffline(reason: 'offline' | 'server' | 'changing', code: string, failed: URL): void {
   if (!win) return
   // Come back to the same page afterwards, except a sign-in step (it is single-use: start from the inbox instead).
   resumeAt = failed.pathname.startsWith('/api/') ? null : failed.href
@@ -1183,6 +1214,11 @@ function openedHiddenAtLogin(): boolean {
 
 // Automated tests only: a separate settings folder per run.
 if (process.env.PIVOT_MAIL_USER_DATA) app.setPath('userData', process.env.PIVOT_MAIL_USER_DATA)
+// Before the app is ready, or Chromium no longer listens (why: see netTrouble).
+if ((readSettings().steadyUntil ?? 0) > Date.now()) {
+  app.commandLine.appendSwitch('disable-http2')
+  app.commandLine.appendSwitch('disable-quic')
+}
 app.setAppUserModelId(APP_ID) // Windows alerts carry the Pivot Mail name and icon
 Menu.setApplicationMenu(null) // no hidden menu shortcuts (Ctrl+R must reach the app as "Reply", not reload the page); Mac: macMenu()
 
@@ -1244,6 +1280,7 @@ app.whenReady().then(() => {
     /* ignored */
   }
   registerScheme()
+  session.defaultSession.webRequest.onErrorOccurred((d) => d.error === 'net::ERR_NETWORK_CHANGED' && netTrouble())
   // Spelling: on for English plus the computer's own language, so wrong words are underlined as you type.
   try {
     const have = session.defaultSession.availableSpellCheckerLanguages
