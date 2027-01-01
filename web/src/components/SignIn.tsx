@@ -60,10 +60,8 @@ function CompanyButton({ id, name, domain, href, autoFocus }: { id: 'scl' | 'tmc
   )
 }
 
-/** "Download the desktop app": Windows and Mac, like the store buttons on other services. Hidden inside the app itself. */
-export function DesktopDownloads() {
-  if (desktop()) return null
-  const mine = thisComputer()
+/** Windows and Mac, the visitor's own computer first. */
+export function installers() {
   const items = [
     {
       os: 'windows' as const,
@@ -86,13 +84,18 @@ export function DesktopDownloads() {
       ),
     },
   ]
-  // The visitor's own computer first.
-  if (mine === 'mac') items.reverse()
+  return thisComputer() === 'mac' ? items.reverse() : items
+}
+
+/** "Download the desktop app": Windows and Mac, like the store buttons on other services. Hidden inside the app itself. */
+export function DesktopDownloads() {
+  if (desktop()) return null
+  const mine = thisComputer()
   return (
     <section className="si-dl" aria-labelledby="si-dl-title">
       <h2 id="si-dl-title">Download the desktop app</h2>
       <div className="si-dl-row">
-        {items.map((d) => (
+        {installers().map((d) => (
           <a key={d.os} className={`si-dl-btn${d.os === mine ? ' mine' : ''}`} href={d.href} download data-os={d.os} aria-label={`Download Pivot Mail for ${d.os === 'mac' ? 'Mac' : 'Windows'}`}>
             {d.icon}
             {d.name}

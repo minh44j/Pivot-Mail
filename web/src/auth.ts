@@ -169,7 +169,16 @@ export interface GmailAccess {
 
 /** A one-hour Gmail key for a mailbox. The browser then talks to Gmail directly, so mail does not pass through our server. */
 export async function fetchGmailAccess(accountId: string): Promise<GmailAccess | { error: string }> {
-  const r = await getJson<GmailAccess & { error?: string }>(`/api/accounts/token?id=${encodeURIComponent(accountId)}`)
+  const began = Date.now()
+  const ask = () => getJson<GmailAccess & { error?: string }>(`/api/accounts/token?id=${encodeURIComponent(accountId)}`)
+  let r = await ask()
+  // The line dropped while the answer was on its way (Wi-Fi changing over, a VPN): every mailbox used to stop at the first loss
+  // (2027-01-01). Asked again at once, unless it was our server that took long.
+  for (const pause of [400, 1500]) {
+    if (r || Date.now() - began > 6000) break
+    await new Promise((done) => setTimeout(done, pause))
+    r = await ask()
+  }
   if (!r) return { error: 'unavailable' }
   if (r.status === 200 && r.data.accessToken) return { accessToken: r.data.accessToken, expiresAt: r.data.expiresAt }
   return { error: r.data.error ?? 'unavailable' }

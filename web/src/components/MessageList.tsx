@@ -59,7 +59,7 @@ interface Props {
   onOpen: (id: string) => void
   actions: { label: string; onClick: () => void; danger?: boolean }[]
   error?: { onRetry: () => void; busy: boolean }
-  sync: { state: 'synced' | 'syncing' | 'offline'; last: Date }
+  sync: { state: 'synced' | 'behind' | 'syncing' | 'offline'; last: Date | null }
   /** The mailbox is loading and there is nothing to show yet: soft placeholder rows instead of an empty pane */
   loading?: boolean
   /** What the list is showing (folder, search, filters): when it changes the list fades; rows only slide out for an action on a mail */
@@ -83,6 +83,12 @@ function refTag(subject: string, client?: (ref: string) => string | undefined) {
 }
 
 type Item = { type: 'head'; label: string; key: string } | { type: 'row'; row: Row; key: string } | { type: 'kid'; msg: Message; last: boolean; key: string }
+
+/** "18:42"; another day's time says the day as well ("31 Dec, 18:42"). */
+const whenSynced = (d: Date): string => {
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`
+}
 
 /** Minimal windowing: only rows near the viewport are in the DOM. */
 export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, rows, selectedId, density, filters, smart, smartCounts, showSmart, onToggleSmart, onNewFilter, onEditFilters, title, subtitle, picked, error, onRowClick, onKid, kidSelected, onToggle, onBack, onContext, onRowAction, emptyText, emptyKind = 'folder', searchingMore = false, accountNames, refClient, sample = true, onOpen, actions, sync, onSync, loading = false, motionKey = '', onRest }: Props) {
@@ -516,9 +522,11 @@ export function MessageList({ top, chips, onRemoveChip, scopeChip, showFolder, r
             ? 'Offline. Changes will sync when you reconnect.'
             : sync.state === 'syncing'
               ? 'Syncing…'
-              : `Synced ${sync.last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${sample ? ' · sample data' : ''}`}
+              : sync.last
+                ? `${sync.state === 'behind' ? 'Last synced' : 'Synced'} ${whenSynced(sync.last)}${sample ? ' · sample data' : ''}`
+                : 'Not synced yet'}
         </span>
-        <button type="button" className="link" onClick={onSync} disabled={sync.state !== 'synced'}>
+        <button type="button" className="link" onClick={onSync} disabled={sync.state === 'offline' || sync.state === 'syncing'}>
           Sync now
         </button>
       </footer>

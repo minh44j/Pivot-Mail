@@ -23,6 +23,13 @@
 .hp-btn:active { transform: scale(0.985); }
 .hp-btn-main { height: 56px; padding: 0 44px; border-radius: 28px; font-size: 18px; }
 
+.hp-get { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.hp-get .hp-btn { gap: 11px; padding: 0 30px; text-decoration: none; }
+.hp-get svg { width: 20px; height: 20px; flex: none; }
+.hp-get .hp-btn-main:not(.hp-btn-second) svg path { fill: currentColor; }
+.hp-btn-second { background: var(--fill); color: #0b0b0d; }
+.hp-btn-second:hover { background: #e2e3e7; }
+
 /* the top */
 .hp-nav { position: relative; z-index: 2; display: flex; align-items: center; gap: 24px; width: var(--wide); margin: 0 auto; padding: 18px 0; }
 .hp-logo { display: inline-flex; align-items: center; gap: 11px; color: inherit; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; }

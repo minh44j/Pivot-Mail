@@ -1519,6 +1519,9 @@ small {
 .sync-dot.syncing {
   background: var(--accent);
 }
+.sync-dot.behind {
+  background: var(--label-3, #9aa0a8);
+}
 .sync-dot.offline {
   background: var(--c-orange);
 }

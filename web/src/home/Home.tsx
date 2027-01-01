@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AuthConfig } from '../auth'
-import { DesktopDownloads, SignInCard } from '../components/SignIn'
+import { DesktopDownloads, SignInCard, installers } from '../components/SignIn'
+import { thisComputer } from '../downloads'
 import { Icon } from '../components/Icon'
 import './home.css'
 
@@ -72,6 +73,10 @@ export default function Home({ config, error }: { config: AuthConfig | null; err
     if (error) open()
   }, [error, open])
   const mail = 'it@pivotscl.com'
+  // The apps come first (Minhaj, 2027-01-01: "instead of sign in button, it should give the download for windows and mac"); a phone has
+  // nothing to install, so there it stays Sign in. Signing in on a computer's browser: top right.
+  const mine = thisComputer()
+  const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1
 
   return (
     <div className="hp">
@@ -91,7 +96,18 @@ export default function Home({ config, error }: { config: AuthConfig | null; err
         <section className="hp-hero">
           <h1>All your work mail in one place</h1>
           <p>Pivot Mail is the mail app of Pivot Shipping and Pivot Travel Management, for every mailbox our teams share.</p>
-          <button type="button" className="hp-btn hp-btn-main" onClick={open}>Sign in</button>
+          {mine || !phone ? (
+            <div className="hp-get">
+              {installers().map((d) => (
+                <a key={d.os} className={`hp-btn hp-btn-main${d.os === (mine ?? 'windows') ? '' : ' hp-btn-second'}`} href={d.href} download data-os={d.os}>
+                  {d.icon}
+                  Download for {d.os === 'mac' ? 'Mac' : 'Windows'}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <button type="button" className="hp-btn hp-btn-main" onClick={open}>Sign in</button>
+          )}
           <Showcase />
         </section>
       </div>

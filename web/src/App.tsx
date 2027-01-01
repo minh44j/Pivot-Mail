@@ -145,11 +145,16 @@ const POLL_VISIBLE_MS = 5_000
 let noted = 0
 function noteTrouble(e: unknown): void {
   console.warn('Pivot Mail sync problem', e)
-  if (!(e instanceof GmailError) || Date.now() - noted < 3_600_000) return
+  if (Date.now() - noted < 3_600_000) return
   noted = Date.now()
-  void fetch('/api/activity', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'sendproblem', code: e.status, stage: 'sync', attempts: 1, refused: false, why: e.reason }) }).catch(() => undefined)
+  // code 0: no answer at all (the line), with the browser's word for it; "unavailable" / "google": our server had no key.
+  const code = e instanceof GmailError ? e.status : 0
+  const why = e instanceof GmailError ? e.reason || (/^[a-z]+$/.test(e.message) ? e.message : '') : e instanceof Error ? `${e.name} ${e.message}`.slice(0, 60) : ''
+  void fetch('/api/activity', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'sendproblem', code, stage: 'sync', attempts: 1, refused: false, why }) }).catch(() => (noted = 0)) // (the line is still down: written the next time)
 }
 
+/** The preview's sample mail is always "in step". */
+const SAMPLE_SYNC = new Date()
 const stamp = (): number => Date.now()
 /** After what was just asked for is on the screen (at once in a hidden tab, which draws nothing). */
 const afterPaint = (f: () => void): void => {
@@ -170,7 +175,7 @@ async function forgetPersonalData(): Promise<void> {
   await platform.cache.clearAll()
   await clearOutbox()
   forgetAnswers()
-  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.photo', 'pm.filters', 'pm.marks.gone', 'pm.folders.open']) platform.storage.remove(k)
+  for (const k of ['pm.draft', 'pm.recent', 'pm.saved', 'pm.templates', 'pm.stats', 'pm.away', 'pm.me', 'pm.photo', 'pm.filters', 'pm.marks.gone', 'pm.folders.open', 'pm.lastsync']) platform.storage.remove(k)
 }
 
 const bareId = (s: string): string => s.replace(/[<>\s]/g, '')
@@ -430,7 +435,18 @@ export default function App() {
   const [retrying, setRetrying] = useState(false)
   const online = netOnline && sim !== 'offline'
   const [syncing, setSyncing] = useState(false)
-  const [lastSync, setLastSync] = useState(() => new Date())
+  /** When everything was last in step with Gmail: only ever a real success, kept on the device; null = not known yet. */
+  const [lastSync, setLast] = useState<Date | null>(() => {
+    const kept = Number(platform.storage.get('pm.lastsync'))
+    return kept > 0 ? new Date(kept) : null
+  })
+  /** What did not come through the last time: the folder on screen, or the change log. The foot says "Synced" only when both did. */
+  const [behind, setBehind] = useState({ folder: false, poll: true })
+  const fellBehind = useCallback((k: 'folder' | 'poll', failed: boolean) => setBehind((b) => (b[k] === failed ? b : { ...b, [k]: failed })), [])
+  const setLastSync = useCallback((d: Date) => {
+    setLast(d)
+    platform.storage.set('pm.lastsync', String(d.getTime()))
+  }, [])
 
   useEffect(() => {
     const up = () => setOnline(true)
@@ -911,7 +927,7 @@ export default function App() {
     }
   }, [markReconnect])
 
-  const again = useRef<{ timer: number | undefined; tries: number }>({ timer: undefined, tries: 0 })
+  const again = useRef<{ timer: number | undefined; tries: number; run?: () => void }>({ timer: undefined, tries: 0 })
   /** Mailboxes whose change log was lost: nothing about their mail can be assumed. */
   const lost = useRef(new Set<string>())
   const syncRef = useRef<(s: FolderSel, force?: boolean) => Promise<boolean>>(async () => false)
@@ -967,6 +983,7 @@ export default function App() {
       if (runId.current !== my) return failed.length === 0
       setSyncing(false)
       for (const { accountId, e } of failed) if (e instanceof GmailError && e.status === 401) markReconnect(accountId)
+      fellBehind('folder', failed.some(({ e }) => !(e instanceof GmailError && e.status === 401)))
       if (failed.length === 0) {
         setLastSync(new Date())
         again.current.tries = 0
@@ -976,12 +993,14 @@ export default function App() {
       if (bad?.e instanceof GmailError && bad.e.status === SESSION_ENDED) setSim('expired')
       else if (bad) {
         noteTrouble(bad.e)
-        // Again by itself: after half a minute, then 1, 2, 4 minutes; another folder opened meanwhile takes its place.
-        again.current.timer = window.setTimeout(() => runId.current === my && void syncRef.current(s, true), Math.min(240_000, 30_000 * 2 ** again.current.tries++))
+        // Again by itself: after 5 s when only the line had dropped, else half a minute; then 1, 2, 4 minutes; another folder opened meanwhile takes its place.
+        const run = () => runId.current === my && void syncRef.current(s, true)
+        again.current.run = run
+        again.current.timer = window.setTimeout(run, again.current.tries++ === 0 && !(bad.e instanceof GmailError && bad.e.status !== 503) ? 5000 : Math.min(240_000, 30_000 * 2 ** (again.current.tries - 1)))
       }
       return false
     },
-    [ensureLabels, mergeSoon, settleIn, markReconnect, dropGone],
+    [ensureLabels, mergeSoon, settleIn, markReconnect, dropGone, fellBehind, setLastSync],
   )
   useEffect(() => {
     syncRef.current = syncTarget
@@ -1484,10 +1503,17 @@ export default function App() {
         casesAt.current = Date.now()
         void loadCases()
       }
+      // The line is back: the folder that failed meanwhile is not left waiting for its next turn.
+      if (failStreak.current > 0 && again.current.tries > 0) {
+        window.clearTimeout(again.current.timer)
+        again.current.run?.()
+      }
       failStreak.current = 0
-      setLastSync(new Date())
+      fellBehind('poll', false)
+      if (!again.current.tries) setLastSync(new Date())
     } catch (e) {
       failStreak.current += 1
+      if (failStreak.current >= 2) fellBehind('poll', true) // (one lost answer is made good 10 s later)
       if (e instanceof GmailError && e.status === SESSION_ENDED) setSim('expired')
       else if (e instanceof GmailError && e.status === 401) {
         /* the key is refreshed by the next call */
@@ -1495,7 +1521,7 @@ export default function App() {
     } finally {
       polling.current = false
     }
-  }, [pollAccount, loadCases])
+  }, [pollAccount, loadCases, fellBehind, setLastSync])
   const pollRef = useRef(pollAll)
   useEffect(() => {
     pollRef.current = pollAll
@@ -4869,7 +4895,7 @@ export default function App() {
           title={title}
           mailbox={sel.kind === 'all' ? null : { name: accountList[selIndex]?.name || accountList[selIndex]?.email || '?', colour: accountColour(selIndex) }}
           subtitle={sel.kind === 'all' ? (accountList.length === 1 ? (accountList[0]?.email ?? '') : `${accountList.length} mailboxes`) : (accountList[selIndex]?.email ?? '')}
-          sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
+          sync={{ state: !online ? 'offline' : syncing ? 'syncing' : realMode && (behind.folder || behind.poll) ? 'behind' : 'synced', last: realMode ? lastSync : SAMPLE_SYNC }}
           onRefresh={refresh}
           banner={online ? undefined : <StatusBanner real={realMode} />}
           rows={rows}
@@ -4970,7 +4996,7 @@ export default function App() {
           sample={!realMode}
           actions={showSmart && smart.length > 0 ? [{ label: 'Show all', onClick: () => (setStay(null), setSmart([])) }] : headActions}
           error={sim === 'listerror' ? { onRetry: retry, busy: retrying } : undefined}
-          sync={{ state: !online ? 'offline' : syncing ? 'syncing' : 'synced', last: lastSync }}
+          sync={{ state: !online ? 'offline' : syncing ? 'syncing' : realMode && (behind.folder || behind.poll) ? 'behind' : 'synced', last: realMode ? lastSync : SAMPLE_SYNC }}
           loading={listLoading}
           motionKey={`${sel.kind}/${sel.id}/${sel.accountId}|${query.trim()}|${smart.join(',')}`}
           onRest={(id) => {

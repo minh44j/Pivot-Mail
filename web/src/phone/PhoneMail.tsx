@@ -35,7 +35,7 @@ export interface PhoneProps {
   /** The mailbox shown: its letter and colour (null: all mailboxes) */
   mailbox: { name: string; colour: string } | null
   subtitle: string
-  sync: { state: 'synced' | 'syncing' | 'offline'; last: Date }
+  sync: { state: 'synced' | 'behind' | 'syncing' | 'offline'; last: Date | null }
   onRefresh: () => Promise<unknown>
   banner?: ReactNode
   rows: Row[]

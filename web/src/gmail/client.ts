@@ -186,6 +186,7 @@ async function greq<T>(accountId: string, path: string, o: Req = {}): Promise<T>
   for (const [k, v] of o.params ?? []) url.searchParams.append(k, v)
   const idempotent = o.idempotent ?? (o.method ?? 'GET') === 'GET'
   let refreshed = false
+  let lineLost = 0
   const units = costOf(o.method ?? 'GET', o.url ? new URL(o.url).pathname : path, url.searchParams.get('format') ?? '')
   const tier = tierOf(o.now ?? (o.method ?? 'GET') !== 'GET')
   for (let attempt = 0; ; attempt++) {
@@ -202,7 +203,15 @@ async function greq<T>(accountId: string, path: string, o: Req = {}): Promise<T>
     const size = typeof payload === 'string' ? payload.length : payload instanceof Blob ? payload.size : 0
     const limit = (o.method ?? 'GET') === 'GET' ? 30_000 : 60_000 + Math.ceil(size / 50_000) * 1000
     const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(limit) : undefined
-    const res = await fetch(url, { method: o.method ?? 'GET', headers, body: payload, keepalive, signal })
+    let res: Response
+    try {
+      res = await fetch(url, { method: o.method ?? 'GET', headers, body: payload, keepalive, signal })
+    } catch (e) {
+      // The line dropped for a moment: a question is asked again (0.4, 1.2, 3 s). Not a change (it may have arrived), nor one that ran out of time.
+      if (!idempotent || tier === 'maybe' || lineLost >= 3 || (e as Error)?.name === 'TimeoutError') throw e
+      await wait([400, 1200, 3000][lineLost++])
+      continue
+    }
     if (res.ok) {
       const text = await res.text()
       return (text ? JSON.parse(text) : {}) as T
