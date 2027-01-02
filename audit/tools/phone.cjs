@@ -27,6 +27,16 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'going back: from the left third, over the mail too, with a short push': async (p) => {
+    const all = async (tag) => {
+      await tap(row(p, 3).locator('.pr-main')); await settled(p); const f = await p.locator('.ph-reader iframe').first().boundingBox(); await finger(p, 110, f.y + 40, 30, 1, { gap: 40, rest: 200 }); await settled(p); ok((await view(p)) === 'read', tag + 'a tiny push closed it')
+      await finger(p, 110, f.y + 40, 100, 3, { rest: 120 }); await settled(p); ok((await view(p)) === 'list', tag + 'over the text'); ok(await p.locator('.ph-home').evaluate((e) => !e.style.transform && e.getBoundingClientRect().x === 0), tag + 'list not in its place')
+      await tap(row(p, 1).locator('.pr-main')); await settled(p); await finger(p, 60, 620, 95, 2, { steps: 4 }); await settled(p); ok((await view(p)) === 'list', tag + 'a small flick')
+      await tap(row(p, 1).locator('.pr-main')); await settled(p); await finger(p, 60, 620, 10, -200); await settled(p); ok((await view(p)) === 'read', tag + 'reading closed it'); await tap(p.getByLabel('Back to list')); await settled(p)
+      await tap(p.locator('.ph-tabs button').last()); await settled(p); await tap(p.getByText('Signatures', { exact: true })); await settled(p); await finger(p, 90, 560, 130, 2); await settled(p); ok(!(await p.locator('.ph-over').count()) && (await p.locator('.ph-youpage').isVisible()), tag + 'a setting'); await tap(p.locator('.ph-tabs button').first()); await settled(p)
+    }
+    await all('browser: '); await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true })); await p.reload(); await row(p).waitFor(); await p.waitForTimeout(700); await all('Home Screen: ')
+  },
   'the top gets smaller going down, whole again going up; the mailbox is a letter on the picture': async (p) => {
     const small = () => p.locator('.ph-mail').getAttribute('data-small'), top = () => p.locator('.ph-listbox').evaluate((e) => Math.round(e.getBoundingClientRect().top)), t0 = await top()
     await finger(p, 200, 500, 0, -260); await settled(p); ok((await small()) === '1' && (await top()) === t0 - 20, 'not smaller ' + (await top())); await finger(p, 200, 300, 0, 120); await settled(p); ok((await small()) === null && (await top()) === t0, 'not back going up')
@@ -38,8 +48,8 @@ const T = {
     const name = () => p.locator('.ph-reader:not(.ph-turn) .ph-subject').innerText(), subs = [await subject(p, 0), await subject(p, 1), await subject(p, 2)], still = async () => { await settled(p); await settled(p); ok((await p.locator('.ph-turn').count()) === 0 && (await p.locator('.ph-reader').evaluate((e) => e.getBoundingClientRect().x)) === 0, 'not in its place') }
     await tap(row(p, 1).locator('.pr-main')); await settled(p); await finger(p, 330, 420, -60, 2, { gap: 40, rest: 200 }); await still(); ok((await name()) === subs[1], 'a small push turned')
     await finger(p, 330, 420, -230, 4); await still(); ok((await name()) === subs[2], 'not the next: ' + (await name())); ok(!(await row(p, 2).getAttribute('class')).includes('unread'), 'not read')
-    await finger(p, 70, 420, 230, 4); await still(); await finger(p, 70, 420, 230, 4); await still(); ok((await name()) === subs[0], 'not the one before')
-    await finger(p, 70, 420, 240, 2); await still(); ok((await name()) === subs[0] && (await view(p)) === 'read', 'before the first')
+    await finger(p, 150, 420, 200, 4); await still(); await finger(p, 150, 420, 200, 4); await still(); ok((await name()) === subs[0], 'not the one before')
+    await finger(p, 150, 420, 200, 2); await still(); ok((await name()) === subs[0] && (await view(p)) === 'read', 'before the first')
     await finger(p, 200, 500, 10, -200); await still(); ok((await name()) === subs[0], 'reading turned it')
     await back(p); ok((await view(p)) === 'list', 'Back does not end in the list')
   },

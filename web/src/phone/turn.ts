@@ -23,7 +23,7 @@ export const setPageTurn = (f: typeof page): void => void (page = f)
 export const turnPage = (step: 1 | -1, then: () => void): boolean => page?.(step, then) ?? false
 
 /** Something under the finger that itself goes sideways (a wide table, a mail made larger) keeps the movement. */
-function slides(t: EventTarget | null, top: Element | null): boolean {
+export function slides(t: EventTarget | null, top: Element | null): boolean {
   for (let e = t as Element | null; e && e !== top; e = e.parentElement) {
     if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test((e.ownerDocument.defaultView ?? window).getComputedStyle(e).overflowX)) return true
   }
@@ -38,8 +38,7 @@ export function listenTurn(el: HTMLElement | Document, holder?: () => Element | 
     g = null
     if (!turner || !f || e.touches.length !== 1) return
     const doc = el instanceof Document || 'defaultView' in el ? (el as Document) : document
-    const edge = f.screenX - (window.screenX || 0) <= 24 // the edge goes back (back.ts, or the phone's own)
-    if (edge || (doc.getSelection()?.isCollapsed === false) || (window.visualViewport?.scale ?? 1) > 1.02) return
+    if (f.screenX <= 20 || (doc.getSelection()?.isCollapsed === false) || (window.visualViewport?.scale ?? 1) > 1.02) return
     const t = e.target as Element
     if (t.closest?.('input, textarea, select') || slides(t, null) || slides(holder?.() ?? null, document.querySelector('.ph-reader'))) return
     g = { x: f.screenX, y: f.screenY, on: false, step: 1, d: 0, t: [{ x: 0, at: e.timeStamp }] }
@@ -52,6 +51,7 @@ export function listenTurn(el: HTMLElement | Document, holder?: () => Element | 
     const dx = f.screenX - g.x
     const dy = f.screenY - g.y
     if (!g.on) {
+      if (dx > 0 && g.x <= window.innerWidth * 0.35) return void (g = null) // from the left third a push goes back (back.ts)
       if (Math.abs(dx) < 11 && Math.abs(dy) < 11) return
       if (Math.abs(dx) < Math.abs(dy) * 1.7 || !turner) return void (g = null) // reading goes up and down: only a clear push sideways turns
       g.on = true

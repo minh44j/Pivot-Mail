@@ -6,6 +6,7 @@ import { reduced } from '../motion'
 import type { Row } from '../types'
 import { formatShortDate } from '../util'
 import { Arc } from './Arc'
+import { listenEdge, own } from './back'
 import { tick } from './prefs'
 import { glideOn, path } from './spring'
 import { listenTurn, setPageTurn, setTurner } from './turn'
@@ -75,7 +76,7 @@ export function Turn({ rows, openId, reading, onOpen }: { rows: Row[]; openId: s
             clear()
             if (r) delete r.dataset.turned
           }
-          const a = el.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in-out', fill: 'forwards' })
+          const a = el.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in-out', fill: 'forwards' })
           if (a) a.onfinish = gone
           else gone()
         }),
@@ -86,7 +87,7 @@ export function Turn({ rows, openId, reading, onOpen }: { rows: Row[]; openId: s
       const e = el.current
       busy.current = true
       if (!r || !e || reduced()) return arrive(row, then)
-      const way = path(x.current, -step * width(), speed, speed === 0 && x.current === 0 ? 0.0125 : 0.015)
+      const way = path(x.current, -step * width(), speed, speed === 0 && x.current === 0 ? 0.017 : 0.02)
       r.style.transform = `translateX(${-step * width()}px)`
       e.style.transform = 'translateX(0)'
       glideOn(r, 'X', way)
@@ -132,17 +133,17 @@ export function Turn({ rows, openId, reading, onOpen }: { rows: Row[]; openId: s
       return true
     })
     const page = reader()
-    const off = page ? listenTurn(page) : undefined
+    const offs = page ? [listenTurn(page), ...(own() ? [] : [listenEdge(page)])] : []
     return () => {
       setTurner(null)
       setPageTurn(null)
-      off?.()
+      offs.forEach((f) => f())
     }
   }, [reading])
 
   if (!peek) return null
   const m = peek.row.msg
-  const own = m.folder === 'sent' || m.folder === 'scheduled'
+  const mine = m.folder === 'sent' || m.folder === 'scheduled'
   return (
     <div ref={el} className="ph-reader ph-turn" aria-hidden="true" inert>
       <section className="reader">
@@ -184,7 +185,7 @@ export function Turn({ rows, openId, reading, onOpen }: { rows: Row[]; openId: s
         <nav className="ph-reply">
           <span className="ph-answer">
             <Icon name="reply" size={18} />
-            <span>{`Reply to ${(own ? m.to[0]?.name || m.to[0]?.email : m.from.name || m.from.email) ?? ''}…`}</span>
+            <span>{`Reply to ${(mine ? m.to[0]?.name || m.to[0]?.email : m.from.name || m.from.email) ?? ''}…`}</span>
           </span>
           <span className="ph-round">
             <Icon name="replyAll" size={20} />

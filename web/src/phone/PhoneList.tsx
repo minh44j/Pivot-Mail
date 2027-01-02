@@ -163,7 +163,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
     const fresh = rows.filter((r) => !was.ids.has(r.msg.id))
     if (fresh.length > 12) return
     for (const r of fresh)
-      box.current?.querySelector(`.pr[data-id="${CSS.escape(r.msg.id)}"] .pr-face`)?.animate([{ opacity: 0, transform: 'translateY(-16px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: EASE })
+      box.current?.querySelector(`.pr[data-id="${CSS.escape(r.msg.id)}"] .pr-face`)?.animate([{ opacity: 0, transform: 'translateY(-16px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE })
   }, [rows, identity])
 
   const from = win.top - ROW * 8
@@ -284,7 +284,18 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
         }, 450)
       }
       if (reduced()) return act2()
-      ride(now.face, path(now.dx, end, speed, 0.017, 420), act2)
+      // It is taken out at once, and a picture of it flies on underneath: the ones below need not wait until it has left.
+      const fly = now.el.cloneNode(true) as HTMLElement
+      fly.classList.add('pr-flying')
+      fly.removeAttribute('data-id')
+      fly.setAttribute('aria-hidden', 'true')
+      fly.inert = true
+      now.el.parentElement?.prepend(fly)
+      ride(fly.querySelector('.pr-face') as HTMLElement, path(now.dx, end, speed, 0.02, 300), () => {
+        ;(fly.querySelector('.pr-face') as HTMLElement).style.visibility = 'hidden'
+        window.setTimeout(() => fly.remove(), 220)
+      })
+      act2()
     }
     const click = (e: MouseEvent) => {
       const r = (e.target as Element).closest<HTMLElement>('.pr')
@@ -328,7 +339,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
     let at = 0
     let fetching = 0
     const place = (y: number, glide = false) => {
-      t.style.transition = s.style.transition = glide ? `transform 560ms ${EASE}, opacity 420ms` : 'none'
+      t.style.transition = s.style.transition = glide ? `transform 380ms ${EASE}, opacity 300ms` : 'none'
       t.style.transform = y ? `translateY(${y}px)` : ''
       s.style.transform = `translate(-50%, ${y - 40}px)`
       s.style.opacity = String(Math.min(1, y / 40))

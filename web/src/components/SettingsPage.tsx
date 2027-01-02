@@ -237,7 +237,7 @@ export function SettingsPage(p: Props) {
     if (leaving) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return p.onBack()
     setLeaving(true)
-    window.setTimeout(p.onBack, phone ? 500 : 250)
+    window.setTimeout(p.onBack, phone ? 330 : 250)
   }
   useBack(phone && !p.topic, close)
   useEffect(() => {

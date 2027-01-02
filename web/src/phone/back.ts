@@ -3,6 +3,7 @@ import { reduced } from '../motion'
 import { useWide } from '../wide'
 import { glideOn, leaves, path } from './spring'
 import { speedOf } from './swipe'
+import { slides } from './turn'
 
 /**
  * The phone's own Back (Android's button, the swipe from the edge on an iPhone) closes what is on top, one step at a time, and
@@ -39,7 +40,16 @@ export const onEdgeOpen = (f: (() => void) | null): void => {
   if (f) start()
 }
 
-function edge(): void {
+/**
+ * Where a push to the right goes back. Only the outer 24 points were it, and over the text of a mail even less, as touches in there never
+ * reached the page ("very hard", 2027-01-02): now it is the left third of a page, also over the mail itself. The very edge of a
+ * browser (not the Home Screen app) is the phone's own.
+ */
+export const backZone = (): number => Math.round(window.innerWidth * 0.35)
+const EDGE = 32
+
+/** Listens on the whole app (Home Screen), on one page, or inside the frame a mail is shown in (`holder` is where that stands). */
+export function listenEdge(on: Document | HTMLElement, holder?: () => Element | null): () => void {
   interface Push {
     x: number
     y: number
@@ -58,23 +68,29 @@ function edge(): void {
     el.style.transition = 'none'
     el.style.transform = `translateX(${x})`
   }
-  document.addEventListener('touchstart', (e) => {
+  const start = (ev: Event) => {
+    const e = ev as TouchEvent
     const f = e.touches[0]
     const layer = layers.at(-1) ?? null
     g = null
     // (a mail in the list, the folders and a sheet have their own ways with a finger)
-    if (!f || e.touches.length !== 1 || f.clientX > 24 || (e.target as Element).closest?.('.ph-panel, .ph-shade, .sheet, .sheet-shade, .modal-backdrop, .composer')) return
-    if (layer ? (e.target as Element).closest?.('.pr') : !folders || !(e.target as Element).closest?.('.ph-mail')) return
-    g = { x: f.clientX, y: f.clientY, on: false, d: 0, t: [{ x: 0, at: e.timeStamp }], layer, el: layer ? (layer.screen?.() ?? null) : document.querySelector<HTMLElement>('.ph-panel'), under: null, shade: null, w: innerWidth }
-  }, { passive: true })
-  document.addEventListener('touchmove', (e) => {
+    const screen = layer?.screen?.() ?? null
+    if (!f || e.touches.length !== 1 || f.screenX > (screen ? backZone() : EDGE) || (!own() && f.screenX < 20) || (e.target as Element).closest?.('.ph-panel, .ph-shade, .sheet, .sheet-shade, .modal-backdrop, .composer')) return
+    if (layer ? (e.target as Element).closest?.('.pr') || (!own() && !screen) : !own() || !folders || !(e.target as Element).closest?.('.ph-mail')) return
+    // (further in, a wide table, letters being picked or a mail made larger keep the finger)
+    const doc = (e.target as Node).ownerDocument ?? document
+    if (f.screenX > EDGE && ((e.target as Element).closest?.('input, textarea, select') || doc.getSelection()?.isCollapsed === false || (window.visualViewport?.scale ?? 1) > 1.02 || slides(e.target, null) || slides(holder?.() ?? null, screen))) return
+    g = { x: f.screenX, y: f.screenY, on: false, d: 0, t: [{ x: 0, at: e.timeStamp }], layer, el: layer ? screen : document.querySelector<HTMLElement>('.ph-panel'), under: null, shade: null, w: innerWidth }
+  }
+  const move = (ev: Event) => {
+    const e = ev as TouchEvent
     const f = e.touches[0]
     if (!g || !f) return
-    const dx = f.clientX - g.x
-    const dy = f.clientY - g.y
+    const dx = f.screenX - g.x
+    const dy = f.screenY - g.y
     if (!g.on) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-      if (dx < Math.abs(dy) * 1.2 || (layers.at(-1) ?? null) !== g.layer) return void (g = null)
+      if (dx < Math.abs(dy) * (g.x > EDGE ? 1.5 : 1.1) || (layers.at(-1) ?? null) !== g.layer) return void (g = null)
       g.on = true
       g.w = g.el?.offsetWidth ?? innerWidth
       for (const a of g.el?.getAnimations() ?? []) a.cancel()
@@ -101,14 +117,15 @@ function edge(): void {
     put(g.el, `${g.d}px`)
     put(g.under, `${-28 * (1 - part)}%`)
     g.under?.style.setProperty('--dim', String(0.22 * (1 - part)))
-  }, { passive: false })
-  const end = (e: TouchEvent) => {
+  }
+  const end = (ev: Event) => {
+    const e = ev as TouchEvent
     const was = g
     g = null
     if (!was?.on) return
     const { el, under, shade, layer, w } = was
     const speed = speedOf(was.t, e.timeStamp)
-    const go = e.type === 'touchend' && leaves(was.d, w, speed)
+    const go = e.type === 'touchend' && leaves(was.d, w, speed, 0.2, 0.25)
     const clear = () => {
       for (const x of [el, under, shade]) if (x) x.style.transform = x.style.transition = x.style.opacity = ''
       under?.style.removeProperty('--dim')
@@ -138,8 +155,16 @@ function edge(): void {
     }
     if (go) act()
   }
-  document.addEventListener('touchend', end)
-  document.addEventListener('touchcancel', end)
+  on.addEventListener('touchstart', start, { passive: true })
+  on.addEventListener('touchmove', move, { passive: false })
+  on.addEventListener('touchend', end)
+  on.addEventListener('touchcancel', end)
+  return () => {
+    on.removeEventListener('touchstart', start)
+    on.removeEventListener('touchmove', move)
+    on.removeEventListener('touchend', end)
+    on.removeEventListener('touchcancel', end)
+  }
 }
 
 function match(): void {
@@ -167,7 +192,7 @@ const soon = () => {
 function start(): void {
   if (started) return
   started = true
-  if (own()) return edge()
+  if (own()) return void listenEdge(document)
   depth = depthOf(history.state)
   window.addEventListener('popstate', (e) => {
     const now = depthOf(e.state)

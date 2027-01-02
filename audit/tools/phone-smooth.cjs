@@ -30,7 +30,7 @@ const T = {
     await c.close()
   }
   // Where is it in every picture? Followed: what moves, its place, and at least this many ms from 5 % to 95 % of the way.
-  const PATH = { 'open a mail': ['.ph-reader', 'x', 250], 'back to the list': ['.ph-reader', 'x', 210], 'open the writing screen': ['.composer', 'y', 300], 'close the writing screen': ['.going .composer', 'y', 300], 'send': ['.going .composer', 'y', 200], 'open a file': ['.modal.preview', 'y', 250], 'close a file': ['.going .modal', 'y', 250], 'folders': ['.ph-panel', 'x', 300], 'menu': ['.sheet', 'y', 250], 'another place to search': ['.ph-mark', 'm', 250], 'settings': ['.ph-sub', 'x', 250] }
+  const PATH = { 'open a mail': ['.ph-reader', 'x', 165], 'back to the list': ['.ph-reader', 'x', 140], 'open the writing screen': ['.composer', 'y', 200], 'close the writing screen': ['.going .composer', 'y', 200], 'send': ['.going .composer', 'y', 130], 'open a file': ['.modal.preview', 'y', 165], 'close a file': ['.going .modal', 'y', 165], 'folders': ['.ph-panel', 'x', 200], 'menu': ['.sheet', 'y', 165], 'another place to search': ['.ph-mark', 'm', 165], 'settings': ['.ph-sub', 'x', 165] }
   for (const [n, [sel, axis, least]] of Object.entries(PATH)) {
     const [before, act] = T[n], c = await b.newContext({ ...d, deviceScaleFactor: 1 }); await c.route(/open-meteo/, (r) => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(5000)
     try {
@@ -39,7 +39,7 @@ const T = {
       await act(p); await wait(p, 1100)
       const all = await p.evaluate(() => window.__p), i = all.findIndex((x, k) => k && Math.abs(x[1] - all[k - 1][1]) > 0.2), q = all.slice(Math.max(0, i - 1)), a = q[0][1], z = q.at(-1)[1], at = q.map(([x, v]) => [x, (v - a) / (z - a)])
       let step = 0; for (let k = 1; k < at.length; k++) step = Math.max(step, Math.abs(at[k][1] - at[k - 1][1]) * 16.7 / Math.max(16.7, at[k][0] - at[k - 1][0]))
-      const t = (v) => at.find((x) => x[1] >= v)[0], ms = t(0.95) - t(0.05), ok = step < 0.105 && ms >= least; if (!ok) bad++
+      const t = (v) => at.find((x) => x[1] >= v)[0], ms = t(0.95) - t(0.05), ok = step < 0.14 && ms >= least; if (!ok) bad++
       console.log(ok ? 'PASS' : 'FAIL', `${n}: most in one picture ${(step * 100).toFixed(0)} %, from 5 to 95 % in ${ms.toFixed(0)} ms`)
     } catch (e) { bad++; console.log('FAIL', n, e.message.split('\n')[0]) }
     await c.close()

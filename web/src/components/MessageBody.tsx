@@ -1,6 +1,7 @@
 import { ARABIC_FACE } from '../arabicFont'
 import { arabicFirst, arabicFirstCss } from '../arabicFirst'
 import { zoomKey } from '../zoomkeys'
+import { listenEdge } from '../phone/back'
 import { listenTurn } from '../phone/turn'
 import { useTextSize } from '../phone/prefs'
 import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
@@ -226,6 +227,7 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
     if (phone && d) {
       pinch(d)
       listenTurn(d, () => holder.current)
+      listenEdge(d, () => holder.current)
     }
     d?.addEventListener('load', measure, true) // (capture: image load events do not bubble)
     f?.contentWindow?.addEventListener('resize', measure) // a wider or narrower window or reading pane re-wraps the text

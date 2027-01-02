@@ -12,7 +12,7 @@ const EASE = 'cubic-bezier(0.3, 0.2, 0.2, 1)'
 const MOVE = 380
 const OPEN = 260
 /** On a phone windows cover the whole screen and travel further: they get more time. */
-const FULL = 660
+const FULL = 400
 const onPhone = (): boolean => matchMedia('(max-width: 899px)').matches
 
 export const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -193,7 +193,7 @@ export function installLeaving(): void {
         const box = goingBox()
         box.append(n)
         n.querySelectorAll('*').forEach((x) => scrolled.has(x) && (x.scrollTop = scrolled.get(x) ?? 0))
-        setTimeout(() => box.remove(), n.matches('.status-card') ? 340 : onPhone() ? 510 : OPEN)
+        setTimeout(() => box.remove(), n.matches('.status-card') ? 340 : onPhone() ? 420 : OPEN)
       }
     }
   }).observe(document.body, { childList: true, subtree: true })

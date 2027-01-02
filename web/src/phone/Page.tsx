@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../components/Icon'
 import { reduced } from '../motion'
 import { Arc } from './Arc'
-import { systemSlid, useBack } from './back'
+import { listenEdge, own, systemSlid, useBack } from './back'
 
 /** One setting on its own page, from the right, over You. Back, the arrow or a push from the left edge closes it. */
 export function Page({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -16,12 +16,13 @@ export function Page({ title, onClose, children }: { title: string; onClose: () 
     // (already pushed away by the finger: nothing more to show)
     if (reduced() || el.current?.getAnimations().some((a) => a.id === 'spring')) {
       setLeaving(true)
-      return void window.setTimeout(onClose, reduced() ? 0 : 560)
+      return void window.setTimeout(onClose, reduced() ? 0 : 440)
     }
     setLeaving(true)
-    window.setTimeout(onClose, 420)
+    window.setTimeout(onClose, 320)
   }
   useBack(true, close, () => el.current)
+  useEffect(() => (el.current && !own() ? listenEdge(el.current) : undefined), [])
   return createPortal(
     <div className="phone-app ph-over">
       <div ref={el} className="ph-sub" data-leaving={leaving || undefined} role="dialog" aria-modal="true" aria-label={title}>

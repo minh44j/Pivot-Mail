@@ -6,7 +6,7 @@
 const STEP = 16
 
 /** Places from `from` to `to`, one every 16 ms, starting at `speed` (px per ms). Without speed: a soft start and a long landing. */
-export function path(from: number, to: number, speed: number, soft = 0.015, most = 600): number[] {
+export function path(from: number, to: number, speed: number, soft = 0.02, most = 480): number[] {
   const a = from - to
   const b = speed + soft * a
   const out = [from]
@@ -41,7 +41,7 @@ export const curve = (places: number[]): string => {
 }
 
 /** Let go of a panel that can be pushed away: does it go? `d` and `speed` count towards where it goes. */
-export function leaves(d: number, size: number, speed: number): boolean {
+export function leaves(d: number, size: number, speed: number, far = 0.3, flick = 0.4): boolean {
   if (speed < -0.12) return false // pushed back at the end: the person changed their mind
-  return d > size * 0.3 || (d > 24 && speed > 0.4)
+  return d > size * far || (d > 20 && speed > flick)
 }

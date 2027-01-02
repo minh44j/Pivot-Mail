@@ -81,7 +81,7 @@ function attach(el: HTMLElement, to: 'left' | 'down', close: () => void): () => 
     }
     if (go && to === 'down') {
       // The app takes the sheet away at once; it plays this way out as it goes (.going in phone.css).
-      const way = path(was.d, was.size + 20, Math.max(speed, 0), 0.016, 480)
+      const way = path(was.d, was.size + 20, Math.max(speed, 0), 0.021, 380)
       if (CSS.supports('transition-timing-function', 'linear(0, 1)')) {
         el.style.setProperty('--out', curve(way))
         el.style.setProperty('--out-ms', `${(way.length - 1) * 16}ms`)
