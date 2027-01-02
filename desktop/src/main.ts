@@ -13,7 +13,7 @@
  * Sign-in: Google does not allow its sign-in page inside an app's own window, so sign-in happens in the person's normal browser and is
  * handed back to the app (see beginSignIn / handleLink, and web/api/_lib/auth/desktop.ts on the server).
  */
-import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, ipcMain, nativeImage, net, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, ipcMain, nativeImage, net, powerMonitor, session, shell } from 'electron'
 import type { Event as ElectronEvent, WebContents } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
@@ -70,6 +70,8 @@ interface Settings {
   toastKey?: string
   /** This computer's network settings keep changing (a VPN, a dock …): plain connections until then (see netTrouble). */
   steadyUntil?: number
+  /** The part that draws (the graphics card's driver) fell over again and again on this computer: drawn without it until then (see drawnAgain). */
+  softUntil?: number
 }
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
@@ -712,8 +714,126 @@ function createWindow(hidden = false, load = true): void {
       /* ignored */
     }
   })
+  neverWhite(win)
   const base = baseUrl()
   if (base && load) openApp(base)
+}
+
+/* ------------------------------------------------------------------ never a white window */
+
+/*
+ * Until 2027-01-02 nobody noticed when the page was gone: an empty white window stayed until Pivot Mail was quit ("it's not loading", on
+ * Windows and Mac). The page can fall over (out of memory, a virus scanner, a driver), get stuck, wait for an answer that never comes, or
+ * be there without having been drawn. Each is seen here and put right without a question; what was being written is kept on the
+ * computer as always. One line goes to the server's log each time (what, which system, which version; nothing of a mail). Check: test/white.cjs.
+ */
+/** Automated tests wait a quarter as long. */
+const PACE = process.env.PIVOT_MAIL_QUICK ? 0.25 : 1
+let fell: number[] = []
+let notes = 0
+let emptyTries = 0
+let whereWeWere: string | null = null
+
+function note(why: string): void {
+  const base = baseUrl()
+  if (!base || ++notes > 20) return
+  const body = JSON.stringify({ kind: 'sendproblem', stage: 'app', code: 0, attempts: fell.length, refused: false, why: `${why} ${process.platform} ${app.getVersion()}` })
+  session.defaultSession
+    .fetch(new URL('/api/activity', base).href, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', origin: new URL(base).origin }, body, signal: AbortSignal.timeout(10_000) })
+    .catch(() => {})
+}
+
+/** The page is gone: open it again where it was. Four times within five minutes is no accident: then a page of our own says so, with a button. */
+function startAnew(why: string): void {
+  const now = Date.now()
+  fell = [...fell.filter((t) => now - t < 300_000), now]
+  note(why)
+  const w = win
+  setTimeout(() => {
+    if (!win || win !== w) return
+    if (fell.length > 3) void win.loadFile(asset('static', 'offline.html'), { query: { reason: 'stopped', code: why, dark: settings.dark ? '1' : '0' } }).catch(() => {})
+    else openApp(whereWeWere ?? baseUrl() ?? 'about:blank')
+  }, 250)
+}
+
+/** What was drawn can be lost while the window was hidden, the computer slept or the graphics part started again: draw it once more. */
+function drawnAgain(): void {
+  if (!win || win.isDestroyed()) return
+  if (win.webContents.isCrashed()) startAnew('gone')
+  else win.webContents.invalidate()
+}
+
+function neverWhite(w: BrowserWindow): void {
+  const c = w.webContents
+  const ours = (url: string): URL | null => {
+    try {
+      const u = new URL(url)
+      return isSameSite(u) ? u : null
+    } catch {
+      return null
+    }
+  }
+  c.on('render-process-gone', (_e, d) => {
+    if (win === w && !quitting && d.reason !== 'clean-exit') startAnew(`${d.reason} ${d.exitCode}`)
+  })
+  // Stuck for good: no answer, and running in circles all the while. A page that waits quietly (an open print window does that) is left alone.
+  const spent = () => app.getAppMetrics().find((m) => m.pid === c.getOSProcessId())?.cpu.cumulativeCPUUsage ?? 0
+  let stuck: NodeJS.Timeout | null = null
+  const free = () => {
+    if (stuck) clearTimeout(stuck)
+    stuck = null
+  }
+  const watch = () => {
+    const before = spent()
+    stuck = setTimeout(() => {
+      if (win !== w) return
+      if (spent() - before > 7.5 * PACE) c.forcefullyCrashRenderer() // (seen by render-process-gone, which opens it again)
+      else watch()
+    }, 15_000 * PACE)
+  }
+  c.on('unresponsive', () => stuck ?? watch())
+  c.on('responsive', free)
+  // The server took the call and never answers, or the page came and was never drawn.
+  let answer: NodeJS.Timeout | null = null
+  let drawn: NodeJS.Timeout | null = null
+  const settle = () => {
+    for (const t of [answer, drawn]) if (t) clearTimeout(t)
+    answer = drawn = null
+  }
+  c.on('did-start-navigation', (_e, url, inPlace, mainFrame) => {
+    if (!mainFrame || inPlace) return
+    settle()
+    free()
+    const u = ours(url)
+    if (!u) return
+    answer = setTimeout(() => {
+      // (a click that became a download never turns into a page, and the page is still there: nothing is loading then)
+      if (win !== w || !c.isLoadingMainFrame()) return
+      c.stop()
+      note('no answer')
+      showOffline('server', 'no answer', u)
+    }, 20_000 * PACE)
+  })
+  c.on('did-fail-load', (_e, _code, _desc, _url, mainFrame) => mainFrame && settle())
+  c.on('did-navigate', (_e, url) => {
+    settle()
+    const u = ours(url)
+    if (!u || u.pathname !== '/') return
+    whereWeWere = u.origin + '/'
+    drawn = setTimeout(async () => {
+      const there = await Promise.race([c.mainFrame.executeJavaScript("!!document.querySelector('#root > *')").catch(() => true), new Promise((r) => setTimeout(() => r(true), 5000))])
+      if (win !== w || there) return void (emptyTries = 0)
+      if (++emptyTries > 2) return // (the page itself offers "Open again" by now)
+      note('not drawn')
+      openApp(u.href)
+    }, 24_000 * PACE)
+  })
+  w.on('show', drawnAgain)
+  w.on('restore', drawnAgain)
+  w.on('closed', () => {
+    settle()
+    free()
+  })
 }
 
 /* ------------------------------------------------------------------ cannot connect: explain, keep trying, open by itself */
@@ -739,6 +859,7 @@ function showOffline(reason: 'offline' | 'server' | 'changing', code: string, fa
 
 /** Opens Pivot Mail again as soon as its server answers (every 5 s, at once on "Try again now" or when Windows is back online). */
 async function tryReconnect(): Promise<void> {
+  fell = []
   const base = baseUrl()
   if (!base || !win) return
   try {
@@ -1219,6 +1340,10 @@ if ((readSettings().steadyUntil ?? 0) > Date.now()) {
   app.commandLine.appendSwitch('disable-http2')
   app.commandLine.appendSwitch('disable-quic')
 }
+// Windows only: Chromium guesses which windows are covered by others and stops drawing them; it guesses wrong after the tray, a second
+// screen or sleep, and the window stays white until it is moved.
+if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+if ((readSettings().softUntil ?? 0) > Date.now()) app.disableHardwareAcceleration()
 app.setAppUserModelId(APP_ID) // Windows alerts carry the Pivot Mail name and icon
 Menu.setApplicationMenu(null) // no hidden menu shortcuts (Ctrl+R must reach the app as "Reply", not reload the page); Mac: macMenu()
 
@@ -1280,6 +1405,19 @@ app.whenReady().then(() => {
     /* ignored */
   }
   registerScheme()
+  powerMonitor.on('resume', () => setTimeout(drawnAgain, 1500))
+  powerMonitor.on('unlock-screen', () => setTimeout(drawnAgain, 500))
+  let gpu: number[] = []
+  app.on('child-process-gone', (_e, d) => {
+    if (d.type !== 'GPU' || d.reason === 'clean-exit') return
+    note(`gpu ${d.reason} ${d.exitCode}`)
+    gpu = [...gpu.filter((t) => Date.now() - t < 600_000), Date.now()]
+    if (gpu.length >= 3) {
+      settings.softUntil = Date.now() + STEADY_MS
+      saveSettings()
+    }
+    setTimeout(drawnAgain, 1000)
+  })
   session.defaultSession.webRequest.onErrorOccurred((d) => d.error === 'net::ERR_NETWORK_CHANGED' && netTrouble())
   // Spelling: on for English plus the computer's own language, so wrong words are underlined as you type.
   try {
@@ -1395,6 +1533,13 @@ app.on('window-all-closed', () => {
 // Every window (the main one and any print or preview window) follows the same navigation rules.
 app.on('web-contents-created', (_e, contents) => {
   guard(contents)
+  // A mail being written in a window of its own: opened again with what was typed (the page finds it on this computer).
+  let again = 0
+  contents.on('render-process-gone', (_ev, d) => {
+    if (quitting || d.reason === 'clean-exit' || !contents.getURL().includes('#compose=')) return
+    note(`compose ${d.reason} ${d.exitCode}`)
+    if (++again <= 3) setTimeout(() => contents.isDestroyed() || contents.reload(), 250)
+  })
   // Right-click on a misspelled word: suggestions, "Add to dictionary"; and Cut / Copy / Paste in any text box.
   contents.on('context-menu', (_ev, p) => {
     if (!p.isEditable && !p.selectionText) return

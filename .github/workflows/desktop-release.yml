@@ -57,6 +57,7 @@ jobs:
           for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:4310/ && break; sleep 1; done
           ELECTRON_RUN_AS_NODE=1 npx electron test/store.test.cjs
           PIVOT_MAIL_EXE="$PWD/release/mac-universal/Pivot Mail.app/Contents/MacOS/Pivot Mail" node test/e2e.cjs
+          PIVOT_MAIL_EXE="$PWD/release/mac-universal/Pivot Mail.app/Contents/MacOS/Pivot Mail" node test/white.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: mac-dmg
@@ -114,6 +115,7 @@ jobs:
           for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:4310/ && break; sleep 1; done
           ELECTRON_RUN_AS_NODE=1 npx electron test/store.test.cjs
           PIVOT_MAIL_EXE="release/win-unpacked/Pivot Mail.exe" node test/e2e.cjs
+          PIVOT_MAIL_EXE="release/win-unpacked/Pivot Mail.exe" node test/white.cjs
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - name: Check the update files exist

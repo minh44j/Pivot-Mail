@@ -13,6 +13,13 @@ if (q.get('reason') === 'changing') {
   $('title').textContent = 'The network keeps changing'
   $('lead').textContent = 'This computer keeps switching its network, often because of a VPN. Turn it off for a moment.'
 }
+if (q.get('reason') === 'stopped') {
+  document.body.classList.add('server')
+  $('title').textContent = 'Pivot Mail stopped'
+  $('lead').textContent = 'Something on this computer keeps closing it. Open it again; if it stops once more, restart the computer.'
+  $('status').textContent = 'Nothing is lost.'
+  $('retry').textContent = 'Open again'
+}
 var code = q.get('code')
 if (code) $('code').textContent = 'For IT: ' + code
 var timer = null
