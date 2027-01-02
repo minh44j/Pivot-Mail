@@ -33,7 +33,7 @@ import { focusAtRest } from '../phone/focusAtRest'
 import { fitQuote } from '../phone/fitQuote'
 import { useWide } from '../wide'
 import { Icon } from './Icon'
-import { resizeComposer } from '../motion'
+import { resizeComposer, leaveFirst, stepBack } from '../motion'
 import { WhenDialog } from './WhenDialog'
 import { AgentsWindow } from './AgentsWindow'
 import { filesFromPaste, readableFiles } from '../pasteFiles'
@@ -681,8 +681,8 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
   // The mail list steps back while a mail is written, and comes forward again as the window leaves.
   useEffect(() => {
     if (!phone) return
-    document.documentElement.classList.add('ph-writing')
-    return () => document.documentElement.classList.remove('ph-writing')
+    stepBack()
+    return stepBack
   }, [phone])
   const [phoneMenu, setPhoneMenu] = useState<null | 'main' | 'signature'>(null)
   useBack(phone, () => close())
@@ -748,10 +748,10 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
     if (touched.current && has) {
       finished.current = true
       keepLocally(x) // until the draft is safe in Gmail (the app empties it then)
-      onClose(x)
+      leaveFirst(() => onClose(x))
     } else {
       if (!has) clearSlot(d.key)
-      onClose()
+      leaveFirst(() => onClose())
     }
   }
 

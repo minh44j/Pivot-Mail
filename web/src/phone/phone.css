@@ -134,9 +134,10 @@
   background: #05060f !important;
 }
 .phone-app {
-  transition: transform var(--ph-long) var(--ph-ease), opacity var(--ph-long) var(--ph-ease);
+  transition: transform 300ms var(--ph-ease), opacity 300ms var(--ph-ease);
 }
 .ph-writing .phone-app {
+  transition-duration: 380ms;
   transform: translateY(10px) scale(0.94);
   border-radius: 24px;
   opacity: 0.7;
@@ -1884,7 +1885,7 @@
     border: 0;
     border-radius: 0;
     background: var(--ph-night);
-    animation: ph-sheet 450ms cubic-bezier(0.3, 0.2, 0.2, 1);
+    animation: ph-sheet 380ms cubic-bezier(0.25, 0.5, 0.15, 1);
   }
   .going > .composer {
     display: flex;

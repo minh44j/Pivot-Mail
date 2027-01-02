@@ -12,7 +12,9 @@ const EASE = 'cubic-bezier(0.3, 0.2, 0.2, 1)'
 const MOVE = 380
 const OPEN = 260
 /** On a phone windows cover the whole screen and travel further: they get more time. */
-const FULL = 400
+const FULL = 300
+/** Out of sight is out of mind: a sheet that leaves keeps its speed to the end, it does not creep over the last edge of the screen. */
+const AWAY = 'cubic-bezier(0.35, 0.1, 0.6, 0.9)'
 const onPhone = (): boolean => matchMedia('(max-width: 899px)').matches
 
 export const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -84,6 +86,30 @@ export function useGlide(count: string): React.RefObject<HTMLDivElement | null> 
   return box
 }
 
+/** Runs once the pictures really follow each other again (for two or three in a row), at most 0.3 s later. */
+export function whenFlowing(run: () => void): void {
+  const from = performance.now()
+  let last = 0
+  let since = 0
+  const look = () => {
+    const at = performance.now()
+    if (!last || at - last > 30) since = at
+    if (at - since > 28 || at - from > 300) return run()
+    last = at
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+}
+
+/**
+ * A movement whose clock waits for its first picture. An iPhone is busy for about 0.1 s while its keyboard comes or goes; the clock ran on
+ * meanwhile, and the new sheet was first seen half way up (his second recording, 2027-01-02).
+ */
+export function fromFirstPicture(move: Animation): void {
+  move.pause()
+  whenFlowing(() => move.play())
+}
+
 /** A still picture of an element, laid exactly over it; it plays its way out and removes itself. */
 function picture(el: HTMLElement, frames: Keyframe[], duration: number, easing = 'cubic-bezier(0.4, 0, 0.6, 1)', full = false): void {
   const r = el.getBoundingClientRect()
@@ -100,8 +126,10 @@ function picture(el: HTMLElement, frames: Keyframe[], duration: number, easing =
   const box = goingBox()
   box.append(g)
   const done = () => box.remove()
-  g.animate(frames, { duration, easing, fill: 'forwards' }).onfinish = done
-  setTimeout(done, duration + 200)
+  const move = g.animate(frames, { duration, easing, fill: 'forwards' })
+  move.onfinish = done
+  if (onPhone()) fromFirstPicture(move)
+  setTimeout(done, duration + 500)
 }
 
 /** Where things that are on their way out are drawn: nobody can press them, reach them with Tab or hear them read. */
@@ -114,7 +142,7 @@ function goingBox(): HTMLElement {
   return box
 }
 
-const composer = () => document.querySelector<HTMLElement>('.composer:not(.going *)')
+const composer = () => document.querySelector<HTMLElement>('.composer:not(.going *, [data-left])')
 
 /** The writing window leaves: on Send it lifts away, on close it sinks a little. The real one is already gone; the send never waits. */
 export function composerExit(kind: 'send' | 'close'): void {
@@ -124,7 +152,7 @@ export function composerExit(kind: 'send' | 'close'): void {
     if (onPhone()) {
       // Sent: the sheet gathers itself and flies up and away. Closed: it goes back down where it came from.
       if (kind === 'send') picture(el, [{ opacity: 1, transform: 'none', easing: 'cubic-bezier(0.35, 0, 0.35, 1)' }, { opacity: 1, transform: 'scale(0.88)', offset: 0.42, easing: 'cubic-bezier(0.45, 0, 0.5, 1)' }, { opacity: 0.3, transform: 'translateY(-106%) scale(0.74)' }], 860, 'linear')
-      else picture(el, [{ transform: 'none' }, { transform: 'translateY(102%)' }], FULL, EASE, true) // (with the keyboard up the sheet is only half as high: the list would show below it)
+      else picture(el, [{ transform: 'none' }, { transform: 'translateY(102%)' }], FULL, AWAY, true) // (with the keyboard up the sheet is only half as high: the list would show below it)
       return
     }
     picture(el, kind === 'send' ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate(24px, -36px) scale(0.97)' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], kind === 'send' ? MOVE : OPEN)
@@ -132,6 +160,25 @@ export function composerExit(kind: 'send' | 'close'): void {
     /* motion only: never in the way of sending */
   }
 }
+
+/**
+ * The phone's writing page closes: it is on its way down before the app does its own work (the draft, the list), which
+ * held it back for some 80 ms. The real one is out of sight and out of reach meanwhile.
+ */
+export function leaveFirst(work: () => void): void {
+  const el = composer()
+  if (!el || reduced() || !onPhone()) return work()
+  composerExit('close')
+  el.dataset.left = ''
+  el.inert = true
+  el.style.visibility = 'hidden'
+  if (el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+  stepBack()
+  whenFlowing(() => window.setTimeout(work, 30))
+}
+
+/** The list stands back in the dark while a mail is written; it moves together with the sheet. */
+export const stepBack = (): void => whenFlowing(() => document.documentElement.classList.toggle('ph-writing', !!composer()))
 
 /**
  * The writing window changes size. The new size is there at once (the cursor and the words are not touched). Growing: it is

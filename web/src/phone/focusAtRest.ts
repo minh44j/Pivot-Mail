@@ -1,3 +1,5 @@
+import { fromFirstPicture } from '../motion'
+
 const ios = (): boolean => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 /**
@@ -16,6 +18,7 @@ export function focusAtRest(sheet: Element | null | undefined, focus: () => void
   hold.setAttribute('aria-hidden', 'true')
   hold.style.cssText = 'position:fixed;top:120px;left:16px;width:40px;height:20px;padding:0;border:0;font-size:16px;opacity:0;pointer-events:none'
   document.body.append(hold)
+  fromFirstPicture(move)
   hold.focus({ preventScroll: true })
   const land = () => {
     if (!hold.isConnected) return
@@ -26,5 +29,5 @@ export function focusAtRest(sheet: Element | null | undefined, focus: () => void
     hold.remove()
   }
   move.finished.then(land, land)
-  window.setTimeout(land, 900)
+  window.setTimeout(land, 1200)
 }

@@ -27,6 +27,15 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'writing: seen from its first picture, also while the keyboard keeps the phone busy': async (p) => {
+    await p.evaluate(() => { const busy = (ms) => { for (const e = performance.now() + ms; performance.now() < e; ); }; const f = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function (o) { f.call(this, o); if (this.closest('.ph-hold')) requestAnimationFrame(() => setTimeout(() => busy(100), 0)) }; addEventListener('focusout', (e) => e.target.closest?.('.composer') && busy(80), true) })
+    const watch = (sel) => p.evaluate((sel) => { window.__w = []; const t0 = performance.now(); const go = () => { const c = [...document.querySelectorAll(sel)].at(-1); if (c) window.__w.push([Math.round(performance.now() - t0), c.getBoundingClientRect().y / innerHeight]); if (performance.now() - t0 < 1100) requestAnimationFrame(go) }; go() }, sel)
+    const steps = (w) => w.slice(1).map((x, i) => Math.abs(x[1] - w[i][1]))
+    // (beside other checks the pretend keyboard can start too late: tried three times; a clock that does not wait fails every time)
+    let w; for (let i = 0; i < 3; i++) { if (i) { await tap(p.locator('.ph-writetop .ph-ic').first()); await p.waitForTimeout(1200) } await watch('.composer:not(.going *)'); await tap(p.locator('.ph-new')); await p.waitForTimeout(1200); w = await p.evaluate(() => window.__w); if (w[0][1] > 0.9 && Math.max(...steps(w)) < 0.2) break }
+    ok(w[0][1] > 0.9 && Math.max(...steps(w)) < 0.2, 'opening: ' + w.slice(0, 8).join(' | ')); ok(await p.locator('.recip input').first().evaluate((e) => e === document.activeElement), 'To is not ready')
+    await watch('.going .composer'); await tap(p.locator('.ph-writetop .ph-ic').first()); await p.waitForTimeout(1200); w = await p.evaluate(() => window.__w); ok(w.length > 8 && w[0][1] < 0.1 && Math.max(...steps(w)) < 0.2, 'closing: ' + w.slice(0, 8).join(' | ')); ok(!(await p.locator('.composer').count()) && !(await p.evaluate(() => document.documentElement.classList.contains('ph-writing'))), 'not closed')
+  },
   'his recording of 2027-01-02: no jump as a screen arrives': async (p) => {
     const watch = (f) => p.evaluate((src) => { const f = eval(src); window.__w = []; const t0 = performance.now(); const go = () => { const v = f(); if (v != null) window.__w.push(v); if (performance.now() - t0 < 900) requestAnimationFrame(go) }; go() }, String(f)); const seen = () => p.evaluate(() => window.__w)
     await watch(() => { const c = document.querySelector('.composer:not(.going *)'); return c && { y: c.getBoundingClientRect().y, to: !!document.activeElement?.closest('.composer'), hold: !!document.activeElement?.matches('.ph-hold') } })
