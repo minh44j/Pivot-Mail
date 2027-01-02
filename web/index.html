@@ -33,7 +33,7 @@
       #pm-first img { position: absolute; inset: 0; width: 100%; height: 100% }
       #pm-first i { display: none; position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 66px) 0 0; border-radius: 20px 20px 0 0; background: var(--first-sheet, #fff) }
       @media (max-width: 899px) { html[data-home] #pm-first i { display: block } }
-      #root:not(:empty) + #pm-first { display: none }
+      #root:not(:empty) ~ :is(#pm-first, #pm-blank) { display: none !important }
     </style>
   </head>
   <body>

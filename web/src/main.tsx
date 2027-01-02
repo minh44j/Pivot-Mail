@@ -11,6 +11,7 @@ import './agents.css'
 import './filters.css'
 import './themes.css'
 import App from './App.tsx'
+import { Safe } from './Safe'
 import { installMenuKeys } from './menukeys'
 import { installModalFocus } from './modalfocus'
 import { installArabicFont } from './arabicFont'
@@ -41,6 +42,8 @@ registerShell()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Safe>
+      <App />
+    </Safe>
   </StrictMode>,
 )

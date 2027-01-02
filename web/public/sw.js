@@ -96,32 +96,55 @@ self.addEventListener('notificationclick', (event) => {
   )
 })
 
-/** Keeps the page and, beside it, the files it names, so the stored page always has what it needs. */
+/**
+ * Keeps the page and, beside it, the files it names. The files first: a new page is taken only when everything it needs has arrived,
+ * else the one before stays, which still opens (2027-01-02: a page whose program was missing is a white screen). Says whether it was taken.
+ */
 async function store(cache, res) {
   const html = await res.clone().text()
-  await cache.put('/index.html', res)
   const files = await caches.open(FILES)
   const urls = [...new Set(html.match(/\/assets\/[^"'\s)<>]+/g) || [])]
-  await Promise.all(
+  const there = await Promise.all(
     urls.map(async (u) => {
-      if (await files.match(u, { ignoreVary: true })) return
+      if (await files.match(u, { ignoreVary: true })) return true
       try {
         const r = await fetch(u, { credentials: 'same-origin' })
         if (r.ok) await files.put(u, r)
+        return r.ok
       } catch {
-        /* a head start only */
+        return false
       }
     }),
   )
-  await trim(files, urls)
+  if (there.includes(false)) return false
+  await cache.put('/index.html', res)
+  await trim(files)
+  return true
 }
+
+/** Before the app starts anew for a newer version it asks for that version to be kept, or it would start with the old one again. */
+self.addEventListener('message', (event) => {
+  if (event.data !== 'newest') return
+  event.waitUntil(
+    (async () => {
+      let got = false
+      try {
+        const res = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' })
+        if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) got = await store(await caches.open(PAGE), res)
+      } catch {
+        /* offline */
+      }
+      event.ports[0]?.postMessage(got)
+    })(),
+  )
+})
 
 async function file(event, req, hashed) {
   const cache = await caches.open(FILES)
   const hit = await cache.match(req, { ignoreVary: true }) // the files carry "Vary: Origin", and a script asks with an Origin the stored copy was fetched without
   if (hit && hashed) return hit
   const net = fetch(req).then((res) => {
-    if (res.ok) event.waitUntil(cache.put(req, res.clone()).then(() => trim(cache, [])))
+    if (res.ok) event.waitUntil(cache.put(req, res.clone()).then(() => trim(cache)))
     return res
   })
   if (hit) {
@@ -137,9 +160,12 @@ async function file(event, req, hashed) {
   }
 }
 
-/** The store never grows without end: the oldest files go first, except those the current page names. */
-async function trim(cache, keep) {
+/** The store never grows without end: the oldest files go first, except those the kept page names. */
+async function trim(cache) {
   const keys = await cache.keys()
+  if (keys.length <= MAX_FILES) return
+  const page = await (await caches.open(PAGE)).match('/index.html')
+  const keep = (page && (await page.text()).match(/\/assets\/[^"'\s)<>]+/g)) || []
   let extra = keys.length - MAX_FILES
   for (const k of keys) {
     if (extra <= 0) break

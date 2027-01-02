@@ -30,7 +30,7 @@ test('the page before it is drawn, the app and the computer app know the same th
   const start = (kept: Record<string, string>) => {
     const set: Record<string, string> = {}
     const root = { dataset: {} as Record<string, string>, setAttribute: () => {}, style: { setProperty: (k: string, v: string) => void (set[k] = v) } }, meta = { content: '#0b0c24' }
-    vm.runInNewContext(read('../public/theme.js'), { window: { addEventListener: () => {}, setTimeout: () => 0 }, document: { documentElement: root, querySelectorAll: () => [meta] }, navigator: { userAgent: 'Mozilla' }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
+    vm.runInNewContext(read('../public/theme.js'), { window: { addEventListener: () => {}, setTimeout: () => 0 }, document: { addEventListener: () => {}, documentElement: root, querySelectorAll: () => [meta] }, navigator: { userAgent: 'Mozilla' }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
     assert.equal(set['--first'], meta.content) // the first picture has the same colour
     return [root.dataset.look, root.dataset.theme, meta.content]
   }

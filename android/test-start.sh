@@ -15,6 +15,12 @@ for a in shipping:com.pivotscl.mail travel:com.pivottmc.mail; do
   adb shell dumpsys activity activities | grep -iE 'ResumedActivity' | head -2
   adb shell am force-stop $p; adb shell input keyevent KEYCODE_HOME
 done
+# The movements, with the sample mails, in the Pivot Shipping app.
+npm install --silent --no-save --prefix android/node playwright-core >/dev/null
+adb shell "am start -W -a android.intent.action.VIEW -d 'https://mail.pivotscl.com/#demo' -n com.pivotscl.mail/com.google.androidbrowserhelper.trusted.LauncherActivity"
+sleep 15
+adb forward tcp:9222 localabstract:chrome_devtools_remote
+moved=0; NODE_PATH=android/node/node_modules node android/moves.cjs || moved=1
 # The pictures, small, also in the log: they can be looked at from anywhere.
 pip install -q pillow
 python3 - <<'P'
@@ -24,3 +30,5 @@ for f in sorted(glob.glob('shots/*.png')):
     i = Image.open(f).convert('RGB'); i.thumbnail((360, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=60)
     print('PIC', f, base64.b64encode(b.getvalue()).decode())
 P
+
+exit $moved

@@ -5,6 +5,8 @@
  * Windows app in the tray), so a fix deployed today did not reach them until they were quit. The page now asks every
  * 5 minutes, and whenever the person comes back to it, which version the website is serving (the name of its main script,
  * which changes with every deploy). When it is newer:
+ *  - never on a phone that is put away: it freezes what is put away, and a start that was cut in half comes back as a white screen
+ *    (Minhaj, 2027-01-02). There it is offered, taken after 3 quiet minutes in view, or simply at the next start;
  *  - nobody is using Pivot Mail (hidden in the tray, a background tab, or no keyboard/mouse for 3 minutes) and nothing is
  *    being written: it reloads itself quietly;
  *  - otherwise a small note says "Pivot Mail was updated" with Refresh, and it reloads by itself once it is idle.
@@ -40,6 +42,18 @@ export async function latestBuild(): Promise<string | null> {
   }
 }
 
+/** The helper (sw.js) keeps the newest version first, or the page would start with the one it has. No helper, or no answer in 4 s: just start anew. */
+async function keepNewest(): Promise<void> {
+  const sw = navigator.serviceWorker?.controller
+  if (!sw) return
+  await new Promise<void>((done) => {
+    const line = new MessageChannel()
+    line.port1.onmessage = () => done()
+    window.setTimeout(done, 4000)
+    sw.postMessage('newest', [line.port2])
+  })
+}
+
 const RELOADED_AT = 'pm.updateReloadAt'
 const RELOAD_TARGET = 'pm.updateTarget'
 export const CHECK_EVERY_MS = 5 * 60_000
@@ -56,7 +70,7 @@ export interface UpdateWatch {
 export function watchForUpdates(o: { busy: () => boolean; tell: (refresh: () => void) => void; reload?: () => void }): UpdateWatch {
   const mine = currentBuild()
   if (!mine) return { stop() {} }
-  const reload = o.reload ?? (() => window.location.reload())
+  const reload = o.reload ?? (() => void keepNewest().then(() => window.location.reload()))
   // The last automatic reload was for a version this page still is not: never reload to that one again by itself.
   let failedTarget: string | null = null
   try {
@@ -87,7 +101,9 @@ export function watchForUpdates(o: { busy: () => boolean; tell: (refresh: () => 
   let lastCheck = 0
   const settle = () => {
     if (!newer) return
-    const idle = document.visibilityState === 'hidden' || Date.now() - lastInput >= IDLE_MS
+    const away = document.visibilityState === 'hidden'
+    if (away && matchMedia('(pointer: coarse)').matches) return
+    const idle = away || Date.now() - lastInput >= IDLE_MS
     if (idle && !o.busy() && !reloadedRecently() && newer !== failedTarget) {
       doReload()
       return

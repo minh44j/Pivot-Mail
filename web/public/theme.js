@@ -60,7 +60,7 @@ try {
     if (!empty() || !document.body || document.getElementById('pm-blank')) return
     var box = document.createElement('div')
     box.id = 'pm-blank'
-    box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font:15px -apple-system,Segoe UI,sans-serif;color:' + (document.documentElement.dataset.theme === 'dark' ? '#fff' : '#1c1c1e')
+    box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:var(--first-sheet, #fff);font:15px -apple-system,Segoe UI,sans-serif;color:' + (document.documentElement.dataset.theme === 'dark' ? '#fff' : '#1c1c1e')
     var line = document.createElement('div')
     line.textContent = 'Pivot Mail did not finish opening.'
     var go = document.createElement('button')
@@ -91,5 +91,9 @@ try {
       try { sessionStorage.removeItem(KEY) } catch { /* no storage */ }
     }, 4000)
   })
-  window.setTimeout(say, 30000) // nothing after half a minute, and no error either: say so, the load carries on
+  window.setTimeout(say, 10000) // nothing after ten seconds, and no error either: say so, the load carries on
+  // Taken up again after the phone had frozen it half way: what was on its way may never come.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') window.setTimeout(function () { if (document.visibilityState === 'visible') again() }, 3000)
+  })
 })()
