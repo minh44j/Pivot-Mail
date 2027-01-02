@@ -153,7 +153,7 @@ opens the folders (`onEdgeOpen`) and never swipes a mail. A window made for the 
 
 **The four of 2027-01-02** (drawn first, his "build all four"; https://claude.ai/artifact/4KRGjn1miGRojAhKyBBn4m): (1) the top gets smaller while the list goes down and comes back going up (`data-small` on `.ph-mail`, only transforms); which mailbox = a small letter on the sender's
 picture (`.pr-box`), a colour = a dot beside the subject, nothing lies over the text any more. (2) The foot of an open mail: "Reply to <name>…" as a box, Reply all and Forward round. (3) An open mail pushed sideways = the next / previous one in the list (`phone/turn.ts` the finger, also inside the mail's
-frame; `phone/Turn.tsx` the page that comes along); "After delete" (list, next, before; `pm.after`, list at first). (4) Everything that can be set is ONE line under You; what needs more opens its own page (`phone/Page.tsx`; rows shared with the computer's window by `topic` in SettingsPage). The Settings window is for
+frame; `phone/TurnPage.tsx` the page that comes along; never two files that differ only in a capital letter: a Mac takes them for one); "After delete" (list, next, before; `pm.after`, list at first). (4) Everything that can be set is ONE line under You; what needs more opens its own page (`phone/Page.tsx`; rows shared with the computer's window by `topic` in SettingsPage). The Settings window is for
 the computer only. Checks: `phone.cjs`, "the top gets", "from an open mail", "after Delete", "You: every".
 
 ## Work done while Pivot Mail is closed (Minhaj, 2026-12-23: "do phone alerts, send later with the app closed")
