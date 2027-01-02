@@ -13,7 +13,14 @@ let bad = 0
   console.log('screen', await p.evaluate(() => `${innerWidth}x${innerHeight} @${devicePixelRatio} ${navigator.userAgent.match(/Chrome\/[\d.]+/)} ${matchMedia('(display-mode: standalone)').matches ? 'full screen' : 'with an address bar'}`))
   const s = await p.context().newCDPSession(p), t = (type, x, y) => s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
   const tap = async (l) => { const r = await l.boundingBox(); await t('touchStart', r.x + r.width / 2, r.y + r.height / 2); await wait(40); await t('touchEnd') }
-  const push = async (x, y, dx, n = 8) => { await t('touchStart', x, y); for (let i = 1; i <= n; i++) { await t('touchMove', x + (dx * i) / n, y); await wait(16) } await t('touchEnd') }
+  // Real fingers of the phone itself (adb): where the page stands on the glass is found with one tap that the app does not get.
+  const names = ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']
+  await p.evaluate((names) => { window.__f = null; const eat = (e) => { if (e.type === 'touchstart') { const t = e.touches[0]; window.__f = { cx: t.clientX, cy: t.clientY, sx: t.screenX, sy: t.screenY } } e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault() }; window.__eat = eat; for (const n of names) window.addEventListener(n, eat, { capture: true, passive: false }) }, names)
+  const k = await p.evaluate(() => devicePixelRatio), X = 540, Y = 1300
+  adb(`shell input tap ${X} ${Y}`); await wait(1200); const f = await p.evaluate((names) => { for (const n of names) window.removeEventListener(n, window.__eat, { capture: true }); return window.__f }, names)
+  console.log('finger at', X, Y, JSON.stringify(f), 'window', await p.evaluate(() => JSON.stringify([screenX, screenY, outerWidth, outerHeight])))
+  const at = (x, y) => `${Math.round(X + (x - f.cx) * k)} ${Math.round(Y + (y - f.cy) * k)}`
+  const swipe = async (x, y, dx, ms = 180) => adb(`shell input swipe ${at(x, y)} ${at(x + dx, y)} ${ms}`)
   const shot = (n) => fs.writeFileSync(`shots/m-${n}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 5e7 }))
   const L = (n) => p.getByLabel(n, { exact: true }).first()
   const watch = (sel, axis) => p.evaluate(([sel, axis]) => { const w = (window.__w = []); const t0 = performance.now(); const go = () => { const e = [...document.querySelectorAll(sel)].at(-1); const now = performance.now(); w.push([now, e ? e.getBoundingClientRect()[axis] : null]); if (now - t0 < 2500) requestAnimationFrame(go) }; go() }, [sel, axis])
@@ -33,14 +40,15 @@ let bad = 0
     await move('open a mail', '.ph-reader', 'x', () => tap(row(1).locator('.pr-main')), async () => (await view()) === 'read'); if (r === 'first') shot('2-mail')
     await move("back with the phone's own Back", '.ph-reader', 'x', async () => adb('shell input keyevent 4'), async () => (await view()) === 'list')
     await tap(row(1).locator('.pr-main')); await wait(1500)
-    await move('back with a push', '.ph-reader', 'x', () => push(90, 420, 170), async () => (await view()) === 'list')
+    await move('back with a push', '.ph-reader', 'x', () => swipe(90, 420, 200), async () => (await view()) === 'list')
+    if ((await view()) !== 'list') { await tap(L('Back to list')); await wait(1500) } // (the next ones are looked at all the same)
     await move('folders', '.ph-panel', 'x', () => tap(p.locator('.ph-box'))); if (r === 'first') shot('3-folders'); adb('shell input keyevent 4'); await wait(1500)
     await move('menu', '.sheet', 'y', () => tap(L('More'))); adb('shell input keyevent 4'); await wait(1500)
     await move('new mail', '.composer:not(.going *)', 'y', () => tap(p.locator('.ph-new')), async () => p.evaluate(() => !!document.activeElement?.closest('.composer'))); if (r === 'first') shot('4-new')
     console.log('     keyboard', await p.evaluate(() => `${Math.round(visualViewport.height)} of ${screen.height} left, the sheet ${Math.round(document.querySelector('.composer').getBoundingClientRect().height)}`))
     await move('close new mail', '.going .composer', 'y', () => tap(p.locator('.ph-writetop .ph-ic').first()), async () => !(await p.locator('.composer').count()))
     const n = await p.locator('.pr[data-id]').first().getAttribute('data-id')
-    await move('delete with a push', '.pr[data-id]:nth-of-type(4)', 'y', async () => { const r = await row(0).boundingBox(); await push(90, r.y + 40, 230) }, async () => (await p.locator('.pr[data-id]').first().getAttribute('data-id')) !== n)
+    await move('delete with a push', '.pr[data-id]:nth-of-type(4)', 'y', async () => { const r = await row(0).boundingBox(); await swipe(90, r.y + 40, 250) }, async () => (await p.locator('.pr[data-id]').first().getAttribute('data-id')) !== n)
     await move('You', '.ph-youpage .ph-you', 'y', () => tap(p.locator('.ph-tabs button').last())); if (r === 'first') shot('5-you'); await tap(p.locator('.ph-tabs button').first()); await wait(1200)
   }
   // Put away and taken up again: everything still there
