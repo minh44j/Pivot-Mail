@@ -74,6 +74,12 @@ export function warmMailView(msg: Message): void {
   else window.setTimeout(run, 200)
 }
 
+/**
+ * A mail may bring dark-mode colours of its own, which follow the computer, not our switch: turned over by us as well they became dark
+ * words on dark (2027-01-02, a Supabase mail). A mail is always read as its light self.
+ */
+const oneScheme = (s: string): string => s.replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/gi, (_, x: string) => (x.toLowerCase() === 'dark' ? '(max-width: 0px)' : '(min-width: 0px)'))
+
 /** Sanitised HTML in a sandboxed iframe: no scripts, no forms, no top navigation, strict CSP. */
 function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: string; darkMail?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
@@ -81,10 +87,10 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   // Mail is written for a white page. In the dark theme it is shown on a white sheet (with some room around the text) rather than guessed into dark colours.
   const dark = document.documentElement.dataset.theme === 'dark'
   // "Full window height" (100vh) is turned off by the cleaner, in style values only (never inside a picture's data).
-  const safe = useMemo(() => arabicFirst(html), [html])
+  const safe = useMemo(() => arabicFirst(oneScheme(html)), [html])
   // The mail's own (cleaned) style sheet comes after the base look so it wins, as in Gmail; the white sheet in dark mode last.
-  const own = css ? `<style>${arabicFirstCss(css)}</style>` : ''
-  // "Dark background" (the reading pane's sun / moon): the mail's colours are turned over, pictures turned back.
+  const own = css ? `<style>${arabicFirstCss(oneScheme(css))}</style>` : ''
+  // Dark mode: the mail's colours are turned over, pictures turned back.
   const sheet = darkMail
     ? '<style>html{background:#fff!important;filter:invert(.9) hue-rotate(180deg)}body{padding:12px 14px!important}img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}</style>'
     : dark ? '<style>html{background:#fff!important}body{padding:12px 14px!important}</style>' : ''

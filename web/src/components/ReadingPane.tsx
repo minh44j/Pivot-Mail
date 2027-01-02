@@ -1,5 +1,5 @@
 import { Arc } from '../phone/Arc'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment, Message, Person } from '../types'
 import { formatFullDate, formatShortDate } from '../util'
@@ -71,6 +71,13 @@ interface Props {
   invite?: { load: (m: Message) => Promise<string | null>; answer: (m: Message, inv: Invite, a: Answer) => Promise<boolean>; save: (m: Message, text: string, inv: Invite) => void }
 }
 
+/** The app's light or dark, as it stands on the page. */
+const watchTheme = (changed: () => void) => {
+  const o = new MutationObserver(changed)
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => o.disconnect()
+}
+
 export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, onToast, onForwardWith, onDelete, onFlag, onArchive, flagged, onEditDraft, onMore, onReplyTo, onForwardMsg, onMoreMsg, banner, placeholder, opening, empty, onNotJunk, onUnsubscribe, personInfo, onMailTo, onSearchFor, onReact, invite, translations, onTranslation, mine = [], where, phone }: Props) {
   useTrust()
   const lastId = [...messages].reverse().find((m) => !m.reaction)?.id ?? messages[messages.length - 1]?.id ?? ''
@@ -140,12 +147,8 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
     cardTimer.current = window.setTimeout(() => setCard(null), 60)
   }
   useEffect(() => () => window.clearTimeout(cardTimer.current), [])
-  // Dark background for mail (Outlook's sun / moon), remembered on this computer.
-  const [darkMail, setDarkMailState] = useState(() => platform.storage.get('pm.darkMail') === '1')
-  const setDarkMail = (v: boolean) => {
-    setDarkMailState(v)
-    platform.storage.set('pm.darkMail', v ? '1' : '0')
-  }
+  // One switch (his wish 2027-01-02): Dark mode turns the mail dark too; there is no second one for the mail.
+  const darkMail = useSyncExternalStore(watchTheme, () => document.documentElement.dataset.theme === 'dark')
   const zoomRef = useRef(zoom)
   useEffect(() => {
     zoomRef.current = zoom
@@ -339,9 +342,6 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
           </span>
           <button type="button" className={`ra-icon${finding ? ' on' : ''}`} onClick={() => setFinding((v) => !v)} aria-label="Find in this mail" aria-pressed={finding} title="Find in this mail (F4)">
             <Icon name="findReplace" size={18} />
-          </button>
-          <button type="button" className="ra-icon" onClick={() => setDarkMail(!darkMail)} aria-label={darkMail ? 'Light background for mail' : 'Dark background for mail'} aria-pressed={darkMail} title={darkMail ? 'Light background for mail' : 'Dark background for mail'}>
-            <Icon name={darkMail ? 'sun' : 'moon'} size={18} />
           </button>
           <span className="ra-main">
             {!isDraft && onArchive && (

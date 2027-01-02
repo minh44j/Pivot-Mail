@@ -81,6 +81,8 @@ in desk.css, phone.css or an arc again. The list of themes stands in four places
 themes.css, `themes.ts`, `public/theme.js` (before the page is drawn), `GROUNDS` in `desktop/src/main.ts`. The homepage and sign-in are plain white. The
 MESSAGE LIST never changes with a theme. Check: `audit/tools/themes.cjs`. The design: https://claude.ai/artifact/QyEPXuXG9mzVgBRboFcCDL
 
+**One dark switch** (his wish 2027-01-02): Dark mode turns the open mail dark too; the reading pane has no sun / moon of its own. A mail's own `prefers-color-scheme` rules are switched off (`oneScheme` in `MessageBody.tsx`), else dark words on dark. Check: `audit/tools/darkmail.cjs`.
+
 ## Speed (Minhaj, 2026-12-26: "our app is totally slow all over … make it lightning fast", STRICT)
 
 Fast means no waiting; the movements themselves keep their soft timings. After any change to starting, syncing, the list or alerts run
