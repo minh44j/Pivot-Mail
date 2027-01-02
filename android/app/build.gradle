@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+// The signing key is NEVER in the repository (it is public). key.properties stands beside the key, outside it: PIVOT_KEY=/path/key.properties
+def key = new Properties()
+def keyFile = System.getenv('PIVOT_KEY') ? file(System.getenv('PIVOT_KEY')) : null
+if (keyFile?.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+  namespace 'com.pivot.mail'
+  compileSdk 36
+  defaultConfig {
+    minSdk 26
+    targetSdk 36
+    versionCode 1
+    versionName '1.0.0'
+  }
+  signingConfigs {
+    release {
+      if (key) {
+        storeFile new File(keyFile.parentFile, key.storeFile)
+        storePassword key.storePassword
+        keyAlias key.keyAlias
+        keyPassword key.storePassword
+      }
+    }
+  }
+  buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); if (key) signingConfig signingConfigs.release } }
+  // One private app for each company's Google Workspace: the same app, each with its own address.
+  flavorDimensions = ['company']
+  productFlavors {
+    shipping { applicationId 'com.pivotscl.mail'; resValue 'string', 'host', 'mail.pivotscl.com'; manifestPlaceholders = [host: 'mail.pivotscl.com'] }
+    travel { applicationId 'com.pivottmc.mail'; resValue 'string', 'host', 'mail.pivottmc.com'; manifestPlaceholders = [host: 'mail.pivottmc.com'] }
+  }
+  buildFeatures { resValues true }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

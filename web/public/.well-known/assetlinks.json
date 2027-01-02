@@ -1,0 +1,26 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pivotscl.mail",
+      "sha256_cert_fingerprints": [
+        "78:A3:A0:CB:6E:03:24:7D:CD:6D:1F:94:C2:96:9F:A6:58:34:8D:86:4A:E2:C1:AF:AD:DF:C9:98:60:25:32:73"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pivottmc.mail",
+      "sha256_cert_fingerprints": [
+        "78:A3:A0:CB:6E:03:24:7D:CD:6D:1F:94:C2:96:9F:A6:58:34:8D:86:4A:E2:C1:AF:AD:DF:C9:98:60:25:32:73"
+      ]
+    }
+  }
+]

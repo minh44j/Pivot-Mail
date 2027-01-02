@@ -160,6 +160,11 @@ picture (`.pr-box`), a colour = a dot beside the subject, nothing lies over the 
 frame; `phone/TurnPage.tsx` the page that comes along; never two files that differ only in a capital letter: a Mac takes them for one); "After delete" (list, next, before; `pm.after`, list at first). (4) Everything that can be set is ONE line under You; what needs more opens its own page (`phone/Page.tsx`; rows shared with the computer's window by `topic` in SettingsPage). The Settings window is for
 the computer only. Checks: `phone.cjs`, "the top gets", "from an open mail", "after Delete", "You: every".
 
+## The Android app (Minhaj, 2027-01-02: "Shall we create the android app then?")
+
+`android/` (its README): Pivot Mail full screen in the phone's own Chrome, a free private app for each company's Google Workspace. Screens come from the website: a website push updates it, a new app file only for changes in `android/`. The signing key is never in
+this public repository; he keeps it. `web/public/.well-known/assetlinks.json` must name both apps, or an address bar shows. Check: workflow "Android app".
+
 ## Work done while Pivot Mail is closed (Minhaj, 2026-12-23: "do phone alerts, send later with the app closed")
 
 - Send later: the finished mail is saved as a DRAFT in the person's own Gmail; our database (`scheduled_sends`) holds only the draft's id

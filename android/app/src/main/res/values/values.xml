@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pivot Mail</string>
+    <color name="ground">#E4E9F0</color>
+    <color name="ground_dark">#222A37</color>
+    <color name="start">#E4E9F0</color>
+    <style name="Start" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/start</item>
+        <item name="android:statusBarColor">@color/start</item>
+        <item name="android:navigationBarColor">@color/start</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
