@@ -91,8 +91,10 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
   // The mail's own (cleaned) style sheet comes after the base look so it wins, as in Gmail; the white sheet in dark mode last.
   const own = css ? `<style>${arabicFirstCss(oneScheme(css))}</style>` : ''
   // Dark mode: the mail's colours are turned over, pictures turned back.
+  // (a phone has no white sheet to leave room for: the words stand where they stand by day, without the corners of a box)
+  const onPhone = matchMedia('(max-width: 899px)').matches
   const sheet = darkMail
-    ? '<style>html{background:#fff!important;filter:invert(.9) hue-rotate(180deg)}body{padding:12px 14px!important}img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}</style>'
+    ? `<style>html{background:#fff!important;filter:invert(.9) hue-rotate(180deg)}${onPhone ? '' : 'body{padding:12px 14px!important}'}img,picture,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}</style>`
     : dark ? '<style>html{background:#fff!important}body{padding:12px 14px!important}</style>' : ''
   const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><base target="_blank"><style>${ARABIC_FACE}${FRAME_CSS}</style>${own}${sheet}</head><body><div id="pm-mail">${safe}</div></body></html>`
 
@@ -309,7 +311,7 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="no-referrer"
       srcDoc={doc}
-      style={{ height: h, ...(phone && room ? { width: room / fit, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: '0 0' } : {}), ...(darkMail ? { background: '#1a1a1a', borderRadius: 10 } : dark ? { background: '#fff', borderRadius: 10 } : {}) }}
+      style={{ height: h, ...(phone && room ? { width: room / fit, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: '0 0' } : {}), ...(darkMail ? { background: '#1a1a1a', borderRadius: onPhone ? 0 : 10 } : dark ? { background: '#fff', borderRadius: 10 } : {}) }}
       onLoad={onLoad}
     />
     </div>

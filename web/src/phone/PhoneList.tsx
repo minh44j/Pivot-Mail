@@ -12,6 +12,8 @@ import { fmtWhen } from '../when'
 import { tick, useSwipes, useTextSize } from './prefs'
 import type { SwipeAction } from './prefs'
 import { Skeletons, fromStart } from './PhoneStart'
+import { own } from './back'
+import { path } from './spring'
 import { PULL_AT, armAt, commits, speedOf, direction, pulled, stiff } from './swipe'
 
 /** Outlook's own measure on an iPhone: 87 points a mail, with two lines of its text. */
@@ -164,15 +166,17 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
   useEffect(() => {
     const el = box.current
     if (!el) return
-    let g: { id: number; row: Row; el: HTMLElement; face: HTMLElement; under: HTMLElement; x: number; y: number; dx: number; mode: 'x' | null; armed: boolean; t: { x: number; at: number }[]; hold: number; held: boolean } | null = null
+    let g: { id: number; row: Row; el: HTMLElement; face: HTMLElement; under: HTMLElement; x: number; y: number; dx: number; mode: 'x' | null; armed: boolean; t: { x: number; at: number }[]; hold: number; held: boolean; edge: boolean } | null = null
     /** The tap that ends a swipe or a hold must not also open the mail. */
     let deaf = 0
 
-    const home = (face: HTMLElement, x: number, under: HTMLElement) => {
+    // (at the speed it was let go: spring.ts)
+    const ride = (face: HTMLElement, way: number[], done: () => void) => void (face.animate(way.map((x) => ({ transform: `translateX(${x}px)` })), { duration: (way.length - 1) * 16 }).onfinish = done)
+    const home = (face: HTMLElement, x: number, under: HTMLElement, speed = 0) => {
       face.style.transform = ''
       const done = () => delete under.dataset.on
       if (reduced()) return done()
-      face.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 520, easing: EASE }).onfinish = done
+      ride(face, path(x, 0, speed), done)
     }
     const drop = () => {
       if (!g) return
@@ -188,7 +192,9 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       const row = r && latest.current.rows.find((x) => x.msg.id === r.dataset.id)
       if (!r || !row || r.dataset.going) return
       drop()
-      const now = { id: e.pointerId, row, el: r, face: r.querySelector('.pr-face') as HTMLElement, under: r.querySelector('.pr-under') as HTMLElement, x: e.clientX, y: e.clientY, dx: 0, mode: null, armed: false, t: [{ x: e.clientX, at: e.timeStamp }], hold: 0, held: false }
+      // The edge of the screen belongs to the folders in the Home Screen app (back.ts): a mail must not be deleted there.
+      const edge = own() && e.clientX <= 24
+      const now = { id: e.pointerId, row, el: r, face: r.querySelector('.pr-face') as HTMLElement, under: r.querySelector('.pr-under') as HTMLElement, x: e.clientX, y: e.clientY, dx: 0, mode: null, armed: false, t: [{ x: e.clientX, at: e.timeStamp }], hold: 0, held: false, edge }
       now.hold = window.setTimeout(() => {
         if (g !== now || now.mode) return
         now.held = true
@@ -209,7 +215,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
         if (!d) return
         window.clearTimeout(g.hold)
         g.el.classList.remove('press')
-        if (d === 'y' || g.held || latest.current.picking) {
+        if (d === 'y' || g.edge || g.held || latest.current.picking) {
           if (d === 'x') deaf = performance.now() + 300
           g = null
           return
@@ -243,13 +249,13 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
       const speed = speedOf(now.t, e.timeStamp)
       const act = now.dx > 0 ? latest.current.swipes.right : latest.current.swipes.left
       now.under.dataset.armed = ''
-      if (act === 'none' || !commits(now.dx, now.el.clientWidth, speed)) return home(now.face, now.dx, now.under)
+      if (act === 'none' || !commits(now.dx, now.el.clientWidth, speed)) return home(now.face, now.dx, now.under, speed)
       const id = now.row.msg.id
       if (act === 'flag' || act === 'unread') {
         latest.current.onAction(id, act)
         // The flag pops in as the mail glides back.
         if (act === 'flag' && !reduced()) window.setTimeout(() => now.el.querySelector('.pr-flag')?.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.5)', offset: 0.55 }, { transform: 'none' }], { duration: 520, easing: 'ease-in-out' }), 160)
-        return home(now.face, now.dx, now.under)
+        return home(now.face, now.dx, now.under, speed)
       }
       // The mail leaves the way it was pushed; then the ones below close up.
       const end = Math.sign(now.dx) * now.el.clientWidth
@@ -266,7 +272,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
         }, 450)
       }
       if (reduced()) return act2()
-      now.face.animate([{ transform: `translateX(${now.dx}px)` }, { transform: `translateX(${end}px)` }], { duration: Math.max(200, 420 * (1 - Math.abs(now.dx) / now.el.clientWidth)), easing: 'cubic-bezier(0.3, 0.3, 0.4, 1)' }).onfinish = act2
+      ride(now.face, path(now.dx, end, speed, 0.017, 420), act2)
     }
     const click = (e: MouseEvent) => {
       const r = (e.target as Element).closest<HTMLElement>('.pr')

@@ -167,7 +167,7 @@ export function resizeComposer(change: () => void): void {
  * moment in a box nobody can touch, fades, and is gone. One watcher for the whole app, so no window needs code of its own.
  */
 export function installLeaving(): void {
-  const LEAVES = '.modal-backdrop:not(.leaving, .panel-mode), .mctx, .sender-card, .status-card:not(.out)'
+  const LEAVES = '.modal-backdrop:not(.leaving, .panel-mode), .mctx, .sheet-shade, .sender-card, .status-card:not(.out)'
   // Taken out of the page an element forgets how far it was scrolled; without this a long window would jump to its top as it fades.
   const scrolled = new WeakMap<Element, number>()
   document.addEventListener('scroll', (e) => e.target instanceof Element && e.target.closest('.modal-backdrop, .mctx') && scrolled.set(e.target, e.target.scrollTop), { capture: true, passive: true })

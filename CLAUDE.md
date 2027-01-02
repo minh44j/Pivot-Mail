@@ -66,7 +66,7 @@ Sizes and timings from `web/src/tokens.css` (`DESIGN_SYSTEM.md`); motion: `web/s
 - **The contact card** (`SenderCard.tsx`) comes and goes at once with a small movement (same day): 60 ms, only so that it stays quiet when the pointer flies past and can be reached over the gap (`.sc-bridge`). Never a wait again.
 - **First page of a new person** (signed in, no mailbox yet; his wish 2026-12-28, "pictorial guide"): `Welcome.tsx`, one Connect button and drawn pictures of what Google shows
   next (`ConnectGuide.tsx`, also in Add account). A failed try says why there and stays. Check: `audit/tools/welcome.cjs` (it was once a strip 12px high and nobody noticed: we all have mailboxes).
-- **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). PLAIN WHITE, black words and buttons, no blue and no arc (his word, 2026-12-27: "website should be plain white"); so are the first loading page and the sign-in page (`data-out` on the page). Its pictures show the app in Pearl. The app on a Home Screen The top offers the apps, Download for Mac / Windows, the visitor's own first (his wish 2027-01-01, "instead of sign in button"); Sign in stays top right, and on a phone.
+- **Homepage** (his wish 2026-12-24, like app.pivotscl.com): nobody signed in, in a browser = `web/src/home/Home.tsx`, what Pivot Mail is, pictures of it, Sign in opens the card as a pop-up (`SignInCard`). PLAIN WHITE, black words and buttons, no blue and no arc (his word, 2026-12-27: "website should be plain white"); so are the first loading page and the sign-in page (`data-out` on the page). Its pictures show the app in Pearl. The top offers the apps, Download for Mac / Windows, the visitor's own first (his wish 2027-01-01, "instead of sign in button"); Sign in stays top right, and on a phone. The app on a Home Screen
   goes straight to the card; the desktop app has its own window. Pictures: `audit/tools/homeshots.cjs` makes them again from the sample mails when the look changes; never a real mail there.
 
 ## Themes (Minhaj, 2026-12-27: "different type of themes, to change the purple", drawn first in Claude Design, "Build all three")
@@ -146,6 +146,10 @@ light and dark, a still arc of light, glass buttons, the views (Unread, Flagged,
 **Writing on the phone is one calm sheet** (Minhaj, 2026-12-28, with Apple's Mail as his reference: "very congested, tool bar shouldn't be there"): round X and Send, clip and "…", a large title, To / "Cc/Bcc, From" as ONE line
 until tapped / Subject, then the text on the sheet itself, also in dark (no white box; the computer keeps its white sheet). No formatting bar unless asked for under "…", Text format. In dark the text is only SHOWN turned over (a filter):
 never set a light letter colour there, the browser's own editing writes it into the mail. The strip with arrows and a tick on the keyboard is the iPhone's own and cannot be taken away. Check: `phone.cjs`, "a calm page".
+
+**Let go = it carries on at the finger's speed** (audit against Outlook, 2027-01-02, his "very cheap feel"): everything a finger pushes (a mail, the folders, a menu, a small window, going back) goes through `phone/spring.ts`; before, it
+stopped when let go and set off again with a fixed curve. Never end a push with a plain transition. Taps keep their soft timings. A push back at the end counts as "stay". Small windows (`.modal.small`) are pushed down by `installSheetDrag`. In the Home Screen app the left edge of the list
+opens the folders (`onEdgeOpen`) and never swipes a mail. A window made for the computer gets its phone form in phone.css (Move to folder, names in To, Find). Checks: `phone.cjs`, "let go", "the left edge brings", "move: a sheet", "small windows". The audit: see `git log`.
 
 ## Work done while Pivot Mail is closed (Minhaj, 2026-12-23: "do phone alerts, send later with the app closed")
 

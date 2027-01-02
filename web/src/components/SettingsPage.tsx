@@ -330,7 +330,7 @@ export function SettingsPage(p: Props) {
               <Row title="Sounds" hint="Short, soft tones. New mail plays this chime instead of the system sound.">
                 <SoundSwitches />
               </Row>
-              <Row title="Undo send" hint={`Each mail waits a few seconds after Send. Press Undo or ${combo('Z')} and it opens again instead of going.`}>
+              <Row title="Undo send" hint={`Each mail waits a few seconds after Send. Press Undo${phone ? '' : ` or ${combo('Z')}`} and it opens again instead of going.`}>
                 <UndoSendPick />
               </Row>
               <Row title="Pictures in mail" hint="Pictures load at once. Choose 'Ask for new senders' to hold them until you press Show pictures (pictures from the internet tell the sender you opened the mail). Never in Junk Email.">

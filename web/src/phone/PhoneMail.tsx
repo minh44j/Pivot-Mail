@@ -18,7 +18,7 @@ import { SEARCH_SCOPES } from '../searchScope'
 import type { MobileView, Row } from '../types'
 import { initials } from '../util'
 import { muteAlerts, testAlert, turnAlertsOff, turnAlertsOn, useAlerts } from '../away'
-import { useBack } from './back'
+import { onEdgeOpen, useBack } from './back'
 import { useDragAway } from './drag'
 import { Arc } from './Arc'
 import { fromStart } from './PhoneStart'
@@ -95,6 +95,12 @@ export function PhoneMail(p: PhoneProps) {
   useBack(drawer, () => setView('list'))
   useBack(picking, () => setPicked([]))
   useBack(reading, () => setView('list'), () => document.querySelector<HTMLElement>('.ph-reader'))
+
+  // The Home Screen app: a push from the left edge of the list brings the folders in.
+  useEffect(() => {
+    onEdgeOpen(tab === 'mail' && view === 'list' ? () => setView('folders') : null)
+    return () => onEdgeOpen(null)
+  }, [tab, view, setView])
 
   const openSearch = () => {
     // The keyboard only comes up on an iPhone when the box gets the focus inside the tap itself.
@@ -223,7 +229,7 @@ export function PhoneMail(p: PhoneProps) {
           )}
 
           {searching && !picking && (
-            <Strip key="in" label="Search in" items={[...(bar.hereLabel ? [{ id: 'here' as const, label: bar.hereLabel }] : []), ...[...SEARCH_SCOPES].reverse()].map((o) => ({ id: o.id, label: o.label, on: bar.searchIn === o.id, pick: () => bar.onSearchIn(o.id) }))} />
+            <Strip key="in" label="Search in" items={[...(bar.hereLabel ? [{ id: 'here' as const, label: bar.hereLabel }] : []), ...SEARCH_SCOPES.filter((o) => o.id === 'all'), ...SEARCH_SCOPES.filter((o) => o.id !== 'all')].map((o) => ({ id: o.id, label: o.label, on: bar.searchIn === o.id, pick: () => bar.onSearchIn(o.id) }))} />
           )}
           {p.banner}
 

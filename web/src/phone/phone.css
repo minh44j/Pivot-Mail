@@ -106,8 +106,12 @@
   transition-duration: var(--ph-open);
 }
 .phone-app[data-view='read'] .ph-home::after {
-  opacity: 0.22;
+  opacity: var(--dim, 0.22);
   transition-duration: var(--ph-open);
+}
+/* under a finger it follows at once */
+.ph-home[data-push]::after {
+  transition: none !important;
 }
 /* what the mail says rises a little as its page arrives */
 .phone-app[data-view='read'] .ph-reader .reader-scroll {
@@ -1192,6 +1196,9 @@
   visibility: hidden;
   transition: visibility 0s var(--ph-long);
 }
+.ph-drawer[data-pull] {
+  visibility: visible;
+}
 .ph-drawer[data-open] {
   visibility: visible;
   transition: visibility 0s;
@@ -1510,7 +1517,11 @@
   }
 }
 .going .ctx.mctx.sheet {
-  animation: ph-sheet-out 460ms cubic-bezier(0.3, 0.2, 0.2, 1) forwards !important;
+  animation: ph-sheet-out var(--out-ms, 460ms) var(--out, cubic-bezier(0.3, 0.2, 0.2, 1)) forwards !important;
+}
+/* the dark behind a menu goes with it, not in one blink */
+.going .sheet-shade {
+  animation: go-fade 420ms ease-in-out forwards;
 }
 @keyframes ph-sheet-out {
   to {
@@ -2439,4 +2450,219 @@
 }
 :root .phone-app .ph-reader .attbar-head {
   gap: 18px;
+}
+
+/* ---------- 2027-01-02, the audit against Outlook: windows made for a mouse become sheets for a thumb ---------- */
+@media (max-width: 899px) {
+  .modal-backdrop:has(> .modal.jump) {
+    place-items: end stretch;
+    padding: 0;
+  }
+  :root .modal.jump {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+    height: auto;
+    max-height: min(78vh, 78dvh);
+    padding: 20px 0 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--surface);
+    animation: ph-modal-up 580ms cubic-bezier(0.3, 0.2, 0.2, 1) both;
+    touch-action: pan-y;
+  }
+  .modal.jump::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--fill-2);
+  }
+  .jump-title {
+    margin: 6px 22px 12px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 26px;
+    letter-spacing: -0.02em;
+  }
+  .jump-title small {
+    display: block;
+    color: var(--label-2);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+    letter-spacing: 0;
+  }
+  :root[data-theme='dark'] .jump-input {
+    background: rgb(235 235 245 / 0.1);
+  }
+  :root .jump-input {
+    flex: none;
+    width: auto;
+    min-height: 44px;
+    margin: 0 16px 6px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--fill);
+    font-size: 16px;
+  }
+  :root .jump-list {
+    padding: 4px 8px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    overscroll-behavior: contain;
+  }
+  :root .jump-list li {
+    min-height: 50px;
+    padding: 4px 14px;
+    gap: 14px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+  .jump-list li:active {
+    background: var(--fill);
+  }
+  .jump-list li small {
+    max-width: 48%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root .going .modal.jump {
+    animation: ph-sheet-out var(--out-ms, 480ms) var(--out, cubic-bezier(0.3, 0.2, 0.2, 1)) forwards;
+  }
+}
+@media (max-width: 639px) {
+  .modal-backdrop > .modal.small::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--fill-2);
+  }
+  :root .going .modal.small {
+    animation: ph-sheet-out var(--out-ms, 520ms) var(--out, cubic-bezier(0.3, 0.2, 0.2, 1)) forwards;
+  }
+}
+/* Names while writing: as wide as the page, a row for a finger, the address always readable. */
+@media (max-width: 899px) {
+  :root .composer .recip-pop {
+    left: -18px;
+    right: -18px;
+    width: auto;
+    max-height: 46vh;
+    margin: 1px 0 0;
+    padding: 4px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0 0 20px 20px;
+    background: var(--surface);
+  }
+  :root .composer .recip-pop li {
+    min-height: 56px;
+    padding: 6px 10px;
+    gap: 12px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+  .composer .recip-pop .avatar {
+    flex: none;
+    width: 38px;
+    height: 38px;
+  }
+  .composer .recip-pop .grow {
+    min-width: 0;
+  }
+  .composer .recip-pop :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .composer .recip-pop li > small {
+    flex: 0 1 auto;
+    max-width: 34%;
+  }
+  :root .composer .recip-pop li.on,
+  :root .jump-list li.on {
+    background: var(--fill);
+    color: var(--label);
+  }
+  :root .composer .recip-pop li.on small,
+  :root .jump-list li.on small,
+  :root .composer .recip-pop small {
+    color: var(--label-2);
+  }
+  :root .jump-list li.on .ic {
+    color: inherit;
+  }
+  :root .composer .recip-pop .avatar,
+  :root .composer .recip-pop li.on .avatar {
+    background: var(--fill-2);
+    color: var(--label);
+  }
+}
+/* Find in this mail: the words need the room. */
+.ph-reader .reader-find {
+  gap: 2px;
+  margin: 2px 12px 10px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 24px;
+  background: var(--night-glass);
+  color: var(--night-1);
+}
+:root .ph-reader .reader-find .input {
+  flex: 1 1 120px;
+  height: 40px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: 16px;
+}
+.ph-reader .reader-find .input::placeholder {
+  color: rgb(var(--on-night) / 0.72);
+}
+.ph-reader .reader-find .rf-count {
+  min-width: 0;
+  color: rgb(var(--on-night) / 0.8);
+}
+.ph-reader .reader-find button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: inherit;
+}
+/* A person has the same colour in the list and in the open mail. */
+:root .ph-reader .sav {
+  background: hsl(var(--av-h) 55% 90%);
+  color: hsl(var(--av-h) 45% 30%);
+}
+:root[data-theme='dark'] .ph-reader .sav {
+  background: hsl(var(--av-h) 30% 28%);
+  color: hsl(var(--av-h) 60% 86%);
+}
+:root .ph-reader .sav:has(.sav-logo.on) {
+  background: transparent;
+}
+/* A finger may land beside the small ones. */
+.ph-reader :is(.msg-rcpt-more, .attbar-head button, .att-btn button, .att button, .att-more) {
+  position: relative;
+}
+.ph-reader :is(.msg-rcpt-more, .attbar-head button)::after {
+  content: '';
+  position: absolute;
+  inset: -7px -6px;
+}
+/* Dark: the choices in the filter sheet were the colour of the sheet itself. */
+:root[data-theme='dark'] .ctx.f-sheet .f-chips .smart-chip:not(.on),
+:root[data-theme='dark'] .ctx.f-sheet .f-btn:not(.dark) {
+  background: rgb(235 235 245 / 0.1);
 }

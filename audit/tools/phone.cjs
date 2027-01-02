@@ -27,6 +27,34 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'let go: it carries on at the speed of the finger, and a changed mind counts': async (p) => {
+    const box = () => tap(p.locator('.ph-box')), x = () => p.locator('.ph-panel').evaluate((e) => e.getBoundingClientRect().x)
+    const push = async (xs, hold = 10) => { const c = (p._cdp ||= await p.context().newCDPSession(p)), s = (type, X) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: X, y: 500 }] }); await s('touchStart', 290); await wait(hold); for (const X of xs) { await s('touchMove', X); await wait(16) } await s('touchEnd') }
+    await box(); await settled(p); await push([270, 200, 150, 130, 130, 150, 165, 178]); await settled(p); ok((await view(p)) === 'folders', 'pushed back at the end, still closed')
+    await push([280, 265, 235, 215], 900); await settled(p); ok((await view(p)) === 'list', 'a flick after a rest was not seen')
+    await box(); await settled(p); await p.evaluate(() => { window.__p = []; document.addEventListener('touchend', () => (window.__up = performance.now()), true); const t = (n) => { __p.push([n, document.querySelector('.ph-panel').getBoundingClientRect().x]); requestAnimationFrame(t) }; requestAnimationFrame(t) })
+    await push([260, 230, 200, 170, 140]); await settled(p)
+    const [P, up] = await p.evaluate(() => [__p, __up]), i = P.findIndex((a) => a[0] > up), v = (a, b) => (b[1] - a[1]) / (b[0] - a[0]), was = v(P[i - 5], P[i - 1]), now = v(P[i], P[i + 4]); ok(now < was * 0.6, `it stopped when let go: ${was.toFixed(2)} then ${now.toFixed(2)} px/ms`)
+  },
+  'on the Home Screen of an iPhone: the left edge brings the folders, and deletes nothing': async (p) => {
+    await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true })); await p.reload(); await row(p).waitFor(); await p.waitForTimeout(700); const first = await subject(p)
+    const up = await finger(p, 8, 300, 180, 3, { stay: true }); ok((await p.locator('.ph-panel').evaluate((e) => e.getBoundingClientRect().right)) > 120, 'the folders do not follow'); await up(); await settled(p); ok((await view(p)) === 'folders', 'not open'); ok((await subject(p)) === first, 'the mail went')
+    await p.touchscreen.tap(380, 500); await settled(p); await finger(p, 8, 300, 50, 2, { gap: 40, rest: 200 }); await settled(p); await settled(p); ok((await view(p)) === 'list' && (await p.locator('.ph-drawer').evaluate((e) => getComputedStyle(e).visibility)) === 'hidden', 'a small push left it half open')
+  },
+  'small windows are pushed down like menus; names and "Find" have room': async (p) => {
+    await tap(row(p, 1).locator('.pr-main')); await settled(p); const more = async (t) => { await tap(p.locator('.ph-reader').getByLabel(/More/).first()); await settled(p); await tap(p.locator('.sheet').getByText(t).first()); await settled(p) }
+    await more('Snooze'); const w = p.locator('.modal.small'), b = await w.boundingBox(); await finger(p, 190, b.y + 30, 2, 40, { gap: 40, rest: 150 }); await settled(p); ok(Math.abs((await w.boundingBox()).y - b.y) < 2, 'a small push moved it'); await finger(p, 190, b.y + 30, 2, 260); await settled(p); ok(!(await w.count()) && (await view(p)) === 'read', 'Snooze not pushed away alone')
+    await more('Find in'); const f = await p.locator('.reader-find input').boundingBox(); ok(f.width > 130 && f.height >= 40, `Find is ${Math.round(f.width)}x${f.height}`); await tap(p.getByLabel('Close find')); await back(p)
+    await tap(p.locator('.ph-new')); await settled(p); await p.locator('.recip input').first().fill('ha'); const li = p.locator('.recip-pop li').first(); await li.waitFor(); ok((await li.boundingBox()).height >= 54 && (await li.boundingBox()).width > 350, 'names too small')
+    const [bg, ink] = await li.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('small')).color].map((c) => c.match(/[\d.]+/g).slice(0, 3).reduce((a, x) => a + +x, 0) / 3)); ok(bg - ink > 110, `address not readable: ${ink} on ${bg}`)
+  },
+  'move: a sheet for a finger, pushed down, with the right names': async (p) => {
+    const sheet = p.locator('.modal.jump'), open = async () => { await tap(p.locator('.ph-acts button').nth(2)); await settled(p) }
+    await tap(p.locator('.pr-av').first()); await settled(p); await open(); const b = await sheet.boundingBox(); ok(Math.round(b.y + b.height) === (await p.evaluate(() => innerHeight)) && b.width > 380, 'not at the bottom')
+    ok((await sheet.locator('li').first().boundingBox()).height >= 48, 'rows too low'); ok(!/in (Client|Financ|Vendor)$/m.test(await sheet.innerText()), 'a folder named after itself')
+    await finger(p, 190, b.y + 40, 2, 320); await settled(p); ok(!(await sheet.count()), 'not pushed away'); ok((await p.locator('.ph-picktop h1').innerText()) === '1 selected', 'the choice was lost')
+    await open(); await tap(sheet.locator('li', { hasText: 'Finance' })); await settled(p); ok(/Finance|Moved/i.test(await p.locator('.notices').innerText()), 'not moved')
+  },
   'on the Home Screen of an iPhone: no steps left behind, the left edge goes back': async (p) => {
     await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true })); await p.reload(); await row(p).waitFor(); await p.waitForTimeout(500)
     const n = await p.evaluate(() => history.length), same = async (m) => ok((await p.evaluate(() => history.length)) === n, 'a step left in the history: ' + m)

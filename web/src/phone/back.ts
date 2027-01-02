@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
+import { reduced } from '../motion'
 import { useWide } from '../wide'
+import { glideOn, leaves, path } from './spring'
+import { speedOf } from './swipe'
 
 /**
  * The phone's own Back (Android's button, the swipe from the edge on an iPhone) closes what is on top, one step at a time, and
@@ -27,22 +30,42 @@ const depthOf = (s: unknown): number => (s && typeof s === 'object' && typeof (s
  * an old picture (Minhaj, 2026-12-23: the folders came in that way). So there it leaves no steps, and the push from the left edge
  * that goes back is our own.
  */
-const own = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone === true
+export const own = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone === true
+
+/** On the mail list nothing is open to go back from: there the same push brings the folders in, as in Outlook. */
+let folders: (() => void) | null = null
+export const onEdgeOpen = (f: (() => void) | null): void => {
+  folders = f
+  if (f) start()
+}
 
 function edge(): void {
-  let g: { x: number; y: number; at: number; on: boolean; d: number; layer: Layer; el: HTMLElement | null; under: HTMLElement | null } | null = null
-  const put = (el: HTMLElement | null, t: string) => {
+  interface Push {
+    x: number
+    y: number
+    on: boolean
+    d: number
+    t: { x: number; at: number }[]
+    layer: Layer | null
+    el: HTMLElement | null
+    under: HTMLElement | null
+    shade: HTMLElement | null
+    w: number
+  }
+  let g: Push | null = null
+  const put = (el: HTMLElement | null, x: string) => {
     if (!el) return
-    el.style.transition = t ? 'none' : ''
-    if (t) el.style.transform = t
+    el.style.transition = 'none'
+    el.style.transform = `translateX(${x})`
   }
   document.addEventListener('touchstart', (e) => {
     const f = e.touches[0]
-    const layer = layers.at(-1)
+    const layer = layers.at(-1) ?? null
     g = null
     // (a mail in the list, the folders and a sheet have their own ways with a finger)
-    if (!f || !layer || e.touches.length !== 1 || f.clientX > 24 || (e.target as Element).closest?.('.pr, .ph-panel, .ph-shade, .sheet')) return
-    g = { x: f.clientX, y: f.clientY, at: e.timeStamp, on: false, d: 0, layer, el: layer.screen?.() ?? null, under: null }
+    if (!f || e.touches.length !== 1 || f.clientX > 24 || (e.target as Element).closest?.('.ph-panel, .ph-shade, .sheet, .sheet-shade, .modal-backdrop, .composer')) return
+    if (layer ? (e.target as Element).closest?.('.pr') : !folders || !(e.target as Element).closest?.('.ph-mail')) return
+    g = { x: f.clientX, y: f.clientY, on: false, d: 0, t: [{ x: 0, at: e.timeStamp }], layer, el: layer ? (layer.screen?.() ?? null) : document.querySelector<HTMLElement>('.ph-panel'), under: null, shade: null, w: innerWidth }
   }, { passive: true })
   document.addEventListener('touchmove', (e) => {
     const f = e.touches[0]
@@ -51,27 +74,69 @@ function edge(): void {
     const dy = f.clientY - g.y
     if (!g.on) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-      if (dx < Math.abs(dy) * 1.2 || layers.at(-1) !== g.layer) return void (g = null)
+      if (dx < Math.abs(dy) * 1.2 || (layers.at(-1) ?? null) !== g.layer) return void (g = null)
       g.on = true
-      g.under = g.el?.parentElement?.querySelector<HTMLElement>(':scope > .ph-home') ?? null
+      g.w = g.el?.offsetWidth ?? innerWidth
+      for (const a of g.el?.getAnimations() ?? []) a.cancel()
+      if (g.layer) {
+        g.under = g.el?.parentElement?.querySelector<HTMLElement>(':scope > .ph-home') ?? null
+        if (g.under) g.under.dataset.push = '1'
+      } else {
+        g.el?.parentElement?.setAttribute('data-pull', '')
+        g.shade = g.el?.previousElementSibling as HTMLElement | null
+        if (g.shade) g.shade.style.transition = 'none'
+      }
     }
     if (e.cancelable) e.preventDefault()
-    g.d = Math.max(0, dx - 8)
+    g.d = Math.max(0, Math.min(dx - 8, g.w))
+    g.t.push({ x: g.d, at: e.timeStamp })
+    if (g.t.length > 16) g.t.splice(1, 1)
     if (!g.el) return
-    put(g.el, `translateX(${g.d}px)`)
-    put(g.under, `translateX(${-28 * (1 - g.d / Math.max(1, g.el.offsetWidth))}%)`)
+    const part = g.d / Math.max(1, g.w)
+    if (!g.layer) {
+      put(g.el, `${g.d - g.w}px`)
+      if (g.shade) g.shade.style.opacity = String(part)
+      return
+    }
+    put(g.el, `${g.d}px`)
+    put(g.under, `${-28 * (1 - part)}%`)
+    g.under?.style.setProperty('--dim', String(0.22 * (1 - part)))
   }, { passive: false })
   const end = (e: TouchEvent) => {
     const was = g
     g = null
     if (!was?.on) return
-    const w = was.el?.offsetWidth ?? innerWidth
-    const go = e.type === 'touchend' && (was.d > w * 0.35 || (was.d > 30 && was.d / Math.max(1, e.timeStamp - was.at) > 0.4))
-    put(was.el, '')
-    put(was.under, '')
-    void was.el?.offsetWidth // one frame where it was let go, so it glides on from there
-    if (go) was.layer.close()
-    for (const x of [was.el, was.under]) if (x) x.style.transform = ''
+    const { el, under, shade, layer, w } = was
+    const speed = speedOf(was.t, e.timeStamp)
+    const go = e.type === 'touchend' && leaves(was.d, w, speed)
+    const clear = () => {
+      for (const x of [el, under, shade]) if (x) x.style.transform = x.style.transition = x.style.opacity = ''
+      under?.style.removeProperty('--dim')
+      if (under) delete under.dataset.push
+      el?.parentElement?.removeAttribute('data-pull')
+    }
+    const act = () => (layer ? layer.close() : folders?.())
+    if (!el || reduced()) {
+      clear()
+      if (go) act()
+      return
+    }
+    const way = path(was.d, go ? w : 0, speed)
+    const ms = (way.length - 1) * 16
+    el.style.transform = ''
+    if (layer) {
+      if (under) {
+        under.style.transform = ''
+        glideOn(under, 'X', way.map((x) => -0.28 * (w - x)))
+        under.style.removeProperty('--dim')
+        delete under.dataset.push
+      }
+      glideOn(el, 'X', way)
+    } else {
+      glideOn(el, 'X', way.map((x) => x - w), () => el.parentElement?.removeAttribute('data-pull'))
+      shade?.animate([{ opacity: was.d / w }, { opacity: go ? 1 : 0 }], { duration: ms, easing: 'ease-out' }).addEventListener('finish', () => (shade.style.opacity = shade.style.transition = ''))
+    }
+    if (go) act()
   }
   document.addEventListener('touchend', end)
   document.addEventListener('touchcancel', end)
@@ -124,6 +189,9 @@ function start(): void {
     soon()
   })
 }
+
+/** What lies on top closes, as with Back. */
+export const closeTop = (): void => layers.at(-1)?.close()
 
 /** While `on`, Back calls `close` instead of leaving the page. */
 export function useBack(on: boolean, close: () => void, screen?: () => HTMLElement | null): void {

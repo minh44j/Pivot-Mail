@@ -17,12 +17,14 @@ import { installArabicFont } from './arabicFont'
 import { installZoomKeys } from './zoomkeys'
 import { installLeaving, installRest } from './motion'
 import { registerShell } from './shell'
+import { installSheetDrag } from './phone/drag'
 import { installPhoneViewport } from './phone/viewport'
 
 installModalFocus()
 installMenuKeys()
 installLeaving()
 installRest()
+installSheetDrag()
 installZoomKeys()
 installArabicFont()
 installPhoneViewport()

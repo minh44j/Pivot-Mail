@@ -1,4 +1,5 @@
 import { usePhoneBack } from '../phone/back'
+import { useDragAway } from '../phone/drag'
 import { useWide } from '../wide'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Account, FolderId } from '../types'
@@ -56,7 +57,7 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
       if (mode === 'move' && a.id !== accountId) continue
       for (const f of FOLDERS.filter((x) => mode === 'go' || (x.id !== 'snoozed' && x.id !== 'scheduled'))) out.push({ sel: { accountId: a.id, kind: 'folder', id: f.id }, label: f.label, sub: a.email, icon: f.icon, tone: f.tone })
       for (const n of flat(folderTree(folders[a.id] ?? []))) {
-        const up = n.path.slice(0, n.path.length - n.name.length - 1)
+        const up = n.path.slice(0, Math.max(0, n.path.length - n.name.length - 1)) // (none outside it: nothing, not its own name less a letter)
         out.push({ sel: { accountId: a.id, kind: 'label', id: n.path }, label: n.name, sub: up ? `in ${up.split('/').join(' › ')}${mode === 'go' && accounts.length > 1 ? ` · ${a.email}` : ''}` : a.email, icon: 'folder', tone: 'gray' })
       }
       if (mode === 'go') for (const c of cases[a.id] ?? []) out.push({ sel: { accountId: a.id, kind: 'case', id: c }, label: caseNames?.[c] ? `${c} · ${caseNames[c]}` : c, sub: `Case · ${a.email}`, icon: 'hash', tone: c.startsWith('PT') ? 'teal' : 'purple' })
@@ -75,6 +76,10 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
   }, [all, text])
 
   const phone = !useWide()
+  // A phone: a sheet from the bottom like every menu, with rows for a finger.
+  const mine = accounts.find((a) => a.id === accountId)?.email ?? ''
+  const sheet = useRef<HTMLDivElement>(null)
+  useDragAway(sheet, 'down', onClose, phone)
   // (on a phone the keyboard would cover half of the folders)
   useEffect(() => void (!phone && input.current?.focus()), [phone])
 
@@ -87,6 +92,7 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
   return (
     <div className="modal-backdrop top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
+        ref={sheet}
         className="modal jump"
         role="dialog"
         aria-modal="true"
@@ -98,12 +104,18 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
           }
         }}
       >
+        {phone && (
+          <h2 className="jump-title">
+            {mode === 'go' ? 'Go to folder' : 'Move to folder'}
+            {mode === 'move' && <small>{mine}</small>}
+          </h2>
+        )}
         <input
           ref={input}
           autoFocus={!phone}
           className="jump-input"
           value={text}
-          placeholder={mode === 'go' ? 'Go to folder…' : 'Move to folder…'}
+          placeholder={phone ? 'Find a folder' : mode === 'go' ? 'Go to folder…' : 'Move to folder…'}
           aria-label={mode === 'go' ? 'Go to folder' : 'Move to folder'}
           onChange={(e) => {
             setText(e.target.value)
@@ -128,10 +140,11 @@ export function FolderJump({ mode, accounts, folders, cases, caseNames, accountI
         <ul className="jump-list" role="listbox" tabIndex={0} aria-label="Folders">
           {items.length === 0 && <li className="jump-empty">No folder matches</li>}
           {items.map((i, n) => (
-            <li key={`${i.sel.accountId}/${i.sel.kind}/${i.sel.id}`} role="option" aria-selected={n === active} className={n === active ? 'on' : ''} onMouseEnter={() => setActive(n)} onClick={() => choose(i)}>
-              <Icon name={i.icon} size={15} tone={i.tone} />
+            <li key={`${i.sel.accountId}/${i.sel.kind}/${i.sel.id}`} role="option" aria-selected={n === active} className={n === active && (!phone || text.trim()) ? 'on' : ''} onMouseEnter={() => setActive(n)} onClick={() => choose(i)}>
+              <Icon name={i.icon} size={phone ? 20 : 15} tone={i.tone} />
               <span>{i.label}</span>
-              <small>{i.sub}</small>
+              {/* (moving on a phone: every line is in the same mailbox, so its address stands once, at the top) */}
+              {!(phone && mode === 'move' && i.sub === mine) && <small>{i.sub}</small>}
             </li>
           ))}
         </ul>
