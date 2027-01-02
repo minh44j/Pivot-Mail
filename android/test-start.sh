@@ -11,7 +11,16 @@ for a in shipping:com.pivotscl.mail travel:com.pivottmc.mail; do
   sleep 2; adb exec-out screencap -p > shots/$n-1-start.png
   sleep 25; adb exec-out screencap -p > shots/$n-2-later.png
   adb logcat -d > shots/$n.log
-  if grep -A4 'FATAL EXCEPTION' shots/$n.log | grep -q "Process: $p"; then echo "$n fell over"; exit 1; fi
+  if grep -A4 'FATAL EXCEPTION' shots/$n.log | grep -q "Process: $p"; then grep -A25 'FATAL EXCEPTION' shots/$n.log; echo "$n fell over"; exit 1; fi
   adb shell dumpsys activity activities | grep -iE 'ResumedActivity' | head -2
   adb shell am force-stop $p; adb shell input keyevent KEYCODE_HOME
 done
+# The pictures, small, also in the log: they can be looked at from anywhere.
+pip install -q pillow
+python3 - <<'P'
+import base64, glob, io
+from PIL import Image
+for f in sorted(glob.glob('shots/*.png')):
+    i = Image.open(f).convert('RGB'); i.thumbnail((360, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=60)
+    print('PIC', f, base64.b64encode(b.getvalue()).decode())
+P
