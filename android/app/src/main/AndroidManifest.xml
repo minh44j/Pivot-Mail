@@ -5,6 +5,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:supportsRtl="true"
         android:theme="@style/Start">
         <!-- Proof that the app and the website belong together: the other half is /.well-known/assetlinks.json on the website. -->
@@ -27,6 +28,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <!-- "Manage storage" in the phone's settings. The library falls over at the start without it. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://${host}/" />
         </activity>
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
         <!-- Alerts come under the app's own name and settings, not under Chrome's. -->
