@@ -29,7 +29,7 @@ test('the page before it is drawn, the app and the computer app know the same th
   const desktop = read('../../desktop/src/main.ts')
   const start = (kept: Record<string, string>) => {
     const root = { dataset: {} as Record<string, string>, setAttribute: () => {} }, meta = { content: '#0b0c24' }
-    vm.runInNewContext(read('../public/theme.js'), { document: { documentElement: root, querySelectorAll: () => [meta] }, navigator: { userAgent: 'Mozilla' }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
+    vm.runInNewContext(read('../public/theme.js'), { window: { addEventListener: () => {}, setTimeout: () => 0 }, document: { documentElement: root, querySelectorAll: () => [meta] }, navigator: { userAgent: 'Mozilla' }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
     return [root.dataset.look, root.dataset.theme, meta.content]
   }
   for (const l of LOOKS) {
