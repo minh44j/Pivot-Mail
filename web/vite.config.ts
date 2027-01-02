@@ -23,10 +23,26 @@ const noStickyHover = {
   },
 }
 
+/** The style sheet and the program stand after the first picture (index.html), so that picture is drawn without waiting for them. */
+const firstPicture = {
+  name: 'first-picture',
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler(html: string, ctx: { filename: string }) {
+      if (!ctx.filename.endsWith('index.html')) return html
+      const late: string[] = []
+      const rest = html.replace(/[ \t]*<(?:link rel="stylesheet"[^>]*>|script type="module"[^>]*><\/script>)\n?/g, (t) => (late.push(t.trim()), ''))
+      // (the style sheet first: the program waits for it)
+      late.sort((a, b) => Number(a.startsWith('<script')) - Number(b.startsWith('<script')))
+      return rest.replace('</body>', `  ${late.join('\n    ')}\n  </body>`)
+    },
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), firstPicture],
   // exclude 4 = DirSelector: `:dir(rtl)` stays as written. It was turned into a list of `:lang()`, which no mail ever has, so those rules did nothing.
   css: { postcss: { plugins: [noStickyHover] }, lightningcss: { exclude: 4 } },
   resolve: {

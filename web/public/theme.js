@@ -15,7 +15,28 @@ try {
   var own = known[look][2]
   var shade = localStorage.getItem(own ? 'pm.theme.' + look : 'pm.theme')
   root.dataset.theme = out ? 'light' : shade === 'dark' || shade === 'light' ? shade : own || 'light'
-  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = out ? '#ffffff' : (root.dataset.theme === 'dark' && known[look][1]) || known[look][0] })
+  var dark = root.dataset.theme === 'dark'
+  var first = out ? '#ffffff' : (dark && known[look][1]) || known[look][0]
+  root.style.setProperty('--first', first) // the first picture (index.html)
+  root.style.setProperty('--first-sheet', dark ? '#19191c' : '#ffffff')
+  // An iPhone shows a picture of its own while it opens an app from the Home Screen: plain white if the page names none. It takes the one named
+  // at the moment the app is added. Made by audit/tools/launch.py for every iPhone; nobody signed in yet: by the phone's light or dark.
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
+    var file = '/launch/' + Math.min(screen.width, screen.height) + 'x' + Math.max(screen.width, screen.height) + '-' + devicePixelRatio + '-'
+    var launch = function (name, media) {
+      var l = document.createElement('link')
+      l.rel = 'apple-touch-startup-image'
+      if (media) l.media = media
+      l.href = file + name + '.png'
+      document.head.appendChild(l)
+    }
+    if (home) launch(look + '-' + (dark ? 'dark' : 'light'))
+    else {
+      launch('pearl-light', '(prefers-color-scheme: light)')
+      launch('night-dark', '(prefers-color-scheme: dark)')
+    }
+  }
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = first })
 } catch {
   document.documentElement.dataset.theme = 'light'
 }

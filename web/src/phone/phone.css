@@ -254,6 +254,10 @@
 .ph-youpage .ph-you {
   animation: ph-sheet-in var(--ph-mid) var(--ph-ease);
 }
+/* (the first picture of the page has it there already) */
+.ph-opening .ph-listbox {
+  animation: none;
+}
 @keyframes ph-sheet-in {
   /* never see-through: the whole screen went dark for a moment at every Mail / You (his recording, 2027-01-02) */
   from {

@@ -19,7 +19,7 @@ const watch = () => {
     if (sk && !r0) { const o = shown(sk); if (o > 0.95) full = true; else if (full && o < 0.6) soft.blink = true } // the grey shapes came in twice
     if (r0 && soft.snap === null) soft.snap = shown(r0) > 0.6 // the mails were there in one blow
     const q = (s) => document.querySelector(s), top = q('.ph-mail .ph-logo, .side-logo')?.getBoundingClientRect(), list = q('.ph-listbox, .workspace > .list')?.getBoundingClientRect()
-    const bg = document.body ? getComputedStyle(document.body).backgroundColor : ''
+    const f0 = q('#pm-first'), bg = f0 && getComputedStyle(f0).display !== 'none' ? getComputedStyle(f0).backgroundColor : document.body ? getComputedStyle(document.body).backgroundColor : '' // (the first picture, before the style sheet)
     const now = [q('.splash') ? 'logo page' : q('.pr, .row') ? 'mails' : /inbox|folder/.test(q('.scene')?.dataset.kind) && q('.skel-row') ? 'EMPTY-PICTURE' : q('.ph-empty, .list .empty') ? 'NOTHING HERE' : q('.ph-opening') && bg !== 'rgb(228, 233, 240)' ? 'ON-WHITE' : q('.ph-skel, .skel-row') ? 'shapes' : q('.hp') ? 'homepage' : q('#root') && !q('#root').children.length ? (bg === 'rgb(228, 233, 240)' ? 'ground' : 'WHITE') : '-', top ? `${Math.round(top.x)},${Math.round(top.y)}` : '', list ? Math.round(list.y) : ''].join(' ')
     if (q('#root') && now !== was) seen.push([Math.round(performance.now()), (was = now)]); requestAnimationFrame(look)
   }
