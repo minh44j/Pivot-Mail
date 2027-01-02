@@ -3,9 +3,10 @@ import { arabicFirst, arabicFirstCss } from '../arabicFirst'
 import { zoomKey } from '../zoomkeys'
 import { listenEdge } from '../phone/back'
 import { listenTurn } from '../phone/turn'
+import { mailWidth } from '../phone/mailWidth'
 import { useTextSize } from '../phone/prefs'
 import { addSafe, picturesAllowed, showPicturesOnce, useTrust } from '../trust'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { platform } from '../platform'
 import { useWide } from '../wide'
@@ -157,13 +158,23 @@ function HtmlFrame({ html, css = '', darkMail = false }: { html: string; css?: s
       setFit(next)
     }
   }
-  useEffect(() => {
-    fitNow.current = base
+  useLayoutEffect(() => {
+    const box = phone ? (holder.current?.clientWidth ?? 0) : 0
+    const wide = box ? mailWidth(safe, FRAME_CSS + css, Math.round(box / base)) : 0
+    const first = wide > box / base + 2 ? Math.max(0.35, box / wide) : base
+    if (box) setRoom(box)
+    fitNow.current = first
     nearNow.current = 1
     seen.current = { list: [], lock: 0 }
-    setFit(base)
+    setFit(first)
     setNear(1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [html, base])
+  // A new width is laid out at once, not at the next look (up to 0.4 s later).
+  useLayoutEffect(() => {
+    if (phone) measure()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fit, room])
   const scale = fit * near
   const goNear = (k: number, atX: number) => {
     const next = Math.min(3, Math.max(1, k))

@@ -1,4 +1,5 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { focusAtRest } from '../phone/focusAtRest'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { EMAIL_RE, bareAddress, cleanRecipient, displayName, splitRecipients, suggestContacts } from '../data/contacts'
@@ -43,6 +44,10 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
   const self = useRef(Symbol(label))
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    if (autoFocus) focusAtRest(input.current?.closest('.composer'), () => input.current?.focus(), 'email')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [over, setOver] = useState(false)
   const [focused, setFocused] = useState(false)
   const [active, setActive] = useState(0)
@@ -177,7 +182,6 @@ export function RecipientField({ label, value, onChange, autoFocus, rightSlot, o
           <input
             ref={input}
             value={pending}
-            autoFocus={autoFocus}
             inputMode="email"
             role="combobox"
             aria-expanded={open}

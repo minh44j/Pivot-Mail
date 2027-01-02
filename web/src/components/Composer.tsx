@@ -29,6 +29,7 @@ import type { MenuEntry } from './ContextMenu'
 import { tableKey } from '../compose/tableOps'
 import { fixMojibake, fixMojibakeHtml } from '../mojibake'
 import { useBack } from '../phone/back'
+import { focusAtRest } from '../phone/focusAtRest'
 import { fitQuote } from '../phone/fitQuote'
 import { useWide } from '../wide'
 import { Icon } from './Icon'
@@ -435,14 +436,17 @@ export function Composer({ init, accounts, offline, noSchedule, mailsToAttach, m
 
   // Replies and forwards: put the caret at the top of the message.
   useEffect(() => {
-    if (!init.to || !ed.current) return
-    ed.current.focus()
-    const r = document.createRange()
-    r.setStart(ed.current, 0)
-    r.collapse(true)
-    const s = document.getSelection()
-    s?.removeAllRanges()
-    s?.addRange(r)
+    const el = ed.current
+    if (!init.to || !el) return
+    focusAtRest(el.closest('.composer'), () => {
+      el.focus()
+      const r = document.createRange()
+      r.setStart(el, 0)
+      r.collapse(true)
+      const s = document.getSelection()
+      s?.removeAllRanges()
+      s?.addRange(r)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

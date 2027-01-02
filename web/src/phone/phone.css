@@ -254,9 +254,9 @@
   animation: ph-sheet-in var(--ph-mid) var(--ph-ease);
 }
 @keyframes ph-sheet-in {
+  /* never see-through: the whole screen went dark for a moment at every Mail / You (his recording, 2027-01-02) */
   from {
-    opacity: 0.4;
-    transform: translateY(22px);
+    transform: translateY(14px);
   }
 }
 .ph-youtop {

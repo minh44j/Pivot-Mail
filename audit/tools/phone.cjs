@@ -27,6 +27,19 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'his recording of 2027-01-02: no jump as a screen arrives': async (p) => {
+    const watch = (f) => p.evaluate((src) => { const f = eval(src); window.__w = []; const t0 = performance.now(); const go = () => { const v = f(); if (v != null) window.__w.push(v); if (performance.now() - t0 < 900) requestAnimationFrame(go) }; go() }, String(f)); const seen = () => p.evaluate(() => window.__w)
+    await watch(() => { const c = document.querySelector('.composer:not(.going *)'); return c && { y: c.getBoundingClientRect().y, to: !!document.activeElement?.closest('.composer'), hold: !!document.activeElement?.matches('.ph-hold') } })
+    await tap(p.locator('.ph-new')); await p.waitForTimeout(150); await p.keyboard.type('ha'); await p.waitForTimeout(900); let w = await seen(); ok(w.some((x) => x.y > 50 && x.hold), 'the keyboard waits for the sheet'); ok(!w.some((x) => x.y > 20 && x.to), 'the box is focused while the sheet still moves')
+    ok(await p.locator('.recip input').first().evaluate((e) => e === document.activeElement && e.value === 'ha'), 'letters typed early are lost'); ok(!(await p.locator('.ph-hold').count()), 'the unseen box stays'); await p.locator('.recip input').first().fill('')
+    await p.evaluate(() => document.documentElement.style.setProperty('--vvh', '420px')); await watch(() => { const c = document.querySelector('.going .composer'); return c && c.getBoundingClientRect().bottom - innerHeight })
+    await tap(p.locator('.ph-writetop .ph-ic').first()); await p.waitForTimeout(1000); w = await seen(); ok(w.length > 5 && w.every((b) => b >= -1), 'the list shows below the sheet: ' + Math.min(...w)); await p.evaluate(() => document.documentElement.style.setProperty('--vvh', innerHeight + 'px'))
+    await watch(() => { const y = document.querySelector('.ph-youpage:not([hidden]) .ph-you'); return y && +getComputedStyle(y).opacity }); await tap(p.locator('.ph-tabs button').last()); await p.waitForTimeout(1000); w = await seen(); ok(w.length && w.every((o) => o === 1), 'You goes dark'); await tap(p.locator('.ph-tabs button').first()); await settled(p)
+// A mail made for a computer (the sample has none): one of them gets a fixed width before the page is opened again.
+    await p.route('**/assets/*.js', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/(subject:(["'`])Vessel schedule update\2,)body:/, '$1html:\'<table width="640" style="min-width:640px"><tr><td>A wide line</td></tr></table>\',body:') }) }); await p.reload(); await row(p).waitFor(); await p.waitForTimeout(900)
+    const it = p.locator('.pr', { hasText: 'Vessel schedule update' }).first(); await it.scrollIntoViewIfNeeded(); await p.waitForTimeout(300)
+    await watch(() => { const f = document.querySelector('.ph-reader iframe'); return f && Math.round(f.offsetWidth) + ' ' + Math.round(f.getBoundingClientRect().width) }); await tap(it.locator('.pr-main')); await p.waitForTimeout(950); w = [...new Set(await seen())]; ok(w.length === 1 && parseInt(w[0]) >= 640 && +w[0].split(' ')[1] <= 390, 'a wide mail changes its width on screen: ' + w)
+  },
   'going back: from the left third, over the mail too, with a short push': async (p) => {
     const all = async (tag) => {
       await tap(row(p, 3).locator('.pr-main')); await settled(p); const f = await p.locator('.ph-reader iframe').first().boundingBox(); await finger(p, 110, f.y + 40, 30, 1, { gap: 40, rest: 200 }); await settled(p); ok((await view(p)) === 'read', tag + 'a tiny push closed it')
