@@ -92,10 +92,22 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
   }, [items, ROW])
 
   // Only the rows near the screen exist. The window moves in steps, so scrolling draws nothing new most of the time.
+  const small = useRef({ last: 0, way: 0, from: 0 })
   const onScroll = () => {
     const el = box.current
     if (!el) return
     const top = Math.max(0, el.scrollTop)
+    // Going down the top of the screen gets smaller, going up it comes back (said on the element itself: nothing is drawn anew for it).
+    const s = small.current
+    const at = Math.min(top, el.scrollHeight - el.clientHeight)
+    if (s.way !== Math.sign(at - s.last) && at !== s.last) Object.assign(s, { way: Math.sign(at - s.last), from: s.last })
+    s.last = at
+    const page = el.closest<HTMLElement>('.ph-mail')
+    if (page) {
+      if (at < 24) delete page.dataset.small
+      else if (s.way > 0 && at - s.from > 28 && at > 70) page.dataset.small = '1'
+      else if (s.way < 0 && s.from - at > 28) delete page.dataset.small
+    }
     if (Math.abs(top - win.top) > ROW * 3 || el.clientHeight !== win.height) setWin({ top, height: el.clientHeight })
   }
   useEffect(() => {
@@ -433,9 +445,14 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                       {side(row, 'right')}
                       {side(row, 'left')}
                     </div>
-                    <div className="pr-face" role="button" tabIndex={0} aria-pressed={picking ? on : undefined} aria-label={`${row.unread ? 'Unread. ' : ''}${name}. ${msg.subject}. ${formatListTime(msg.date)}`} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), picking ? onPick(msg.id) : onOpen(msg.id))}>
+                    <div className="pr-face" role="button" tabIndex={0} aria-pressed={picking ? on : undefined} aria-label={`${row.unread ? 'Unread. ' : ''}${name}. ${msg.subject}. ${formatListTime(msg.date)}${acc ? `. In ${acc.name}` : ''}`} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), picking ? onPick(msg.id) : onOpen(msg.id))}>
                       <span className="pr-av">
                         <SenderAvatar email={who?.email ?? ''} name={name} size={40} />
+                        {acc && (
+                          <i className="pr-box" style={{ ['--ac' as string]: acc.colour }} aria-hidden="true">
+                            {(acc.name.trim()[0] ?? '?').toUpperCase()}
+                          </i>
+                        )}
                         <span className="pr-tick">
                           <Icon name="check" size={18} />
                         </span>
@@ -451,6 +468,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                           <span className="pr-sub" dir="auto">
                             {msg.subject || '(no subject)'}
                           </span>
+                          {msg.colour && <i className={`pr-dot dot c-${msg.colour}`} role="img" aria-label={`Colour: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />}
                           {msg.pinned && <Icon name="pin" size={14} className="pr-pin" />}
                           {msg.senderHigh && <Icon name="important" size={14} tone="red" />}
                           {(msg.attachments.length > 0 || msg.hasAttachments) && <Icon name="clip" size={14} />}
@@ -465,13 +483,7 @@ export function PhoneList({ rows, picked, onOpen, onPick, onAction, onRefresh, a
                             {msg.sendAt && <span className="pr-tag">Sends {fmtWhen(msg.sendAt)}</span>}
                             {msg.snoozedUntil && <span className="pr-tag">Until {fmtWhen(msg.snoozedUntil)}</span>}
                             {msg.dueAt && <span className="pr-tag">Due {fmtWhen(msg.dueAt)}</span>}
-                            {msg.colour && <i className={`dot c-${msg.colour}`} role="img" aria-label={`Colour: ${colours.find((c) => c.id === msg.colour)?.label ?? ''}`} />}
                             {showFolder && FOLDER_TAG[msg.folder] && <span className="pr-tag">{FOLDER_TAG[msg.folder]}</span>}
-                            {acc && (
-                              <span className="pr-tag pr-acc" style={{ ['--ac' as string]: acc.colour }}>
-                                {acc.name}
-                              </span>
-                            )}
                           </span>
                         </span>
                       </span>

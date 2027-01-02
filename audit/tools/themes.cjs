@@ -46,7 +46,7 @@ const list = (p) => p.evaluate(() => [...document.querySelectorAll('.list, .list
     const { defaultBrowserType: _, ...d } = devices['iPhone 14'], c = await b.newContext({ ...d, serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(8000)
     await p.goto(url); await p.locator('.pr').first().waitFor(); await p.locator('.ph-tabs button').nth(1).tap(); await p.waitForTimeout(700)
     for (const id of ['emerald', 'pearl', 'graphite', 'night']) {
-      await p.locator('.theme-tile').nth(ids.indexOf(id)).tap(); await p.waitForTimeout(700)
+      await p.locator('.ph-youpage').getByText('Theme', { exact: true }).tap(); await p.waitForTimeout(600); await p.locator('.theme-tile').nth(ids.indexOf(id)).tap(); await p.waitForTimeout(500); await p.locator('.ph-over').getByLabel('Back').tap(); await p.waitForTimeout(700)
       const strip = await p.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => { const e = document.createElement('i'); e.style.color = m.content; return e.style.color }))
       ok(`11 phone, ${id}: the top and the strip with the clock`, (await css(p, '.ph-youpage', 'backgroundColor')) === G[id] && strip.every((x) => x === G[id]), strip.join())
 if (id === 'pearl') { await p.getByText('Dark mode').tap(); await p.waitForTimeout(700); ok('12 phone, pearl: Dark mode', (await css(p, '.ph-youpage', 'backgroundColor')) === DARK.pearl) }

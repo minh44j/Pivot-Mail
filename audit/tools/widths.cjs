@@ -8,7 +8,7 @@ const W = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [39
 const you = async (p) => { await p.locator('.ph-tabs button').last().click(); await p.waitForTimeout(300) }
 const PHONE = {
   read: (p) => p.locator('.pr-main').nth(1).click(), compose: (p) => p.locator('.ph-new').click(),
-  'settings-general': async (p) => { await you(p); await p.getByText('Settings', { exact: true }).click() },
+  'settings-general': async (p) => { await you(p); await p.getByText('Sounds', { exact: true }).click() },
   performance: async (p) => { await you(p); await p.getByText('Staff performance').click() },
 }
 ;(async () => {

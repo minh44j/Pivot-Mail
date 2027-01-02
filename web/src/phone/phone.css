@@ -2666,3 +2666,262 @@
 :root[data-theme='dark'] .ctx.f-sheet .f-btn:not(.dark) {
   background: rgb(235 235 245 / 0.1);
 }
+
+/* ---------- 2027-01-02, his "build all four" ---------- */
+/* 1. The top gets smaller while the list goes down. Only things that are drawn by the graphics card move, so the list is not laid out again. */
+.ph-mail > .ph-listbox {
+  margin-bottom: -20px; /* (what it is pushed up by is there below) */
+  transition: transform var(--ph-mid) var(--ph-ease);
+}
+.ph-mail > .ph-listbox .ph-end {
+  height: calc(var(--ph-room) + 28px);
+}
+.ph-mail .ph-box :is(.ph-logo, h1, small),
+.ph-mail .ph-tools {
+  transition: transform var(--ph-mid) var(--ph-ease), opacity 300ms ease-in-out;
+}
+.ph-mail .ph-box h1 {
+  transform-origin: 0 50%;
+}
+.ph-mail .ph-tools {
+  transform-origin: 100% 50%;
+}
+.ph-mail[data-small]:not(:has(> :is(.ph-picktop, .ph-searchtop, .status-banner))) {
+  > .ph-listbox {
+    transform: translateY(-20px);
+  }
+  .ph-logo {
+    transform: translate(-5px, -7px) scale(0.72);
+  }
+  .ph-box h1 {
+    transform: translate(-11px, 1px) scale(0.82);
+  }
+  .ph-box small {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  .ph-tools {
+    transform: translateY(-7px) scale(0.86);
+  }
+}
+/* Which mailbox: a small letter on the picture, no longer a name across the text. */
+.pr-box {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ac) 78%, #000);
+  box-shadow: 0 0 0 2px var(--row);
+  color: #fff;
+  font: 700 10px/1 var(--font);
+  transition: opacity 140ms;
+}
+.pr.picked .pr-box {
+  opacity: 0;
+}
+.pr-l2 .pr-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+/* 2. The answer: a box to tap, as in Outlook. */
+.ph-reply .ph-answer,
+.ph-reply button.ph-answer {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  height: 46px;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 23px;
+  background: var(--fill);
+  color: var(--label-2);
+  font: 400 15px/1.3 var(--font);
+  text-align: start;
+}
+.ph-answer svg {
+  flex: none;
+}
+.ph-answer > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-reply .ph-round,
+.ph-reply button.ph-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--label);
+}
+/* 3. The neighbour of an open mail */
+.ph-reader.ph-turn {
+  z-index: 11;
+  visibility: visible;
+  transition: none;
+  box-shadow: none;
+}
+.ph-reader.ph-turn .reader-scroll,
+.ph-reader[data-turned] :is(.reader, .reader-scroll) {
+  animation: none !important;
+}
+.ph-peek {
+  margin: 30px 0 0;
+  color: var(--label);
+  font-size: calc(15px * var(--tz, 1));
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* 4. You: one line each, and a page for what needs more */
+.ph-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--tile, #5b6270);
+  color: #fff;
+}
+.ph-tile[data-tone='orange'] { --tile: #c2530a; }
+.ph-tile[data-tone='green'] { --tile: #1c7c54; }
+.ph-tile[data-tone='violet'] { --tile: #6b3fb5; }
+.ph-tile[data-tone='ink'] { --tile: #24272e; }
+.ph-tile[data-tone='blue'] { --tile: #2460c8; }
+.ph-tile[data-tone='red'] { --tile: #c0322b; }
+.ph-tile[data-tone='teal'] { --tile: #1b7383; }
+:root[data-theme='dark'] .ph-tile[data-tone='ink'] { --tile: #4a4f5a; }
+.ph-set:has(> .ph-tile) {
+  min-height: 52px;
+}
+.ph-set > .ph-tile + span {
+  flex: 1;
+  min-width: 0;
+}
+.ph-set > .ph-tile:nth-of-type(1) {
+  flex: none;
+}
+.ph-set:has(> .ph-tile) + .ph-set:has(> .ph-tile)::before {
+  left: 60px;
+}
+.ph-set em {
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--label-2);
+}
+.ph-set .ph-go {
+  flex: none;
+  margin-left: -6px;
+}
+.ph-hint {
+  margin: 4px 16px 0;
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ph-over {
+  position: fixed;
+  z-index: 40;
+  background: none;
+}
+.ph-sub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ph-night);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.16);
+  animation: ph-from-right var(--ph-open) var(--ph-ease);
+}
+.ph-sub[data-leaving] {
+  animation: ph-to-right var(--ph-close) var(--ph-ease) forwards;
+}
+.sys-back .ph-sub {
+  animation: none;
+}
+@keyframes ph-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes ph-to-right {
+  to {
+    transform: translateX(104%);
+  }
+}
+.ph-sub > :where(*) {
+  position: relative;
+}
+.ph-sub > .ph-arc {
+  --cut: 46px;
+  position: absolute;
+  top: -46px;
+  right: 0;
+  width: 100%;
+  height: calc(var(--safe-t) + 150px);
+  pointer-events: none;
+}
+.ph-sub > .ph-top {
+  background: none;
+}
+.ph-sub > .ph-you {
+  padding: 16px 16px calc(var(--safe-b) + 24px);
+  border-radius: 20px 20px 0 0;
+  background: var(--ground);
+}
+:root .ph-topic.settings-content {
+  display: block;
+  padding: 4px 16px;
+  overflow: visible;
+}
+.ph-topic .srow {
+  padding-block: 14px;
+}
+.ph-topic .srow-title {
+  font-size: 15px;
+}
+.ph-topic .srow .btn,
+.ph-topic select.input,
+.ph-topic .input {
+  min-height: 44px;
+}
+.ph-topic :is(select.input, input.input) {
+  padding-inline: 14px;
+}
+/* (the page already carries the name) */
+.ph-topic[data-topic='users'] :is(h2, h3):first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* between two mails there is only the ground, not the list */
+.phone-app:has(> .ph-turn) {
+  background: var(--ph-night);
+}
+.phone-app:has(> .ph-turn) > .ph-home {
+  visibility: hidden;
+}
+:root[data-theme='dark'] .pr-box {
+  background: var(--ac);
+  color: #14151a;
+}
+:root .ph-topic:is([data-topic='signatures'], [data-topic='users']) {
+  padding-block: 14px;
+}

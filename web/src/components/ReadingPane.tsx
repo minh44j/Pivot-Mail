@@ -293,6 +293,10 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
   const subject = messages[messages.length - 1]?.subject ?? ''
   // Nothing but a draft: it can only be gone on with. A draft among other mails has its own button, and the others are answered as always
   // (a draft at the end took Reply and Reply all away from the whole conversation, Minhaj 2026-12-28).
+  // Whom Reply answers: who wrote the newest mail, or whom one's own was written to.
+  const newest = [...messages].reverse().find((m) => !m.reaction && m.folder !== 'drafts')
+  const other = newest?.folder === 'sent' || newest?.folder === 'scheduled' ? newest.to[0] : newest?.from
+  const answerTo = other?.name || other?.email || ''
   const isDraft = messages.length > 0 && messages.every((m) => m.folder === 'drafts')
   return (
     // Keyed by the conversation: opening a different mail fades the pane in (reader-in); a new reply in the same conversation does not.
@@ -620,14 +624,15 @@ export function ReadingPane({ messages, onReply, onReplyAll, onForward, onBack, 
             </button>
           ) : (
             <>
-              <button type="button" onClick={onReply}>
-                <Icon name="reply" size={18} /> Reply
+              <button type="button" className="ph-answer" onClick={onReply} aria-label="Reply">
+                <Icon name="reply" size={18} />
+                <span dir="auto">{answerTo ? `Reply to ${answerTo}…` : 'Reply…'}</span>
               </button>
-              <button type="button" onClick={onReplyAll}>
-                <Icon name="replyAll" size={18} /> Reply all
+              <button type="button" className="ph-round" onClick={onReplyAll} aria-label="Reply all">
+                <Icon name="replyAll" size={20} />
               </button>
-              <button type="button" onClick={onForward}>
-                <Icon name="forward" size={18} /> Forward
+              <button type="button" className="ph-round" onClick={onForward} aria-label="Forward">
+                <Icon name="forward" size={20} />
               </button>
             </>
           )}

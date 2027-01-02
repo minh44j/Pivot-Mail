@@ -11,6 +11,7 @@ import { combo, isMac } from '../shortcuts'
 import { desktop } from '../desktop'
 import { SCREEN_STEPS, canSizeScreen, setScreenSize, useScreenSize } from '../screenSize'
 import { useBack } from '../phone/back'
+import { Page } from '../phone/Page'
 import { useWide } from '../wide'
 import type { Look, Shade } from '../themes'
 import { Icon } from './Icon'
@@ -19,11 +20,17 @@ import { ThemePick } from './ThemePick'
 import { RealUsers } from './RealUsers'
 import { SignatureSet } from './SignatureSet'
 
+/** On a phone every setting has its own page under You (his yes, 2027-01-02); these are the ones drawn here. */
+export type SettingsTopic = 'filters' | 'sounds' | 'senders' | 'font' | 'about' | 'signatures' | 'users'
+const TOPICS: Record<SettingsTopic, string> = { filters: 'Filters and colours', sounds: 'Sounds', senders: 'Safe and blocked senders', font: 'Font for new mail', about: 'About you', signatures: 'Signatures', users: 'Users and roles' }
+
 type Section = 'general' | 'look' | 'signatures' | 'users'
 
 interface Props {
   /** Opens on this section */
   at?: Section
+  /** A phone: only this, as a page of its own */
+  topic?: SettingsTopic
   look: Look
   onLook: (l: Look) => void
   shades: Record<Look, Shade>
@@ -232,10 +239,87 @@ export function SettingsPage(p: Props) {
     setLeaving(true)
     window.setTimeout(p.onBack, phone ? 500 : 250)
   }
-  useBack(phone, close)
+  useBack(phone && !p.topic, close)
   useEffect(() => {
     dialog.current?.focus()
   }, [])
+
+  // (the same rows in the window on a computer and on their own page on a phone)
+  const filtersRow = (
+    <Row title="Filters and colours" hint={phone ? 'Behind the filter button above the list. Edit to add, rename or delete.' : 'One row above the message list: Unread, Follow up and your own colours. Add, rename or delete them here.'}>
+      <button type="button" className="btn" onClick={p.onEditFilters}>
+        Edit
+      </button>
+      <Switch checked={p.showSmart} onChange={p.onShowSmart} label="Show filters above the list" />
+    </Row>
+  )
+  const soundsRow = (
+    <Row title="Sounds" hint="Short, soft tones. New mail plays this chime instead of the system sound.">
+      <SoundSwitches />
+    </Row>
+  )
+  const safeRow = (
+    <Row title="Safe senders" hint="Their pictures always show.">
+      <SenderList kind="safe" />
+    </Row>
+  )
+  const blockedRow = (
+    <Row title="Blocked senders" hint="Their mail goes straight to Junk Email.">
+      <SenderList kind="blocked" />
+    </Row>
+  )
+  const fontRow = (
+    <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
+      <div className="font-set">
+      <div className="font-pick">
+        <select className="input" aria-label="Default font" value={p.font.family} onChange={(e) => p.onFont({ ...p.font, family: e.target.value })}>
+          {FONTS.map((f) => (
+            <option key={f} value={f} style={{ fontFamily: fontStack(f) }}>
+              {f}
+            </option>
+          ))}
+        </select>
+        <select className="input" aria-label="Default font size" value={p.font.size} onChange={(e) => p.onFont({ ...p.font, size: e.target.value })}>
+          {SIZES.map((z) => (
+            <option key={z} value={z}>
+              {z} pt
+            </option>
+          ))}
+        </select>
+        {(p.font.family !== DEFAULT_FONT || p.font.size !== DEFAULT_SIZE) && (
+          <button type="button" className="link" onClick={() => p.onFont({ family: DEFAULT_FONT, size: DEFAULT_SIZE })}>
+            Reset
+          </button>
+        )}
+      </div>
+      <p className="font-sample" style={{ fontFamily: fontStack(p.font.family), fontSize: `${p.font.size}pt` }}>
+        Dear team, please find the booking details below.
+      </p>
+      </div>
+    </Row>
+  )
+  const cityRow = (
+    <Row title="Weather city" hint="Shown next to your name. Only the city name is sent to the weather service. Leave empty to hide it.">
+      <input className="input" value={p.city} maxLength={60} onChange={(e) => p.onCity(e.target.value)} aria-label="Weather city" placeholder="e.g. Riyadh" />
+    </Row>
+  )
+  const titleRow = p.title !== undefined && <TitleRow key={p.title} title={p.title} onSave={p.onTitle} />
+  if (p.topic) {
+    const body: Record<SettingsTopic, ReactNode> = {
+      filters: filtersRow,
+      sounds: soundsRow,
+      senders: <>{safeRow}{blockedRow}</>,
+      font: fontRow,
+      about: <>{titleRow}{cityRow}</>,
+      signatures: <SignatureSet accounts={p.accounts} onChange={p.onSignatures} />,
+      users: <RealUsers onToast={p.onToast} sample={!p.signedIn} />,
+    }
+    return (
+      <Page title={TOPICS[p.topic]} onClose={p.onBack}>
+        <div className="ph-card ph-topic settings-content" data-topic={p.topic}>{body[p.topic]}</div>
+      </Page>
+    )
+  }
 
   return (
     <div className={`modal-backdrop settings-backdrop${leaving ? ' leaving' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -285,12 +369,7 @@ export function SettingsPage(p: Props) {
               <Row title="Group messages by conversation" hint="Show a thread as one line in the message list.">
                 <Switch checked={p.threaded} onChange={p.onThreaded} label="Group messages by conversation" />
               </Row>
-              <Row title="Filters and colours" hint="One row above the message list: Unread, Follow up and your own colours. Add, rename or delete them here.">
-                <button type="button" className="btn" onClick={p.onEditFilters}>
-                  Edit
-                </button>
-                <Switch checked={p.showSmart} onChange={p.onShowSmart} label="Show filters above the list" />
-              </Row>
+              {filtersRow}
               {!phone && canSizeScreen() && (
                 <Row title="Screen size" hint={`Everything larger or smaller. Also with ${isMac ? '⌘ and + or −' : 'Ctrl and + or −'}. The text of a mail has its own buttons above it.`}>
                   <ScreenSizePick />
@@ -327,53 +406,18 @@ export function SettingsPage(p: Props) {
               <Row title="Company logos" hint="Show the sender's company logo next to each mail. Only the company's web name (flynas.com) is looked up, through Pivot's server; never the address or the mail.">
                 <Switch checked={p.logos} onChange={p.onLogos} label="Company logos" />
               </Row>
-              <Row title="Sounds" hint="Short, soft tones. New mail plays this chime instead of the system sound.">
-                <SoundSwitches />
-              </Row>
+              {soundsRow}
               <Row title="Undo send" hint={`Each mail waits a few seconds after Send. Press Undo${phone ? '' : ` or ${combo('Z')}`} and it opens again instead of going.`}>
                 <UndoSendPick />
               </Row>
               <Row title="Pictures in mail" hint="Pictures load at once. Choose 'Ask for new senders' to hold them until you press Show pictures (pictures from the internet tell the sender you opened the mail). Never in Junk Email.">
                 <PicturesPick />
               </Row>
-              <Row title="Safe senders" hint="Their pictures always show.">
-                <SenderList kind="safe" />
-              </Row>
-              <Row title="Blocked senders" hint="Their mail goes straight to Junk Email.">
-                <SenderList kind="blocked" />
-              </Row>
-              <Row title="Default font" hint="For new mail, replies and forwards. Company default: Calibri 11.">
-                <div className="font-set">
-                <div className="font-pick">
-                  <select className="input" aria-label="Default font" value={p.font.family} onChange={(e) => p.onFont({ ...p.font, family: e.target.value })}>
-                    {FONTS.map((f) => (
-                      <option key={f} value={f} style={{ fontFamily: fontStack(f) }}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                  <select className="input" aria-label="Default font size" value={p.font.size} onChange={(e) => p.onFont({ ...p.font, size: e.target.value })}>
-                    {SIZES.map((z) => (
-                      <option key={z} value={z}>
-                        {z} pt
-                      </option>
-                    ))}
-                  </select>
-                  {(p.font.family !== DEFAULT_FONT || p.font.size !== DEFAULT_SIZE) && (
-                    <button type="button" className="link" onClick={() => p.onFont({ family: DEFAULT_FONT, size: DEFAULT_SIZE })}>
-                      Reset
-                    </button>
-                  )}
-                </div>
-                <p className="font-sample" style={{ fontFamily: fontStack(p.font.family), fontSize: `${p.font.size}pt` }}>
-                  Dear team, please find the booking details below.
-                </p>
-                </div>
-              </Row>
+              {safeRow}
+              {blockedRow}
+              {fontRow}
               {p.title !== undefined && <TitleRow key={p.title} title={p.title} onSave={p.onTitle} />}
-              <Row title="Weather city" hint="Shown next to your name. Only the city name is sent to the weather service. Leave empty to hide it.">
-                <input className="input" value={p.city} maxLength={60} onChange={(e) => p.onCity(e.target.value)} aria-label="Weather city" placeholder="e.g. Riyadh" />
-              </Row>
+              {cityRow}
               <Row
                 title="Desktop notifications"
                 hint={p.notifications === 'granted' ? 'On' : p.notifications === 'denied' ? 'Blocked in your browser settings' : p.notifications === 'unsupported' ? 'Not supported in this browser' : 'Get an alert when new mail arrives'}

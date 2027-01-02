@@ -41,6 +41,16 @@ export const useSwipes = (): Swipes =>
     return () => listeners.delete(f)
   }, swipes)
 
+/* ---------- what comes after Delete or Archive in an open mail (his yes, 2027-01-02) ---------- */
+export type After = 'list' | 'next' | 'prev'
+export const AFTER: { id: After; label: string }[] = [
+  { id: 'list', label: 'Back to the list' },
+  { id: 'next', label: 'Next mail' },
+  { id: 'prev', label: 'Mail before' },
+]
+export const afterDelete = (): After => AFTER.find((a) => a.id === platform.storage.get('pm.after'))?.id ?? 'list'
+export const setAfterDelete = (a: After): void => void platform.storage.set('pm.after', a)
+
 /* ---------- the size of the letters (the "…" menu; Minhaj, 2026-12-23) ---------- */
 export const TEXT_STEPS = [85, 92, 100, 110, 120, 135, 150] as const
 const SIZE = 'pm.phonetext'

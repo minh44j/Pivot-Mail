@@ -92,6 +92,8 @@ import { DeskStart } from './desk/DeskStart'
 import { PhoneStart, homeKnown, rememberHome } from './phone/PhoneStart'
 import { FolderPane } from './components/FolderPane'
 import { PhoneMail } from './phone/PhoneMail'
+import { afterDelete } from './phone/prefs'
+import { turnPage } from './phone/turn'
 import { accountColour } from './accountColour'
 import type { FolderSel } from './components/FolderPane'
 import { MessageList } from './components/MessageList'
@@ -111,6 +113,7 @@ import type { RefAnchor } from './components/RefGenerator'
 import { SignIn } from './components/SignIn'
 import { PerformancePage } from './components/PerformancePage'
 import { SettingsPage } from './components/SettingsPage'
+import type { SettingsTopic } from './components/SettingsPage'
 import { SettingsContext } from './settings'
 import { MAC_SYSTEM_KEYS, combo, isMac } from './shortcuts'
 import { watchForUpdates } from './update'
@@ -370,6 +373,8 @@ export default function App() {
   }, [])
   const messagesRef = useRef<Message[]>(messages)
   const undoStack = useRef<Message[][]>([])
+  /** A phone: the one setting whose page is open */
+  const [topic, setTopic] = useState<SettingsTopic | null>(null)
   const [screen, setScreen] = useState<'mail' | 'performance' | 'settings' | 'themes'>('mail')
   const [panes, setPanes] = useStored<PaneSizes>('pm.panes', {}, isPanes)
   const setPane1 = (k: keyof PaneSizes, v: number | null) => {
@@ -4197,6 +4202,11 @@ export default function App() {
     else runOp(ids, { kind: 'toggleRead' })
   }
 
+  const rowActionNow = useRef(rowAction)
+  useEffect(() => {
+    rowActionNow.current = rowAction
+  })
+
   /** Click on a row: plain opens it, Ctrl/Cmd toggles it in the selection, Shift selects a range. */
   const rowClick = (id: string, mods: { ctrl: boolean; shift: boolean }) => {
     if (mods.shift && anchorId.current) {
@@ -4595,6 +4605,7 @@ export default function App() {
     screen === 'settings' || screen === 'themes' ? (
       <SettingsPage
         at={screen === 'themes' ? 'look' : undefined}
+        topic={wide ? undefined : (topic ?? undefined)}
         look={look}
         onLook={setLook}
         dark={shade === 'dark'}
@@ -4634,7 +4645,7 @@ export default function App() {
         }}
         city={city}
         onCity={setCity}
-        onBack={() => setScreen('mail')}
+        onBack={() => (setScreen('mail'), setTopic(null))}
         onToast={showToast}
       />
     ) : null
@@ -4734,7 +4745,10 @@ export default function App() {
         },
     role,
     onPerformance: openPerformance,
-    onSettings: () => setScreen('settings'),
+    onSettings: (t) => {
+      setTopic(t ?? null)
+      setScreen('settings')
+    },
     onHelp: () => setHelp(true),
     registerSearch: setSearchEl,
     weather,
@@ -4760,8 +4774,12 @@ export default function App() {
   /** Delete or archive the open mail. On a phone the list comes back at once, without waiting for Gmail. */
   const leaveWith = (action: 'delete' | 'archive') => {
     if (!selectedRow) return
+    const id = selectedRow.msg.id
+    // A phone, when the person chose so: the next mail slides in first, then this one goes.
+    const after = wide ? 'list' : afterDelete()
+    if (after !== 'list' && turnPage(after === 'next' ? 1 : -1, () => rowActionNow.current(id, action))) return
     if (!wide) setView('list')
-    rowAction(selectedRow.msg.id, action)
+    rowAction(id, action)
   }
   const headActions = [
     ...(scope.some((m) => m.unread) ? [{ label: 'Mark all as read', onClick: markAllRead }] : []),
@@ -4891,6 +4909,7 @@ export default function App() {
           alertBoxes={realMode ? accountList.map((x) => ({ id: x.id, name: x.name || x.email, email: x.email })) : undefined}
           onToast={(t) => showToast(t)}
           view={view}
+          openId={selectedRow?.msg.id ?? null}
           setView={setView}
           title={title}
           mailbox={sel.kind === 'all' ? null : { name: accountList[selIndex]?.name || accountList[selIndex]?.email || '?', colour: accountColour(selIndex) }}
@@ -4929,6 +4948,9 @@ export default function App() {
           folders={folderPane}
           reader={readingPane}
           unread={totalUnread}
+          logos={logos}
+          onLogos={setLogos}
+          font={`${fontFamily} ${fontSize}`}
         />
       ) : (
       <main className="workspace" data-pane={pane} data-view={noMailbox ? 'welcome' : view} data-folders={foldersOpen ? "on" : "off"} data-moving={foldersMoving ? "1" : undefined} data-shift={shifting ?? undefined}>

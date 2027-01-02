@@ -151,6 +151,11 @@ never set a light letter colour there, the browser's own editing writes it into 
 stopped when let go and set off again with a fixed curve. Never end a push with a plain transition. Taps keep their soft timings. A push back at the end counts as "stay". Small windows (`.modal.small`) are pushed down by `installSheetDrag`. In the Home Screen app the left edge of the list
 opens the folders (`onEdgeOpen`) and never swipes a mail. A window made for the computer gets its phone form in phone.css (Move to folder, names in To, Find). Checks: `phone.cjs`, "let go", "the left edge brings", "move: a sheet", "small windows". The audit: see `git log`.
 
+**The four of 2027-01-02** (drawn first, his "build all four"; https://claude.ai/artifact/4KRGjn1miGRojAhKyBBn4m): (1) the top gets smaller while the list goes down and comes back going up (`data-small` on `.ph-mail`, only transforms); which mailbox = a small letter on the sender's
+picture (`.pr-box`), a colour = a dot beside the subject, nothing lies over the text any more. (2) The foot of an open mail: "Reply to <name>…" as a box, Reply all and Forward round. (3) An open mail pushed sideways = the next / previous one in the list (`phone/turn.ts` the finger, also inside the mail's
+frame; `phone/Turn.tsx` the page that comes along); "After delete" (list, next, before; `pm.after`, list at first). (4) Everything that can be set is ONE line under You; what needs more opens its own page (`phone/Page.tsx`; rows shared with the computer's window by `topic` in SettingsPage). The Settings window is for
+the computer only. Checks: `phone.cjs`, "the top gets", "from an open mail", "after Delete", "You: every".
+
 ## Work done while Pivot Mail is closed (Minhaj, 2026-12-23: "do phone alerts, send later with the app closed")
 
 - Send later: the finished mail is saved as a DRAFT in the person's own Gmail; our database (`scheduled_sends`) holds only the draft's id

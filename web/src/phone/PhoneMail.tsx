@@ -22,14 +22,21 @@ import { onEdgeOpen, useBack } from './back'
 import { useDragAway } from './drag'
 import { Arc } from './Arc'
 import { fromStart } from './PhoneStart'
+import { Page } from './Page'
 import { PhoneList } from './PhoneList'
 import { Strip } from './Strip'
-import { SWIPE_CHOICES, setSwipes, useSwipes } from './prefs'
+import { Turn } from './Turn'
+import { AFTER, SWIPE_CHOICES, afterDelete, setAfterDelete, setSwipes, useSwipes } from './prefs'
 import type { SwipeAction } from './prefs'
+import { UNDO_CHOICES, setUndoSeconds, undoSeconds } from '../sendPrefs'
+import { picturePref, setPicturePref, useTrust } from '../trust'
+import { LOOKS } from '../themes'
 
 export interface PhoneProps {
   bar: BarProps
   view: MobileView
+  /** The open mail's row in the list */
+  openId: string | null
   setView: (v: MobileView) => void
   title: string
   /** The mailbox shown: its letter and colour (null: all mailboxes) */
@@ -68,6 +75,10 @@ export interface PhoneProps {
   /** The person's mailboxes, for alerts on this phone (none in the preview) */
   alertBoxes?: { id: string; name: string; email: string }[]
   onToast: (text: string) => void
+  /** For the page You */
+  logos: boolean
+  onLogos: (v: boolean) => void
+  font: string
 }
 
 type Tab = 'mail' | 'you'
@@ -292,7 +303,7 @@ export function PhoneMail(p: PhoneProps) {
           <header className="ph-top ph-youtop">
             <h1>You</h1>
           </header>
-          <You bar={bar} boxes={p.alertBoxes} onToast={p.onToast} />
+          <You bar={bar} boxes={p.alertBoxes} onToast={p.onToast} logos={p.logos} onLogos={p.onLogos} font={p.font} filters={p.filters.length} />
         </section>
 
         {picking ? (
@@ -344,6 +355,15 @@ export function PhoneMail(p: PhoneProps) {
       <div className="ph-reader" inert={!reading || undefined} aria-hidden={!reading || undefined}>
         {p.reader}
       </div>
+      <Turn
+        rows={p.rows}
+        openId={p.openId}
+        reading={reading}
+        onOpen={(id) => {
+          read.current = id
+          p.onOpen(id)
+        }}
+      />
 
       {filters && <PhoneFilters list={p.filters} on={p.smart} onToggle={(k) => (p.onSmart(k), top())} onAll={() => (p.onAllMail(), top())} onNew={p.onNewFilter} onEdit={p.onEditFilters} onClose={() => setFilters(false)} />}
       {more && (
@@ -445,22 +465,56 @@ function SearchStart({ bar, focus }: { bar: BarProps; focus: () => void }) {
 
 const clock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-/** The person's own page: settings, notices, the look, sign out. */
-function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertBoxes']; onToast: (t: string) => void }) {
+type Ask = 'right' | 'left' | 'after' | 'undo' | 'pictures'
+
+/** The person's own page: everything that can be set, one line each (his yes, 2027-01-02; before, half of it was in the computer's window). */
+function You({ bar, boxes, onToast, logos, onLogos, font, filters }: { bar: BarProps; boxes: PhoneProps['alertBoxes']; onToast: (t: string) => void; logos: boolean; onLogos: (v: boolean) => void; font: string; filters: number }) {
   const swipes = useSwipes()
-  const [pick, setPick] = useState<null | 'right' | 'left'>(null)
-  const [notes, setNotes] = useState(false)
+  useTrust()
+  const [ask, setAsk] = useState<Ask | null>(null)
+  const [page, setPage] = useState<'alerts' | 'notes' | 'swipes' | 'theme' | null>(null)
+  const [, changed] = useState(0)
   const [noPhoto, setNoPhoto] = useState('')
+  const alerts = useAlerts()
   const label = (a: SwipeAction) => SWIPE_CHOICES.find((c) => c.id === a)?.label ?? ''
+  const undo = (n: number) => (n === 0 ? 'Off' : `${n} seconds`)
+  const PICS = [
+    { id: 'always' as const, label: 'Always show' },
+    { id: 'ask' as const, label: 'Ask for new senders' },
+  ]
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent)
   const installed = document.documentElement.classList.contains('installed')
-  const row = (icon: IconName, text: string, end: ReactNode, on: () => void, extra?: { sw?: boolean; red?: boolean }) => (
+  const row = (icon: IconName, tone: string, text: string, value: ReactNode, on: () => void, extra?: { sw?: boolean; red?: boolean }) => (
     <button type="button" className="ph-set" onClick={on} role={extra?.sw === undefined ? undefined : 'switch'} aria-checked={extra?.sw} data-red={extra?.red || undefined}>
-      <Icon name={icon} size={20} />
+      <span className="ph-tile" data-tone={tone} aria-hidden="true">
+        <Icon name={icon} size={18} />
+      </span>
       <span>{text}</span>
-      {extra?.sw === undefined ? (end ?? <Icon name="chevron" size={16} className="ph-go" />) : <span className={`mini-switch${extra.sw ? ' on' : ''}`} aria-hidden="true"><span /></span>}
+      {extra?.sw !== undefined ? (
+        <span className={`mini-switch${extra.sw ? ' on' : ''}`} aria-hidden="true">
+          <span />
+        </span>
+      ) : (
+        !extra?.red && (
+          <>
+            {value && (typeof value === 'string' ? <em>{value}</em> : value)}
+            <Icon name="chevron" size={16} className="ph-go" />
+          </>
+        )
+      )}
     </button>
   )
+  /** A question with a few answers: a sheet from the bottom, the chosen one ticked. */
+  function choose<T extends string | number>(head: string, list: readonly { id: T; label: string }[], current: T, pick: (v: T) => void): MenuEntry[] {
+    return [{ type: 'head', label: head }, ...list.map((c): MenuEntry => ({ type: 'item', label: c.label, checked: current === c.id, onSelect: () => (pick(c.id), changed((n) => n + 1)) }))]
+  }
+  const entries: Record<Ask, () => MenuEntry[]> = {
+    right: () => choose('Swipe right', SWIPE_CHOICES, swipes.right, (v) => setSwipes({ right: v })),
+    left: () => choose('Swipe left', SWIPE_CHOICES, swipes.left, (v) => setSwipes({ left: v })),
+    after: () => choose('After Delete or Archive', AFTER, afterDelete(), setAfterDelete),
+    undo: () => choose('Undo send', UNDO_CHOICES.map((n) => ({ id: n as number, label: n === 0 ? 'Off (sends at once)' : undo(n) })), undoSeconds() as number, (n) => setUndoSeconds(n as ReturnType<typeof undoSeconds>)),
+    pictures: () => choose('Pictures in mail', PICS, picturePref(), setPicturePref),
+  }
   return (
     <div className="ph-you">
       <div className="ph-card ph-me">
@@ -481,40 +535,67 @@ function You({ bar, boxes, onToast }: { bar: BarProps; boxes: PhoneProps['alertB
         </div>
       )}
       <div className="ph-card">
-        {row('bell', 'Notifications', bar.unseen > 0 ? <b className="ph-badge">{bar.unseen}</b> : null, () => {
-          setNotes((v) => !v)
+        {boxes && boxes.length > 0 && alerts.state !== 'unsupported' && row('bell', 'orange', 'Alerts on this phone', alerts.state === 'on' ? 'On' : alerts.state === 'blocked' ? 'Blocked' : 'Off', () => setPage('alerts'))}
+        {row('clock', 'grey', 'Notifications', bar.unseen > 0 ? <b className="ph-badge">{bar.unseen}</b> : null, () => {
+          setPage('notes')
           bar.onSeen()
         })}
-        {notes && <Notes list={bar.history} onClear={bar.onClearHistory} />}
-        {row('settings', 'Settings', null, bar.onSettings)}
+        {row('forward', 'green', 'Swipes', `${label(swipes.right)}, ${label(swipes.left)}`, () => setPage('swipes'))}
+        {row('textColor', 'violet', 'Theme', LOOKS.find((l) => l.id === bar.look)?.name ?? '', () => setPage('theme'))}
+        {row(bar.dark ? 'moon' : 'sun', 'ink', 'Dark mode', null, () => bar.onDark(!bar.dark), { sw: bar.dark })}
       </div>
-      {boxes && boxes.length > 0 && <Alerts boxes={boxes} onToast={onToast} />}
-      <h2>Swipe a mail</h2>
+      <h2>Mail</h2>
       <div className="ph-card">
-        {row('forward', 'To the right', <em>{label(swipes.right)}</em>, () => setPick('right'))}
-        {row('reply', 'To the left', <em>{label(swipes.left)}</em>, () => setPick('left'))}
+        {row('threads', 'blue', 'Group by conversation', null, () => bar.onThreaded(!bar.threaded), { sw: bar.threaded })}
+        {row('trash', 'red', 'After delete', AFTER.find((a) => a.id === afterDelete())?.label ?? '', () => setAsk('after'))}
+        {row('filter', 'teal', 'Filters and colours', String(filters), () => bar.onSettings('filters'))}
+        {row('image', 'green', 'Pictures in mail', picturePref() === 'always' ? 'Always' : 'Ask', () => setAsk('pictures'))}
+        {row('building', 'grey', 'Company logos', null, () => onLogos(!logos), { sw: logos })}
+        {row('safe', 'blue', 'Safe and blocked senders', null, () => bar.onSettings('senders'))}
       </div>
-      <h2>Theme</h2>
+      <h2>Writing</h2>
       <div className="ph-card">
-        <ThemePick look={bar.look} shades={bar.shades} onLook={bar.onLook} />
-        {row(bar.dark ? 'moon' : 'sun', 'Dark mode', null, () => bar.onDark(!bar.dark), { sw: bar.dark })}
+        {row('signature', 'violet', 'Signatures', null, () => bar.onSettings('signatures'))}
+        {row('undo', 'orange', 'Undo send', undo(undoSeconds()), () => setAsk('undo'))}
+        {row('textCase', 'blue', 'Font', font, () => bar.onSettings('font'))}
+        {row('speaker', 'teal', 'Sounds', null, () => bar.onSettings('sounds'))}
       </div>
-      <h2>Mail list</h2>
+      <h2>Account</h2>
       <div className="ph-card">
-        {row('threads', 'Group by conversation', null, () => bar.onThreaded(!bar.threaded), { sw: bar.threaded })}
+        {row('user', 'grey', 'About you', null, () => bar.onSettings('about'))}
+        {bar.role === 'admin' && row('users', 'blue', 'Users and roles', null, () => bar.onSettings('users'))}
+        {bar.role === 'admin' && row('layout', 'green', 'Staff performance', null, bar.onPerformance)}
+        {row('signout', 'red', 'Sign out', null, bar.onSignOut, { red: true })}
       </div>
-      <div className="ph-card">
-        {bar.role === 'admin' && row('layout', 'Staff performance', null, bar.onPerformance)}
-        {row('lock', 'Sign out', <span />, bar.onSignOut, { red: true })}
-      </div>
-      {pick && (
-        <ContextMenu
-          x={0}
-          y={0}
-          onClose={() => setPick(null)}
-          entries={[{ type: 'head', label: pick === 'right' ? 'Swipe right' : 'Swipe left' }, ...SWIPE_CHOICES.map((c): MenuEntry => ({ type: 'item', label: c.label, icon: swipes[pick] === c.id ? 'check' : undefined, onSelect: () => setSwipes({ [pick]: c.id }) }))]}
-        />
+      {page === 'alerts' && (
+        <Page title="Alerts on this phone" onClose={() => setPage(null)}>
+          <Alerts boxes={boxes ?? []} onToast={onToast} />
+        </Page>
       )}
+      {page === 'notes' && (
+        <Page title="Notifications" onClose={() => setPage(null)}>
+          <div className="ph-card">
+            <Notes list={bar.history} onClear={bar.onClearHistory} />
+          </div>
+        </Page>
+      )}
+      {page === 'swipes' && (
+        <Page title="Swipes" onClose={() => setPage(null)}>
+          <div className="ph-card">
+            {row('forward', 'green', 'To the right', label(swipes.right), () => setAsk('right'))}
+            {row('reply', 'orange', 'To the left', label(swipes.left), () => setAsk('left'))}
+          </div>
+          <p className="ph-hint">What happens when you push a mail in the list to one side. In an open mail a push goes to the next one.</p>
+        </Page>
+      )}
+      {page === 'theme' && (
+        <Page title="Theme" onClose={() => setPage(null)}>
+          <div className="ph-card">
+            <ThemePick look={bar.look} shades={bar.shades} onLook={bar.onLook} />
+          </div>
+        </Page>
+      )}
+      {ask && <ContextMenu x={0} y={0} onClose={() => setAsk(null)} entries={entries[ask]()} />}
     </div>
   )
 }
@@ -537,7 +618,6 @@ function Alerts({ boxes, onToast }: { boxes: { id: string; name: string; email: 
   const on = state === 'on'
   return (
     <>
-      <h2>Alerts on this phone</h2>
       <div className="ph-card">
         <button
           type="button"

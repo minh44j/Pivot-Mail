@@ -1,3 +1,4 @@
+import type { SettingsTopic } from './SettingsPage'
 import { refGeneratorOn } from '../features'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -55,7 +56,8 @@ export interface BarProps {
   /** Only administrators may preview the staff view */
   role: 'admin' | 'staff'
   onPerformance: () => void
-  onSettings: () => void
+  /** On a phone each setting has its own page (`topic`) */
+  onSettings: (topic?: SettingsTopic) => void
   onHelp: () => void
   registerSearch: (el: HTMLInputElement | null) => void
   recent: string[]
