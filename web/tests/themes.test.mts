@@ -28,12 +28,16 @@ test('letters stay readable on the ground and on the buttons', () => {
 test('the page before it is drawn, the app and the computer app know the same themes', () => {
   const desktop = read('../../desktop/src/main.ts')
   const start = (kept: Record<string, string>) => {
-    const root = { dataset: {} as Record<string, string>, setAttribute: () => {} }, meta = { content: '#0b0c24' }
+    const set: Record<string, string> = {}
+    const root = { dataset: {} as Record<string, string>, setAttribute: () => {}, style: { setProperty: (k: string, v: string) => void (set[k] = v) } }, meta = { content: '#0b0c24' }
     vm.runInNewContext(read('../public/theme.js'), { window: { addEventListener: () => {}, setTimeout: () => 0 }, document: { documentElement: root, querySelectorAll: () => [meta] }, navigator: { userAgent: 'Mozilla' }, localStorage: { getItem: (k: string) => kept[k] ?? null } })
+    assert.equal(set['--first'], meta.content) // the first picture has the same colour
     return [root.dataset.look, root.dataset.theme, meta.content]
   }
+  const launch = read('../../audit/tools/launch.py')
   for (const l of LOOKS) {
     assert.equal(vars(l.id)['--night'], l.ground)
+    for (const shade of ['light', 'dark'] as const) assert.ok(launch.includes(`'${l.id}-${shade}': '${groundOf(l.id, shade)}'`), `launch picture ${l.id} ${shade}`)
     assert.ok(desktop.includes(`${l.id}: '${l.ground}'`), `desktop ${l.id}`)
     for (const shade of ['light', 'dark'] as const)
       assert.deepEqual(start({ 'pm.home': 'many', 'pm.look': l.id, [l.own ? `pm.theme.${l.id}` : 'pm.theme']: shade }), [l.id, shade, groundOf(l.id, shade)])
