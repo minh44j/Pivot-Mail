@@ -1,3 +1,4 @@
+import { sheetWay } from './phone/viewport'
 import { useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -122,7 +123,7 @@ function picture(el: HTMLElement, frames: Keyframe[], duration: number, easing =
   const lists = el.querySelectorAll('select')
   g.querySelectorAll('select').forEach((c, i) => c.options[lists[i]?.selectedIndex ?? -1]?.setAttribute('selected', ''))
   for (const n of [g, ...g.querySelectorAll('[id], [aria-label], [contenteditable], [role]')]) for (const a of ['id', 'aria-label', 'contenteditable', 'role']) n.removeAttribute(a)
-  Object.assign(g.style, { position: 'fixed', inset: 'auto', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${full ? Math.max(r.height, window.innerHeight - r.top) : r.height}px`, margin: '0', animation: 'none', zIndex: '60' })
+  Object.assign(g.style, { position: 'fixed', inset: 'auto', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${full ? Math.max(r.height, sheetWay() - r.top) : r.height}px`, margin: '0', animation: 'none', zIndex: '60' })
   const box = goingBox()
   box.append(g)
   const done = () => box.remove()

@@ -1516,6 +1516,12 @@
   border-radius: 2px;
   background: var(--fill-2);
 }
+/* the writing page: as far as the page is high without the keyboard (viewport.ts) */
+@keyframes ph-write {
+  from {
+    transform: translateY(var(--way, 100%));
+  }
+}
 @keyframes ph-sheet {
   from {
     transform: translateY(100%);
@@ -1889,7 +1895,7 @@
     border: 0;
     border-radius: 0;
     background: var(--ph-night);
-    animation: ph-sheet 380ms cubic-bezier(0.25, 0.5, 0.15, 1);
+    animation: ph-write 380ms cubic-bezier(0.25, 0.5, 0.15, 1);
   }
   .going > .composer {
     display: flex;

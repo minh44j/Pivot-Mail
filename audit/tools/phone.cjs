@@ -27,6 +27,17 @@ const tap = (l) => l.tap()
 const settled = (p) => p.waitForTimeout(760)
 const back = async (p) => { await p.goBack(); await p.waitForTimeout(760) }
 const T = {
+  'Android: the keyboard makes the page smaller while the writing page moves, and it does not jump': async (p) => {
+    const tall = p.viewportSize(), low = { width: tall.width, height: 430 }
+    const watch = (sel, edge) => p.evaluate(([sel, edge]) => { window.__w = []; window.__t = []; const t0 = performance.now(); const go = () => { const c = [...document.querySelectorAll(sel)].at(-1); if (c) (window.__w.push(Math.round(c.getBoundingClientRect()[edge])), window.__t.push(c.getAnimations()[0]?.effect.getComputedTiming().progress ?? 1)); if (performance.now() - t0 < 1200) requestAnimationFrame(go) }; go() }, [sel, edge]); const seen = () => p.evaluate(() => window.__w)
+    await watch('.composer:not(.going *)', 'y'); await tap(p.locator('.ph-new')); await p.waitForTimeout(90); await p.setViewportSize(low); await p.waitForTimeout(1200)
+    let w = await seen(); const at = await p.evaluate(() => window.__t)
+    // where it stands, against where it should be at that moment: the way is the full height, before and after the keyboard is there
+    const curve = (x) => { let lo = 0, hi = 1; const f = (t, a, b) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; f(m, 0.25, 0.15) < x ? (lo = m) : (hi = m) } return f(lo, 0.5, 1) } // the one in phone.css
+    const off = Math.max(...w.map((y, i) => Math.abs(y - tall.height * (1 - curve(at[i]))))); ok(w[0] >= tall.height - 5 && off < 6 && w.at(-1) === 0, 'opening: ' + Math.round(off) + ' px beside its way')
+    await watch('.going .composer', 'bottom'); await tap(p.locator('.ph-writetop .ph-ic').first()); await p.waitForTimeout(60); await p.setViewportSize(tall); await p.waitForTimeout(1200)
+    w = await seen(); ok(w.length > 5 && Math.min(...w) >= tall.height - 1, 'closing: the list shows below it, ' + (tall.height - Math.min(...w)) + ' px')
+  },
   'writing: seen from its first picture, also while the keyboard keeps the phone busy': async (p) => {
     await p.evaluate(() => { const busy = (ms) => { for (const e = performance.now() + ms; performance.now() < e; ); }; const f = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function (o) { f.call(this, o); if (this.closest('.ph-hold')) requestAnimationFrame(() => setTimeout(() => busy(100), 0)) }; addEventListener('focusout', (e) => e.target.closest?.('.composer') && busy(80), true) })
     const watch = (sel) => p.evaluate((sel) => { window.__w = []; const t0 = performance.now(); const go = () => { const c = [...document.querySelectorAll(sel)].at(-1); if (c) window.__w.push([Math.round(performance.now() - t0), c.getBoundingClientRect().y / innerHeight]); if (performance.now() - t0 < 1100) requestAnimationFrame(go) }; go() }, sel)

@@ -157,7 +157,8 @@ opens the folders (`onEdgeOpen`) and never swipes a mail. A window made for the 
 
 **No jump as a screen arrives** (his recording, 2027-01-02, "very sluggy"; no picture was lost, things jumped): a box in a moving sheet is focused only once it has landed, an unseen one brings the keyboard up meanwhile (`phone/focusAtRest.ts`; else an iPhone pushes the whole page up);
 the sheet that goes down is as high as the screen, not as the room above the keyboard; a wide mail's width is known before it is shown (`phone/mailWidth.ts`); Mail / You never turn see-through. The clock of the writing page waits until the pictures really flow (`fromFirstPicture` in motion.ts; his second recording: the keyboard keeps an iPhone busy 0.1 s and the page was first seen half way up); closing, it is on its way
-before the app does its work (`leaveFirst`), 380 ms up, 300 ms down without a creeping end. Checks: `phone.cjs`, "his recording", "first picture".
+before the app does its work (`leaveFirst`), 380 ms up, 300 ms down without a creeping end. On Android the keyboard makes the page itself smaller: the writing page goes by the height without it (`--way`, `sheetWay` in viewport.ts).
+Checks: `phone.cjs`, "his recording", "first picture", "Android: the keyboard"; in the real Android app: `android/moves.cjs` (workflow "Android app"; that pretend phone is too slow to judge smoothness).
 
 **The four of 2027-01-02** (drawn first, his "build all four"; https://claude.ai/artifact/4KRGjn1miGRojAhKyBBn4m): (1) the top gets smaller while the list goes down and comes back going up (`data-small` on `.ph-mail`, only transforms); which mailbox = a small letter on the sender's
 picture (`.pr-box`), a colour = a dot beside the subject, nothing lies over the text any more. (2) The foot of an open mail: "Reply to <name>…" as a box, Reply all and Forward round. (3) An open mail pushed sideways = the next / previous one in the list (`phone/turn.ts` the finger, also inside the mail's
